@@ -137,7 +137,7 @@ function restartedPid(binary, profile) {
 }
 
 async function stopRelaunched(binary, profile, db) {
-  const deadline = Date.now() + 45000;
+  const deadline = Date.now() + 245000;
   let ready = false;
   while (Date.now() < deadline) {
     if (restartedPid(binary, profile)) {
@@ -175,16 +175,11 @@ async function exercise(rollback) {
   await execa(executable(app), [`--user-data-dir=${profile}`, '--exercise-update'], { cwd: dir, env: { GITPULSE_HOME: home }, timeout: 420000 });
   const failure = await readFile(join(home, 'failure'), 'utf8').catch(() => '');
   assert(!failure, failure);
-  let status;
-  const deadline = Date.now() + 200000;
-  while (!status && Date.now() < deadline) {
-    status = await readFile(join(profile, 'last-update'), 'utf8').catch(() => '');
-    await delay(500);
-  }
-  assert(status, 'Update helper timeout');
   const db = join(home, 'data.sqlite');
   await stopRelaunched(executable(app), profile, db);
   cleanup = true;
+  // During the atomic swap last-update holds a crash marker until the final probe completes.
+  const status = await readFile(join(profile, 'last-update'), 'utf8');
   assert.equal(status, rollback ? 'rolled-back' : 'installed');
   await verifySignature(app);
   assert.equal(digest(await readFile(archive(app))), expectedHash);
