@@ -56,11 +56,20 @@ export interface HealthReport {
   entries: HealthEntry[]
   signedUpdates: boolean
   autoInstall: boolean
+  updateTime?: number
   lastUpdate?: 'installed' | 'rolled-back' | 'failed'
 }
 export type UpdateAction = 'check' | 'install' | 'download' | 'releases';
 export type UpdateResult = string | null;
+export const progressChannel = 'gitpulse:update-progress';
+export interface UpdateProgress {
+  phase: 'downloading' | 'verifying' | 'preparing'
+  received: number
+  total?: number
+}
 export interface SystemBridge {
   health: () => Promise<HealthReport>
-  update: (action: UpdateAction) => Promise<UpdateResult>
+  update: (action: UpdateAction, task?: string) => Promise<UpdateResult>
+  updateNotes: () => Promise<string>
+  onUpdateProgress: (task: string, listener: (value: UpdateProgress) => void) => () => void
 }

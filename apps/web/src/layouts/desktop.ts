@@ -8,7 +8,7 @@ import type {
 import { useStorage } from '@vueuse/core';
 import { ref } from 'vue';
 
-export type { HealthReport, UpdateAction } from '../../../desktop/src/ipc/contract';
+export type { HealthReport, UpdateAction, UpdateProgress } from '../../../desktop/src/ipc/contract';
 interface DesktopApi extends Partial<SystemBridge> {
   windowCommand: (command: WindowCommand) => Promise<void>
   open: (target: Destination) => Promise<void>

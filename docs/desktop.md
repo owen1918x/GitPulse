@@ -86,7 +86,13 @@ gh workflow run desktop.yml --ref main -f version=0.1.2
 - 准备平台证书 WIN_CERTIFICATE、MAC_CERTIFICATE 及 WIN_PASSWORD、MAC_PASSWORD。macOS 公证还需 APPLE_ID、APPLE_APP_SPECIFIC_PASSWORD、APPLE_TEAM_ID。
 - 更新使用独立 Ed25519 密钥对。GITPULSE_UPDATE_PUBLIC_KEY 为 Base64 编码的 DER SPKI 公钥变量，GITPULSE_SIGNING_KEY 为 Base64 编码的 DER PKCS8 私钥。私钥仅用于最后的清单签名步骤。
 - 完成安装验收后，将各平台安装包与对应的 gitpulse-平台-架构.json 清单一起发布到版本标签 v主版本.次版本.修订号。签名清单包含版本、文件名和 SHA-256。Windows 同时上传 GitPulse-Update-版本-架构.asar，清单内的 patch 字段绑定该文件的名称、摘要与 Electron 版本。
-- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。完整包下载后校验摘要并打开所在目录。Windows 运行时变化时使用完整安装包。macOS 使用完整 DMG 更新。
+- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查时请求发行清单。设置页有候选版本时还会匿名访问 api.github.com 对应标签的公开日志。日志以纯文本显示，缺失或网络不可用时仍可更新。日志格式见[发布日志约定](releases/README.md)。完整包下载后校验摘要并打开所在目录。Windows 运行时变化时使用完整安装包。macOS 使用完整 DMG 更新。
+
+### 客户端更新体验
+
+- 系统设置的基础设置页可查看当前版本日志。发现新版后展示对应日志。选择「稍后提醒」会在本地记录该版本并推迟一小时，允许取消。若期间重启，到期后会重新检查一次，即使未开启每日检查。手动检查不受延后影响。
+- 下载时按任务订阅进度，缺少总长度时只显示已下载量，校验和准备阶段单独显示。自动重启前需保存设置并确认。完整包下载校验成功后才打开所在目录。
+- 遇到失败可重新检查、下载完整包或访问发行页。已回滚时会提示恢复结果，确认后不再展示同一次记录。桌面端工程实践见[参考项目对照](electron-reference.md)。
 
 ### macOS 应用更新
 

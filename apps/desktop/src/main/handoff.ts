@@ -1,7 +1,7 @@
 import type { Handoff } from './update-helper';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
@@ -11,9 +11,10 @@ declare const __UPDATE_HELPER__: string;
 let pending: (() => Promise<void>) | undefined;
 export function lastUpdate() {
   try {
-    const value = readFileSync(join(app.getPath('userData'), 'last-update'), 'utf8');
+    const file = join(app.getPath('userData'), 'last-update');
+    const value = readFileSync(file, 'utf8');
     if (value === 'installed' || value === 'rolled-back' || value === 'failed')
-      return value;
+      return { lastUpdate: value, updateTime: statSync(file).mtimeMs } as const;
   }
   catch { /* No update has been attempted. */ }
 }

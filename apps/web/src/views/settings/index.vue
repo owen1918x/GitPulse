@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { watch } from 'vue';
+import { focusUpdates } from '@/layouts/updateCheck';
 import SettingsTabs from '@/views/settings/components/SettingsTabs.vue';
 import { providePreferences } from '@/views/settings/composables/usePreferences';
 import DataMaintenance from './components/DataMaintenance.vue';
@@ -7,6 +9,10 @@ import PrivacySettings from './components/PrivacySettings.vue';
 import StatisticsRules from './components/StatisticsRules.vue';
 
 const { tab, busy } = providePreferences(['基础设置', '统计规则', '数据管理', '隐私与权限']);
+watch(focusUpdates, (focus) => {
+  if (focus)
+    tab.value = '基础设置';
+}, { immediate: true });
 </script>
 
 <template>

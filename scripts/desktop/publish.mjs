@@ -19,6 +19,21 @@ export function validateVersion(version, previous) {
   assert(newerVersion(version, previous), '发行版本必须高于现有稳定版');
 }
 
+export async function releaseChanges(version, directory = 'docs/releases') {
+  validateVersion(version, '0.0.0');
+  const source = await readFile(join(directory, `${version}.md`), 'utf8').catch((error) => {
+    if (error.code !== 'ENOENT')
+      throw error;
+    return '';
+  });
+  const body = source.replaceAll('\r\n', '\n').trim();
+  if (!body)
+    return '';
+  assert(body.length <= 2000 && !body.includes('\0'), '版本日志过长或包含非法字符');
+  assert(body.split('\n').every(line => /^- \S/.test(line)), '版本日志请每行填写一条以「- 」开头的更新');
+  return body;
+}
+
 async function verifyFile(directory, item, limitMiB) {
   const digest = createHash('sha256');
   let size = 0;
@@ -60,23 +75,27 @@ export function releaseHistory(load = api) {
       return history;
   }
 }
+export function changesSection(changes) {
+  return changes ? ['## 版本更新', changes, '## 安装与更新'] : [];
+}
 async function publish() {
   const { GITHUB_SHA: sha, VERSION: version, GITPULSE_UPDATE_PUBLIC_KEY: key } = process.env;
   assert.equal(process.env.GITHUB_REPOSITORY, repo);
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main');
   assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch');
   assert.equal(version, JSON.parse(await readFile('package.json', 'utf8')).version);
+  const changes = await releaseChanges(version);
   const tag = `v${version}`;
   const releases = releaseHistory();
   assert(!releases.some(r => r.tag_name === tag), '已存在该版本或草稿，请核对后再操作');
   const previous = releases.filter(r => !r.draft && !r.prerelease);
-  validateVersion(version, '0.0.0');
   for (const r of previous) validateVersion(version, r.tag_name.replace(/^v/, ''));
   const hashes = await assets('release', version, key);
   assert.equal(api('git/ref/heads/main').object.sha, sha, 'main 已更新，请重新构建');
   assert(!api(`git/matching-refs/tags/${tag}`).some(ref => ref.ref === `refs/tags/${tag}`), '标签已存在');
   const signed = process.env.PLATFORM_SIGNED === 'true';
   const notes = [
+    ...changesSection(changes),
     '升级前请备份数据并退出托盘或菜单栏中的 GitPulse。',
     'Windows x64 · 下载 x64.exe 安装。',
     'macOS · Apple 芯片下载 arm64.dmg，Intel 芯片下载 x64.dmg。打开磁盘映像后将 GitPulse 拖入「应用程序」，推出映像后从安装位置启动。',

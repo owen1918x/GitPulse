@@ -1,6 +1,6 @@
-import type { Destination, Preferences, SystemBridge } from './ipc/contract';
+import type { Destination, Preferences, SystemBridge, UpdateProgress } from './ipc/contract';
 import { contextBridge, ipcRenderer } from 'electron';
-import { createDesktopBridge, systemChannel } from './ipc/contract';
+import { createDesktopBridge, progressChannel, systemChannel } from './ipc/contract';
 
 const bridge = createDesktopBridge((channel, request) => ipcRenderer.invoke(channel, request));
 // Sandboxed preloads receive Electron’s restricted global process, not node:process.
@@ -8,7 +8,18 @@ const bridge = createDesktopBridge((channel, request) => ipcRenderer.invoke(chan
 const isMain = process.argv.includes('--gitpulse-main');
 const system: SystemBridge = {
   health: () => ipcRenderer.invoke(systemChannel, 'health'),
-  update: action => ipcRenderer.invoke(systemChannel, action),
+  update: (action, task) => ipcRenderer.invoke(systemChannel, task ? { action, task } : action),
+  updateNotes: () => ipcRenderer.invoke(systemChannel, 'updateNotes'),
+  onUpdateProgress(task, callback) {
+    const listener = (_event: unknown, id: string, progress: UpdateProgress) => {
+      if (id === task)
+        callback(progress);
+    };
+    ipcRenderer.on(progressChannel, listener);
+    return () => {
+      ipcRenderer.removeListener(progressChannel, listener);
+    };
+  },
 };
 contextBridge.exposeInMainWorld('gitpulseDesktop', {
   windowCommand: bridge.windowCommand,

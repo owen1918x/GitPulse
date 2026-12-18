@@ -34,6 +34,9 @@ const fixtureFile = name => testJoin(process.env.GITPULSE_HOME, name);
 if (!process.argv.includes('--smoke-test')) {
   testNet.fetch = async url => new Response(testFS.readFileSync(fixtureFile(url.endsWith('.json') ? 'manifest' : 'patch')));
   testApp.once('browser-window-created', (_, win) => {
+    win.webContents.on('console-message', (details) => {
+      if (details.message === 'verified-progress') testFS.writeFileSync(fixtureFile('progress'), 'ok');
+    });
     win.webContents.once('did-finish-load', async () => {
       try {
         const run = script => win.webContents.executeJavaScript(script);
@@ -42,7 +45,18 @@ if (!process.argv.includes('--smoke-test')) {
         if (!await run('!!document.querySelector("main h1")')) throw new Error('Window unavailable');
         if (process.argv.includes('--exercise-update')) {
           await run("window.gitpulseDesktop.update('check')");
-          await run("window.gitpulseDesktop.update('install')");
+          await run(\`(() => {
+            const api = window.gitpulseDesktop;
+            const task = crypto.randomUUID();
+            const phases = new Set();
+            api.onUpdateProgress(crypto.randomUUID(), () => phases.add('wrong'));
+            api.onUpdateProgress(task, ({ phase }) => {
+              phases.add(phase);
+              if (phase === 'preparing' && phases.has('downloading') && phases.has('verifying') && !phases.has('wrong'))
+                console.log('verified-progress');
+            });
+            return api.update('install', task);
+          })()\`);
           return;
         }
         testFS.writeFileSync(fixtureFile('restarted'), testApp.getVersion());
@@ -82,6 +96,7 @@ async function exercise(version, mode) {
   const payload = JSON.stringify({ version, file: installerName(version, process.arch, process.platform), sha256, patch });
   const signature = sign(null, Buffer.from(payload), keys.privateKey).toString('base64');
   await writeFile(join(root, 'manifest'), JSON.stringify({ payload, signature }));
+  await rm(join(root, 'progress'), { force: true });
   await rm(join(root, 'restarted'), { force: true });
   const child = spawn(join(runtime, 'UpdateFixture.exe'), [`--user-data-dir=${profile}`, '--exercise-update'], {
     cwd: root,
@@ -102,6 +117,7 @@ async function exercise(version, mode) {
       throw new Error(failure);
     const restarted = await readFile(join(root, 'restarted'), 'utf8').catch(() => '');
     if (restarted) {
+      assert.equal(await readFile(join(root, 'progress'), 'utf8'), 'ok');
       assert.equal(restarted, '1.0.1');
       assert.equal(await readFile(join(profile, 'last-update'), 'utf8'), mode);
       assert.equal(digest(await readFile(archive)), mode === 'installed' ? sha256 : previous);

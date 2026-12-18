@@ -1,10 +1,41 @@
 import { Buffer } from 'node:buffer';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { assets, releaseHistory, validateVersion } from '../../scripts/desktop/publish.mjs';
+import { releaseNotes } from '../../apps/desktop/src/main/update-transfer.ts';
+import { assets, changesSection, releaseChanges, releaseHistory, validateVersion } from '../../scripts/desktop/publish.mjs';
+
+it('已收录的版本日志均符合发布格式', async () => {
+  for (const name of await readdir('docs/releases')) {
+    if (name !== 'README.md' && name.endsWith('.md'))
+      await releaseChanges(name.slice(0, -3));
+  }
+});
+
+it('发布日志只取指定版本，兼容缺失或空白，拒绝异常内容及路径', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gitpulse-log-'));
+  const file = join(dir, '1.0.0.md');
+  try {
+    await writeFile(file, '- 新增\r\n- 修复\r\n');
+    const changes = await releaseChanges('1.0.0', dir);
+    expect(changes).toBe('- 新增\n- 修复');
+    const body = [...changesSection(changes), '安装说明'].join('\n\n');
+    expect(await releaseNotes('1.0.0', async () => Response.json({ tag_name: 'v1.0.0', body }))).toBe(changes);
+    expect(await releaseChanges('1.0.1', dir)).toBe('');
+    await expect(releaseChanges('../1.0.0', dir)).rejects.toThrow();
+    await writeFile(file, '  \n');
+    expect(await releaseChanges('1.0.0', dir)).toBe('');
+    for (const invalid of ['## 标题', '- 错误\0', `- ${'a'.repeat(2000)}`]) {
+      await writeFile(file, invalid);
+      await expect(releaseChanges('1.0.0', dir)).rejects.toThrow('版本日志');
+    }
+  }
+  finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
 it('稳定发行只允许规范的递增三段版本', () => {
   validateVersion('1.10.0', '1.9.99');

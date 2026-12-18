@@ -29,6 +29,8 @@ export async function verifyWindows(windows: ReturnType<typeof createWindows>) {
     const main=location.search===''
     if(!api||window.require||window.process||window.ipcRenderer||!(await api.getAppInfo()).version)return false
     if(Boolean(api.configure)!==main||Boolean(api.onNavigate)!==main)return false
+    if(Boolean(api.updateNotes)!==main||Boolean(api.onUpdateProgress)!==main)return false
+    if(main)api.onUpdateProgress("probe",()=>{})()
     const rejected=async call=>{try{await call();return false}catch{return true}}
     if(!await rejected(()=>api.windowCommand('invalid')))return false
     if(!await rejected(()=>api.open('invalid')))return false

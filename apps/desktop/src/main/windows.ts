@@ -3,7 +3,7 @@ import type { Destination, HealthReport } from '../ipc/contract';
 import { join } from 'node:path';
 import process from 'node:process';
 import { app, BrowserWindow, globalShortcut, ipcMain, screen } from 'electron';
-import { desktopChannel, systemChannel } from '../ipc/contract';
+import { desktopChannel, progressChannel, systemChannel } from '../ipc/contract';
 import { createDesktopHandler } from '../ipc/handler';
 import { lastUpdate } from './handoff';
 import { history } from './health';
@@ -172,8 +172,20 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
     if (trusted(event, args).role !== 'main')
       throw new Error('仅主窗口可访问');
     const action = args[0];
+    if (action && typeof action === 'object' && 'task' in action && 'action' in action) {
+      const task = action.task;
+      if (typeof task !== 'string' || !/^[a-f0-9-]{36}$/.test(task) || (action.action !== 'install' && action.action !== 'download'))
+        throw new Error('无效更新任务');
+      const sender = event.sender;
+      return updates.run(action.action, (progress) => {
+        if (!sender.isDestroyed())
+          sender.send(progressChannel, task, progress);
+      });
+    }
+    if (action === 'updateNotes')
+      return updates.notes();
     if (action === 'health')
-      return { entries: history(), signedUpdates, autoInstall: updates.autoInstall(), lastUpdate: lastUpdate() } satisfies HealthReport;
+      return { entries: history(), signedUpdates, autoInstall: updates.autoInstall(), ...lastUpdate() } satisfies HealthReport;
     if (action === 'check' || action === 'download' || action === 'install' || action === 'releases')
       return updates.run(action);
     throw new Error('未知操作');

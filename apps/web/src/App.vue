@@ -24,7 +24,7 @@ import {
 } from '@/layouts/desktop';
 import QuickNote from '@/layouts/QuickNote.vue';
 import TrayPanel from '@/layouts/TrayPanel.vue';
-import { checkOnStart } from '@/layouts/updateCheck';
+import { checkOnStart, focusUpdates } from '@/layouts/updateCheck';
 import { useDiscovery } from '@/stores/discovery';
 
 const { refresh, notify } = useApp();
@@ -52,8 +52,15 @@ async function start() {
   }
 }
 onMounted(start);
-if (main)
-  onMounted(() => { void checkOnStart(notify); });
+if (main) {
+  onMounted(() => {
+    void checkOnStart(async () => {
+      if (router.currentRoute.value.path !== '/settings' && await router.push('/settings'))
+        return;
+      focusUpdates.value = true;
+    });
+  });
+}
 if (desktop) {
   void desktop
     .getAppInfo()
