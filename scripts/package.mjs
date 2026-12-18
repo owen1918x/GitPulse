@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { Arch, build, Platform } from 'electron-builder';
 import { buildApplication } from './desktop/build.mjs';
@@ -39,13 +39,27 @@ async function distribute(stage, dir) {
         '!**/node_modules/**/*',
       ],
       electronVersion: require('electron/package.json').version,
-      electronDist: dirname(require('electron')),
+      electronDist: mac ? resolve(dirname(require('electron')), '../../..') : dirname(require('electron')),
       icon: await createIcon(stage, mac),
       win: { signExecutable: signing },
       forceCodeSigning: signing,
       mac: signing ? { hardenedRuntime: true, notarize: true } : { identity: null },
       afterPack: (context) => {
         root = mac ? join(context.appOutDir, 'GitPulse.app') : context.appOutDir;
+        if (mac) {
+          execFileSync('/usr/bin/xcrun', [
+            'clang',
+            '-Os',
+            '-Wall',
+            '-Werror',
+            '-arch',
+            process.arch === 'arm64' ? 'arm64' : 'x86_64',
+            '-mmacosx-version-min=12.0',
+            resolve('apps/desktop/native/swap.c'),
+            '-o',
+            join(root, 'Contents/MacOS/gitpulse-swap'),
+          ], { stdio: 'inherit' });
+        }
       },
     },
   });

@@ -14,7 +14,7 @@ const helper = buildSync({
 }).outputFiles[0].text;
 export default defineConfig({
   main: {
-    define: { __WINDOWS_HELPER__: JSON.stringify(helper), __UPDATE_PUBLIC_KEY__: JSON.stringify(process.env.GITPULSE_UPDATE_PUBLIC_KEY || '') },
+    define: { __UPDATE_HELPER__: JSON.stringify(helper), __UPDATE_PUBLIC_KEY__: JSON.stringify(process.env.GITPULSE_UPDATE_PUBLIC_KEY || '') },
     build: {
       externalizeDeps: false,
       rollupOptions: {

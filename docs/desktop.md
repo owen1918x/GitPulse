@@ -8,7 +8,7 @@
 
 ## 安装与使用
 
-Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中的 `git-statistics.exe`。macOS 在对应架构的 Mac 上构建，安装 `release/GitPulse.app`。发布目录内置 Electron 运行时、前后端和 SQLite。系统需能从 PATH 找到 Git，本机模型工具按需配置。
+Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中的 `git-statistics.exe`。macOS 从 Release 下载对应的 DMG。Apple 芯片选 arm64，Intel 选 x64。挂载后把 GitPulse.app 拖入「应用程序」，推出映像后启动。发布目录内置 Electron 运行时、前后端和 SQLite。系统需能从 PATH 找到 Git，本机模型工具按需配置。
 
 默认启动独立窗口，重复启动会唤醒主窗口。关闭窗口后托盘保持运行，系统设置中可改为退出。左键托盘显示今日概览，右键可生成日报、同步、设置登录启动或退出。桌面运行不占用网络端口。
 
@@ -49,7 +49,7 @@ pnpm build:installer
 
 `pnpm build:desktop` 按当前平台与架构生成程序目录，包含 Electron 运行时。保留完整目录即可用 `pnpm start:desktop` 启动。需要向其他设备分发时，执行 `pnpm build:installer` 从该目录制作 Windows NSIS 安装包或 macOS DMG。此步骤不会重新编译源码。旧命令 `pnpm desktop`、`pnpm installer` 分别兼容以上两步。
 
-更新版本号、源码或更新公钥后，请从 `pnpm build` 开始重新构建。生成安装包时会核对程序目录中的版本和更新公钥指纹。两个构建步骤应使用相同的 `GITPULSE_UPDATE_PUBLIC_KEY`，本地调试可以都留空。默认 Windows 构建未签名，macOS 使用本地临时签名。macOS 尚未在真实设备完成验收。
+更新版本号、源码或更新公钥后，请从 `pnpm build` 开始重新构建。生成安装包时会核对程序目录中的版本和更新公钥指纹。两个构建步骤应使用相同的 `GITPULSE_UPDATE_PUBLIC_KEY`，本地调试可以都留空。默认 Windows 构建未签名，macOS 使用本地临时签名。macOS 构建需要 Xcode Command Line Tools。临时签名没有 Apple 公证，Gatekeeper 可能阻止打开。
 
 构建时 esbuild 合并服务端依赖，electron-builder 生成 ASAR 与本机可执行文件。发布目录先在同一文件系统内准备完毕，再替换目标。已有目录会保留为带时间戳的 `.previous-*` 备份。构建和测试可使用相同的 `GITPULSE_RELEASE_DIR` 指定独立输出位置。
 
@@ -61,22 +61,38 @@ pnpm build:installer
 
 ## 签名与更新
 
-推送 main 或向 main 提交 PR 时，[Desktop 工作流](https://github.com/owen1918x/GitPulse/actions/workflows/desktop.yml) 会构建 Windows x64 客户端，运行安装、升级、卸载和回滚测试。测试产物保留七天。手动运行时可勾选 mac 增加 macOS 构建验证。
+日常开发推送到 `develop`。在 [Desktop 工作流](https://github.com/owen1918x/GitPulse/actions/workflows/desktop.yml) 中按需手动验证。合入 `main` 前确保三个目标均通过。
+
+| 事件 | 行为 |
+| --- | --- |
+| 普通推送到 develop 或其他开发分支 | 不自动构建 |
+| 新建、重新打开或更新指向 main 的 PR | 自动验证 Windows x64、macOS arm64 和 macOS x64 |
+| 推送或合并至 main | 自动验证三个目标，不发布 |
+| 手动运行，version 留空 | 可选 all、macOS、Windows 验证。develop 只能做不使用发布凭据的验证 |
+| 手动运行，main 上指定 version | 强制构建所有平台，全部通过再发布并执行三组线上更新测试 |
+
+构建产物保留七天。指向 main 的 PR 保持打开时，继续推送源分支仍会触发 PR 检查。单独推送标签不会触发发布。
 
 正式发布仅允许从 main 手动触发。先按[签名配置](signing.md)准备 release 环境。确保 package.json 已递增版本并通过 main 构建。选择 Run workflow 并在 version 中填写完整三段版本号（不带 v）。留空仅构建。signed 控制操作系统代码签名，独立于正式更新必须使用的 Ed25519 签名。也可从已登录的终端执行以下命令。
 
 ```sh
-gh workflow run desktop.yml --ref main -f version=0.1.1
+gh workflow run desktop.yml --ref main -f version=0.1.2
 ```
 
-构建作业只读仓库。发布作业单独取得写入权限，核对 main 提交、版本、标签、公钥签名、文件大小及摘要，先上传到草稿，再比对 GitHub 保存的文件摘要，最后设为 Latest。公开发布后，Windows 作业使用临时旧版客户端从 GitHub 下载，安装后复查版本和记录。如草稿上传中断，请先检查草稿和标签。已发布的版本请通过更高版本修复，避免覆盖现有更新文件。线上验证失败时可以单独重跑失败的验证作业，不要重复发布。
+构建作业只读仓库。发布作业单独取得写入权限，核对 main 提交、版本、标签、公钥签名、文件大小及摘要，先上传到草稿，再比对 GitHub 保存的文件摘要，最后设为 Latest。公开发布后，三个独立作业各使用临时旧版客户端从 GitHub 下载，安装后复查版本和记录。如草稿上传中断，请先检查草稿和标签。已发布的版本请通过更高版本修复，避免覆盖现有更新文件。线上验证失败时可以单独重跑失败的验证作业，不要重复发布。
 
-首次安装需从 [Releases](https://github.com/owen1918x/GitPulse/releases/latest) 下载 Setup.exe。未内置发布公钥的旧客户端及普通 CI 构建不能自动升级至首次正式版。
+首次安装需从 [Releases](https://github.com/owen1918x/GitPulse/releases/latest) 下载对应架构的 EXE 或 DMG。未内置发布公钥的旧客户端及普通 CI 构建不能自动升级至首次正式版。
 
 - 准备平台证书 WIN_CERTIFICATE、MAC_CERTIFICATE 及 WIN_PASSWORD、MAC_PASSWORD。macOS 公证还需 APPLE_ID、APPLE_APP_SPECIFIC_PASSWORD、APPLE_TEAM_ID。
 - 更新使用独立 Ed25519 密钥对。GITPULSE_UPDATE_PUBLIC_KEY 为 Base64 编码的 DER SPKI 公钥变量，GITPULSE_SIGNING_KEY 为 Base64 编码的 DER PKCS8 私钥。私钥仅用于最后的清单签名步骤。
 - 完成安装验收后，将各平台安装包与对应的 gitpulse-平台-架构.json 清单一起发布到版本标签 v主版本.次版本.修订号。签名清单包含版本、文件名和 SHA-256。Windows 同时上传 GitPulse-Update-版本-架构.asar，清单内的 patch 字段绑定该文件的名称、摘要与 Electron 版本。
-- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。完整包下载后校验摘要并打开所在目录。Electron 版本变化、旧清单或 macOS 仍通过完整包升级。
+- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。完整包下载后校验摘要并打开所在目录。Windows 运行时变化时使用完整安装包。macOS 使用完整 DMG 更新。
+
+### macOS 应用更新
+
+安装位置必须可写。当前目录位于磁盘映像或系统隔离路径时，请先把应用安装到正常位置。更新时验证 Ed25519 清单和映像摘要，只读挂载对应的 DMG，并检查应用标识、架构、版本及代码签名。已用 Developer ID 签名的客户端只接受相同团队的受信任版本。
+
+客户端在独立临时目录试启动候选应用。预检通过后在同一卷原子交换完整应用包，随后再次验证启动。失败时交换回原应用，不替换用户数据。若交换期间突然断电或系统拒绝回滚，请退出应用并在安装目录中的 GitPulse-Recovery-开头目录查看 README.txt，核对 preflight/GitPulse.app 版本后恢复。若手动安装请先退出菜单栏程序。运行 `pnpm test:mac` 验证当前架构 DMG 安装、模拟升级与回滚，运行 `pnpm test:mac:online` 对照公开 Release 验证更新。线上用例从临时构造的低版本启动，不能替代浏览器下载后 Gatekeeper 首次启动验收。
 
 ### Windows 应用更新
 

@@ -1,14 +1,13 @@
 import type { Handoff } from './update-helper';
-import type { Release } from './update-policy';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { app } from 'electron';
 
-declare const __WINDOWS_HELPER__: string;
+declare const __UPDATE_HELPER__: string;
 let pending: (() => Promise<void>) | undefined;
 export function lastUpdate() {
   try {
@@ -21,20 +20,25 @@ export function lastUpdate() {
 export async function finishHandoff() {
   await pending?.();
 }
-export async function prepareInstall(bytes: Uint8Array, release: Release, prepareUpdate: () => Promise<boolean>) {
-  if (pending || !release.patch)
+export async function prepareInstall(bytes: Uint8Array, release: { version: string, sha256: string }, prepareUpdate: () => Promise<boolean>) {
+  if (pending)
     throw new Error('更新状态无效');
-  const stage = await mkdtemp(join(process.resourcesPath, '.gitpulse-'));
+  const parent = process.platform === 'darwin'
+    ? resolve(dirname(realpathSync.native(process.execPath)), '../../..')
+    : process.resourcesPath;
+  const stage = await mkdtemp(join(parent, process.platform === 'darwin' ? 'GitPulse-Recovery-' : '.gitpulse-')).catch(() => {
+    throw new Error('无法写入应用目录，请先将客户端安装到可写目录，或下载完整安装包');
+  });
   try {
     await writeFile(join(stage, 'next.bin'), bytes, { flag: 'wx' });
     const plan: Handoff = {
       stage,
       parent: process.pid,
       profile: app.getPath('userData'),
-      sha256: release.patch.sha256,
+      sha256: release.sha256,
       version: release.version,
     };
-    const child = spawn(process.execPath, ['-e', __WINDOWS_HELPER__], {
+    const child = spawn(process.execPath, ['-e', __UPDATE_HELPER__], {
       detached: true,
       windowsHide: true,
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],

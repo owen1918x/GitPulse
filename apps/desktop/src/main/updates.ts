@@ -41,7 +41,11 @@ async function download(path: string, max: number) {
 export function updateManager(prepareUpdate: () => Promise<boolean>) {
   let candidate: Release | null = null;
   let busy = false;
-  const autoInstall = () => Boolean(process.platform === 'win32' && app.isPackaged && candidate?.patch?.electron === process.versions.electron);
+  const autoInstall = () => Boolean(app.isPackaged && candidate && (
+    (process.platform === 'win32' && candidate.patch?.electron === process.versions.electron)
+    || (process.platform === 'darwin' && process.execPath.endsWith('/GitPulse.app/Contents/MacOS/GitPulse')
+      && !process.execPath.startsWith('/Volumes/') && !process.execPath.includes('/AppTranslocation/'))
+  ));
   const run = async (action: UpdateAction): Promise<UpdateResult> => {
     if (action === 'releases') {
       await shell.openExternal(root);
@@ -70,19 +74,19 @@ export function updateManager(prepareUpdate: () => Promise<boolean>) {
       }
       if (!candidate)
         throw new Error('请先检查版本');
-      if (action === 'install') {
-        if (!autoInstall() || !candidate.patch)
-          throw new Error('请下载完整安装包');
-        const bytes = await download(`download/v${candidate.version}/${candidate.patch.file}`, 100 * 1024 * 1024);
-        checkDownload(bytes, candidate.patch);
-        await prepareInstall(bytes, candidate, prepareUpdate);
+      const install = action === 'install';
+      if (install && !autoInstall())
+        throw new Error('请下载完整安装包');
+      const asset = install && candidate.patch ? candidate.patch : candidate;
+      const bytes = await download(
+        `download/v${candidate.version}/${asset.file}`,
+        (asset === candidate ? 350 : 100) * 1024 * 1024,
+      );
+      checkDownload(bytes, asset);
+      if (install) {
+        await prepareInstall(bytes, { version: candidate.version, sha256: asset.sha256 }, prepareUpdate);
         return candidate.version;
       }
-      const bytes = await download(
-        `download/v${candidate.version}/${candidate.file}`,
-        350 * 1024 * 1024,
-      );
-      checkDownload(bytes, candidate);
       const directory = await mkdtemp(join(app.getPath('downloads'), 'GitPulse-'));
       const file = join(directory, candidate.file);
       await writeFile(file, bytes, { flag: 'wx' });

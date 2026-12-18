@@ -1,7 +1,7 @@
 {
   "name": "gitpulse",
   "type": "module",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "packageManager": "pnpm@12.29.0",
   "scripts": {
@@ -21,6 +21,8 @@
     "build:installer": "node scripts/desktop/installer.mjs",
     "desktop": "pnpm build:desktop",
     "test:install": "node scripts/desktop/test-install.mjs",
+    "test:mac": "node scripts/desktop/test-mac.mjs",
+    "test:mac:online": "node scripts/desktop/test-mac.mjs --online",
     "test:online": "node scripts/desktop/test-online.mjs",
     "setup:signing": "node scripts/desktop/setup-signing.mjs",
     "test:update": "node scripts/desktop/test-update.mjs",

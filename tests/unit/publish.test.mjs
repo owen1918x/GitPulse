@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -26,13 +26,29 @@ it('发布前核对签名、目标平台、版本及完整包和更新包内容'
   try {
     for (const name of [file, patch]) await writeFile(join(dir, name), name);
     await writeFile(manifest, JSON.stringify({ payload, signature }));
-    expect((await check()).size).toBe(3);
+    const mac = ['arm64', 'x64'].map(arch => ({
+      manifest: join(dir, `gitpulse-darwin-${arch}.json`),
+      file: `GitPulse-Setup-1.0.0-${arch}.dmg`,
+    }));
+    for (const item of mac) {
+      await expect(check()).rejects.toMatchObject({ code: 'ENOENT' });
+      const data = JSON.stringify({ version: '1.0.0', file: item.file, sha256: hash(item.file) });
+      await writeFile(item.manifest, JSON.stringify({ payload: data, signature: sign(null, Buffer.from(data), privateKey).toString('base64') }));
+      await writeFile(join(dir, item.file), item.file);
+    }
+    expect((await check()).size).toBe(7);
     await expect(assets(dir, '1.0.1', key)).rejects.toThrow();
-    for (const name of [file, patch]) {
+    for (const name of [file, patch, ...mac.map(item => item.file)]) {
       await writeFile(join(dir, name), 'incomplete');
       await expect(check()).rejects.toThrow();
       await writeFile(join(dir, name), name);
     }
+    const arm = await readFile(mac[0].manifest);
+    await writeFile(mac[0].manifest, await readFile(mac[1].manifest));
+    await expect(check()).rejects.toThrow('更新目标无效');
+    await writeFile(mac[0].manifest, JSON.stringify({ payload, signature: '' }));
+    await expect(check()).rejects.toThrow('更新签名不匹配');
+    await writeFile(mac[0].manifest, arm);
     const invalid = payload.replace('39.8.10', 'latest');
     await writeFile(manifest, JSON.stringify({ payload: invalid, signature: sign(null, Buffer.from(invalid), privateKey).toString('base64') }));
     await expect(check()).rejects.toThrow('更新资源无效');

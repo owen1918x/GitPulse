@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -18,19 +19,36 @@ export function validateVersion(version, previous) {
   assert(newerVersion(version, previous), '发行版本必须高于现有稳定版');
 }
 
-export async function assets(directory, version, key) {
-  const manifest = 'gitpulse-win32-x64.json';
-  const bytes = await readFile(join(directory, manifest));
-  assert(bytes.length <= 16384);
-  const release = verifyManifest(bytes.toString(), key, 'win32', 'x64', '0.0.0');
-  assert(release?.patch && release.version === version, '发行资源与目标不符');
-  const digest = data => createHash('sha256').update(data).digest('hex');
-  for (const [item, limit] of [[release, 350], [release.patch, 100]]) {
-    const contents = await readFile(join(directory, item.file));
-    assert(contents.length > 0 && contents.length <= limit * 1024 * 1024);
-    assert.equal(digest(contents), item.sha256);
+async function verifyFile(directory, item, limitMiB) {
+  const digest = createHash('sha256');
+  let size = 0;
+  for await (const chunk of createReadStream(join(directory, item.file))) {
+    size += chunk.length;
+    assert(size <= limitMiB * 1024 * 1024, '发行文件超出客户端限制');
+    digest.update(chunk);
   }
-  return new Map([[manifest, digest(bytes)], [release.file, release.sha256], [release.patch.file, release.patch.sha256]]);
+  assert(size > 0);
+  assert.equal(digest.digest('hex'), item.sha256);
+}
+
+export async function assets(directory, version, key) {
+  const hashes = new Map();
+  for (const [platform, arch] of [['win32', 'x64'], ['darwin', 'arm64'], ['darwin', 'x64']]) {
+    const manifest = `gitpulse-${platform}-${arch}.json`;
+    const bytes = await readFile(join(directory, manifest));
+    assert(bytes.length <= 16384);
+    const release = verifyManifest(bytes.toString(), key, platform, arch, '0.0.0');
+    assert(release?.version === version, '发行资源与目标不符');
+    hashes.set(manifest, createHash('sha256').update(bytes).digest('hex'));
+    await verifyFile(directory, release, 350);
+    hashes.set(release.file, release.sha256);
+    if (platform === 'win32') {
+      assert(release.patch, '缺少 Windows 更新资源');
+      await verifyFile(directory, release.patch, 100);
+      hashes.set(release.patch.file, release.patch.sha256);
+    }
+  }
+  return hashes;
 }
 
 export function releaseHistory(load = api) {
@@ -59,8 +77,10 @@ async function publish() {
   assert(!api(`git/matching-refs/tags/${tag}`).some(ref => ref.ref === `refs/tags/${tag}`), '标签已存在');
   const signed = process.env.PLATFORM_SIGNED === 'true';
   const notes = [
-    'Windows x64 · 下载 Setup.exe 安装。升级前请备份数据并退出托盘应用。',
-    signed ? 'Windows 安装包已进行代码签名。' : '此安装包未做 Windows 代码签名，系统可能提示未知发布者。',
+    '升级前请备份数据并退出托盘或菜单栏中的 GitPulse。',
+    'Windows x64 · 下载 x64.exe 安装。',
+    'macOS · Apple 芯片下载 arm64.dmg，Intel 芯片下载 x64.dmg。打开磁盘映像后将 GitPulse 拖入「应用程序」，推出映像后从安装位置启动。',
+    signed ? 'Windows 安装包已进行代码签名。macOS 应用使用 Developer ID 签名。' : 'Windows 安装包未进行代码签名，系统可能提示未知发布者。macOS 应用仅使用临时签名，未通过 Apple 公证，Gatekeeper 可能阻止打开。如需受信任的安装包，请等待正式签名版本。',
     '应用更新使用 Ed25519 签名清单。旧版未内置更新公钥时，请先手动安装此版本。无需手工下载或替换 ASAR 文件。',
     `构建提交 ${sha}`,
     ...Array.from(hashes, ([file, hash]) => `- ${file} SHA-256 \`${hash}\``),

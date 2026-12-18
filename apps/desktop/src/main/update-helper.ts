@@ -1,11 +1,14 @@
 // Bundled independently and run by Electron in Node mode, outside app.asar.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { copyFile, link, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
+
+import { exchangeMacBundle, prepareMacBundle } from './mac-update';
 
 export interface Handoff {
   parent: number
@@ -17,7 +20,9 @@ export interface Handoff {
 
 // Replace the archive as one file, without Electron virtual filesystem translation.
 process.noAsar = true;
-const exe = process.execPath;
+const mac = process.platform === 'darwin';
+const exe = mac ? realpathSync.native(process.execPath) : process.execPath;
+const bundle = join(dirname(exe), '../..');
 const archive = join(dirname(exe), 'resources', 'app.asar');
 delete process.env.ELECTRON_RUN_AS_NODE;
 
@@ -88,12 +93,13 @@ function valid(value: unknown): value is Handoff {
     && typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version)
     && typeof sha256 === 'string' && /^[a-f0-9]{64}$/.test(sha256)
     && typeof profile === 'string' && isAbsolute(profile)
-    && typeof stage === 'string' && dirname(stage) === dirname(archive)
-    && /^\.gitpulse-[a-zA-Z0-9]{6}$/.test(basename(stage));
+    && typeof stage === 'string' && dirname(stage) === dirname(mac ? bundle : archive)
+    && (mac ? /^GitPulse-Recovery-[a-zA-Z0-9]{6}$/ : /^\.gitpulse-[a-zA-Z0-9]{6}$/).test(basename(stage));
 }
 
 async function install({ stage, profile, sha256, version, parent }: Handoff) {
   const next = join(stage, 'next.bin');
+  const candidate = join(stage, 'preflight', 'GitPulse.app');
   const backup = join(stage, 'previous.bin');
   const status = join(profile, 'last-update');
   let swapped = false;
@@ -111,11 +117,22 @@ async function install({ stage, profile, sha256, version, parent }: Handoff) {
   try {
     if (createHash('sha256').update(await readFile(next)).digest('hex') !== sha256)
       throw new Error('Invalid archive');
-    await preflight(stage, version, next);
-    if (createHash('sha256').update(await readFile(next)).digest('hex') !== sha256)
-      throw new Error('Archive changed');
-    await copyFile(archive, backup);
-    await replace(next);
+    if (mac) {
+      await prepareMacBundle(bundle, next, candidate, version);
+      if (!await probe(version, join(candidate, 'Contents/MacOS/GitPulse')))
+        throw new Error('Preflight failed');
+      // Keep a visible recovery copy and a failure marker across unexpected shutdowns.
+      await writeFile(join(stage, 'README.txt'), '若应用更新中断，请退出 GitPulse，核对 preflight/GitPulse.app 的版本。此目录可能包含上一个版本，请在确认新版正常运行后再移除。');
+      await writeFile(status, 'failed');
+      exchangeMacBundle(bundle, candidate, false);
+    }
+    else {
+      await preflight(stage, version, next);
+      if (createHash('sha256').update(await readFile(next)).digest('hex') !== sha256)
+        throw new Error('Archive changed');
+      await copyFile(archive, backup);
+      await replace(next);
+    }
     swapped = true;
     if (!(await probe(version)))
       throw new Error('Probe failed');
@@ -124,7 +141,19 @@ async function install({ stage, profile, sha256, version, parent }: Handoff) {
   catch {
     if (swapped) {
       // Never delete the backup if restoring it fails.
-      await replace(backup);
+      if (mac) {
+        try {
+          exchangeMacBundle(bundle, candidate, true);
+        }
+        catch {
+          // The old app is still intact. Reveal it and leave the recovery directory in place.
+          spawn('/usr/bin/open', ['-R', candidate], { stdio: 'ignore' });
+          return;
+        }
+      }
+      else {
+        await replace(backup);
+      }
       result = 'rolled-back';
     }
   }

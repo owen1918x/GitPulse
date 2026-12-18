@@ -2,11 +2,11 @@
 
 本地运行的个人和团队 Git 统计工具。扫描本机的仓库，汇总提交和工作记录，生成可编辑的日报、周报与月报。
 
-## Windows 快速开始
+## Windows 与 macOS 快速开始
 
-[下载 Windows 稳定版](https://github.com/owen1918x/GitPulse/releases/latest) · [构建、发布和更新说明](docs/desktop.md#签名与更新)
+[下载稳定版](https://github.com/owen1918x/GitPulse/releases/latest) · [构建、发布和更新说明](docs/desktop.md#签名与更新)
 
-1. 确保 Git 在 PATH 中可用。双击 `release/GitPulse-win-x64/git-statistics.exe`，保留整个目录。应用将直接显示桌面工作台。也可运行同版本 Windows 安装包。
+1. macOS 请按芯片下载 arm64 或 x64 的 DMG，把 GitPulse.app 拖入「应用程序」并推出映像。临时签名尚未公证，系统可能阻止首次启动。Windows 用户可使用 x64.exe 安装。确保 Git 在 PATH 中可用。Windows 目录版双击 `release/GitPulse-win-x64/git-statistics.exe`，保留整个目录。应用将直接显示桌面工作台。也可运行同版本 Windows 安装包。
 2. 在「添加项目」中选择可信目录，查看扫描预览。可以排除整个目录或单个仓库。确认前不会联网抓取。勾选远程同步的仓库会使用现有 Git 身份执行 fetch，更新远程跟踪引用并清理已删除的远程分支。不会切换或合并本地分支。
 3. 在「人员管理」里合并自己的不同邮箱，选择「设为本人」。未设置时请检查筛选栏，默认范围可能包括所有人员。
 4. 在「工作台」筛选人员、日期与项目。「统计分析」可以对比周期、查看变更文件和提交详情。点「快速记录」补充会议、评审等没有对应提交的事项。
