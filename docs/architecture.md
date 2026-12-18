@@ -38,6 +38,6 @@ pnpm workspace 下，apps/web 和 apps/server 分别承载界面与本地服务�
 ## 实现与验证
 
 - 桌面版使用 Electron 主窗口、快速记录窗口和托盘面板。Windows x64 提供可移动目录与 NSIS 安装包，macOS 待实机验收。
-- SQLite 用 Node.js 内置驱动访问，Drizzle SQL 负责迁移语句构造，统计查询用预编译 SQL。当前模式版本为 2，覆盖索引用于跨项目作者查询。激活增量提交和替换完整索引都通过事务完成。
+- SQLite 用 Node.js 内置驱动访问，Drizzle SQL 负责迁移语句构造，统计查询用预编译 SQL。当前模式版本为 2，覆盖索引用于跨项目作者查询。可重建的 stat_rollups 表及其失效触发器与 v2 兼容，首次安装到已有 v2 库前备份并以事务创建，恢复备份后清空。聚合按仓库和查询条件复用，日期、规则或全局作者映射变化时重算，跨仓归并保留原始排序。详见[增量统计实测](incremental-performance.md)。激活增量提交和替换完整索引都通过事务完成。
 - 运行中的任务通过 SSE 通知页面。AI 试运行通过任务状态接口读取增量文本。页面使用 Pinia 跟踪新项目、TanStack Query 管理统计缓存，按钮基于 Reka UI 和 Tailwind 定制。
 - 本机 Agent 需通过能力检测。Codex 受限调用以临时目录、只读模式和工具禁用参数运行。Cursor 调用和开放目录分析在无法确认读取权限边界时保持关闭。

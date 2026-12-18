@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import type { Chart } from '@antv/g2';
-import { useMutationObserver, usePreferredReducedMotion } from '@vueuse/core';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { disposeChart } from '@/components/charts/disposeChart';
+import { usePreferredReducedMotion } from '@vueuse/core';
+import { ref, watch } from 'vue';
+import { useChart } from '@/components/charts/useChart';
 
 const props = defineProps<{
   data: { key: string, value: number, series?: string, color?: string }[]
@@ -13,16 +12,8 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [string] }>();
 const host = ref<HTMLDivElement>();
 const reduced = usePreferredReducedMotion();
-useMutationObserver(document.documentElement, () => draw(), { attributeFilter: ['class'] });
-let chart: Chart | undefined;
-let version = 0;
-async function draw() {
-  const v = ++version;
-  const { Chart } = await import('@antv/g2');
-  if (!host.value || v !== version)
-    return;
-  disposeChart(chart, host.value);
-  chart = new Chart({ container: host.value, autoFit: true, height: props.height || 222 });
+const { draw } = useChart(host, (Chart, container) => {
+  const chart = new Chart({ container, autoFit: true, height: props.height || 222 });
   const data = props.data;
   if (reduced.value === 'reduce')
     chart.animate(false);
@@ -126,14 +117,9 @@ async function draw() {
   }
   chart.on('element:click', (e: { data: { data: { key: string } } }) =>
     emit('select', e.data.data.key));
-  await chart.render();
-}
-onMounted(draw);
-watch(() => [props.data, props.type, props.prior, reduced.value], draw, { flush: 'post' });
-onBeforeUnmount(() => {
-  version++;
-  disposeChart(chart, host.value);
+  return chart;
 });
+watch(() => [props.data, props.type, props.prior, reduced.value], draw, { flush: 'post' });
 </script>
 
 <template>

@@ -32,4 +32,38 @@ export function migrate(db: DatabaseSync, restoring: boolean, backup: () => void
  COMMIT;`).sql,
     );
   }
+  // Disposable derivatives only. Older clients still invalidate these via SQLite.
+  const installed = db.prepare(`
+    SELECT count(*) AS n FROM sqlite_master
+    WHERE (type='table' AND name='stat_rollups')
+      OR (type='trigger' AND tbl_name='commits' AND name IN (
+        'invalidate_rollup_insert', 'invalidate_rollup_delete', 'invalidate_rollup_update'
+      ))
+  `).get()?.n === 4;
+  if (installed) {
+    if (restoring)
+      db.exec('DELETE FROM stat_rollups');
+    return;
+  }
+  // v1 upgrades already backed up the original database above.
+  if (version === 2 && !restoring)
+    backup();
+  db.exec(dialect.sqlToQuery(sql`
+    BEGIN IMMEDIATE;
+    CREATE TABLE IF NOT EXISTS stat_rollups(
+      repo TEXT, kind TEXT, signature TEXT, summary TEXT, detail TEXT,
+      PRIMARY KEY(repo, kind)
+    ) WITHOUT ROWID;
+    CREATE TRIGGER IF NOT EXISTS invalidate_rollup_insert AFTER INSERT ON commits BEGIN
+      DELETE FROM stat_rollups WHERE repo=NEW.repo;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_rollup_delete AFTER DELETE ON commits BEGIN
+      DELETE FROM stat_rollups WHERE repo=OLD.repo;
+    END;
+    CREATE TRIGGER IF NOT EXISTS invalidate_rollup_update AFTER UPDATE ON commits BEGIN
+      DELETE FROM stat_rollups WHERE repo IN (OLD.repo, NEW.repo);
+    END;
+    DELETE FROM stat_rollups;
+    COMMIT;
+  `).sql);
 }

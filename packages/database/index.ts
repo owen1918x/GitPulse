@@ -36,7 +36,7 @@ export class Store {
   clearLogs() { this.db.exec('delete from logs'); }
   clearIndex() {
     this.transaction(() => {
-      this.db.exec('delete from commits');
+      this.db.exec('delete from commits; delete from stat_rollups');
       for (const p of this.projects)
         this.put('project', p.id, { ...p, last: 0, signature: '', start: 0, error: '请重建索引' });
     });
@@ -63,6 +63,8 @@ export class Store {
   }
 
   remove(kind: string, id: string) {
+    if (kind === 'project')
+      this.db.prepare('delete from stat_rollups where repo=?').run(id);
     this.db.prepare('delete from entries where kind=? and id=?').run(kind, id);
   }
 
@@ -144,11 +146,20 @@ export class Store {
     }
   }
 
-  activate(repo: string, hashes: Set<string>, p: Project) {
-    const on = this.db.prepare('update commits set active=1 where repo=? and hash=? and active=0');
+  // Consumes the reachability set so large syncs need no second copy.
+  activate(repo: string, reachable: Set<string>, p: Project) {
     this.transaction(() => {
-      this.db.prepare('update commits set active=0 where repo=? and active=1').run(repo);
-      for (const h of hashes) on.run(repo, h);
+      // Change only hashes whose reachability changed since the last sync.
+      const mark = this.db.prepare('update commits set active=? where repo=? and hash=?');
+      const stale: string[] = [];
+      for (const row of this.db
+        .prepare('select hash from commits where repo=? and active=1')
+        .iterate(repo)) {
+        if (!reachable.delete(String(row.hash)))
+          stale.push(String(row.hash));
+      }
+      for (const hash of stale) mark.run(0, repo, hash);
+      for (const hash of reachable) mark.run(1, repo, hash);
       this.put('project', repo, p);
     });
   }

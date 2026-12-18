@@ -1,25 +1,15 @@
 <script setup lang="ts">
-import type { Chart } from '@antv/g2';
-import { useMutationObserver, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
-import { onBeforeUnmount, ref, watch } from 'vue';
-import { disposeChart } from '@/components/charts/disposeChart';
+import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
+import { ref, watch } from 'vue';
+import { useChart } from '@/components/charts/useChart';
 
 const props = defineProps<{ values: number[], color: string }>();
 const target = ref<HTMLDivElement>();
 const motion = usePreferredReducedMotion();
 let visible = false;
-let chart: Chart | undefined;
-let generation = 0;
-async function render() {
-  const id = ++generation;
-  if (!visible)
-    return;
-  const { Chart } = await import('@antv/g2');
-  if (id !== generation || !target.value)
-    return;
-  disposeChart(chart, target.value);
+const { draw, dispose } = useChart(target, (Chart, container) => {
   const color = getComputedStyle(document.documentElement).getPropertyValue(props.color).trim();
-  chart = new Chart({ container: target.value, autoFit: true, inset: 0, margin: 0, padding: 2 });
+  const chart = new Chart({ container, autoFit: true, inset: 0, margin: 0, padding: 2 });
   chart.axis(false).legend(false).interaction('tooltip', false);
   if (motion.value === 'reduce')
     chart.animate(false);
@@ -38,8 +28,8 @@ async function render() {
     .encode('y', 'value')
     .style('stroke', color)
     .style('lineWidth', 1.8);
-  await chart.render();
-}
+  return chart;
+}, () => visible);
 // The metrics container hides sparklines on narrow layouts. G2 handles positive resizes itself.
 useResizeObserver(target, ([entry]) => {
   const { width, height } = entry.contentRect;
@@ -48,19 +38,12 @@ useResizeObserver(target, ([entry]) => {
     return;
   visible = next;
   if (visible) {
-    void render();
+    void draw();
     return;
   }
   dispose();
 });
-watch([() => props.values.join(','), () => props.color, motion], render);
-useMutationObserver(document.documentElement, render, { attributeFilter: ['class'] });
-function dispose() {
-  generation++;
-  disposeChart(chart, target.value);
-  chart = undefined;
-}
-onBeforeUnmount(dispose);
+watch([() => props.values.join(','), () => props.color, motion], draw);
 </script>
 
 <template>

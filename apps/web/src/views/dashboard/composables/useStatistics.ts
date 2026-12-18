@@ -12,11 +12,14 @@ import {
   subMonths,
 } from 'date-fns';
 import { computed, inject, nextTick, provide, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { empty, revision, useApp } from '@/client';
 import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
 
 function createStatistics(analysis: boolean) {
   const { state, post, filter } = useApp();
+  const route = useRoute();
+  const active = computed(() => route.meta.statistics === (analysis ? 'analytics' : 'dashboard'));
   const now = useNow({ interval: 30000 });
   const today = computed(() => day(now.value, state.config.zone));
   const choices = ['今日', '昨日', '近七天', '本周', '上周', '本月', '上月', '今年', '自定义'];
@@ -51,7 +54,10 @@ function createStatistics(analysis: boolean) {
       return [iso(subMonths(first, 12)), iso(subMonths(last, 12))];
     return [iso(subDays(first, gap)), iso(subDays(last, gap))];
   });
-  watch(today, () => setPeriod(selected.value));
+  watch(today, () => {
+    if (active.value)
+      setPeriod(selected.value);
+  });
   function setPeriod(s: string) {
     selected.value = s;
     if (/^\d+ 天$/.test(s)) {
@@ -64,7 +70,8 @@ function createStatistics(analysis: boolean) {
   }
   const enabled = computed(
     () =>
-      !!filter.from
+      active.value
+      && !!filter.from
       && !!filter.to
       && filter.to >= filter.from
       && state.projects.some(p => p.enabled),

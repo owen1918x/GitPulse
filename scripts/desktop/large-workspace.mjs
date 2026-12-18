@@ -52,6 +52,29 @@ async function query(page, filter, options) {
   return { ms, digest: createHash('sha256').update(JSON.stringify(result)).digest('hex') };
 }
 
+async function endurance(client, page) {
+  const session = await page.context().newCDPSession(page);
+  const samples = [];
+  const start = performance.now();
+  for (let i = 0; i <= 100; i++) {
+    if (i) {
+      await navigate(page, '/analytics');
+      await navigate(page, '/');
+      await delay(700);
+    }
+    if (i % 10)
+      continue;
+    const { usedSize } = await session.send('Runtime.getHeapUsage');
+    const { nodes, jsEventListeners } = await session.send('Memory.getDOMCounters');
+    const sample = { round: i, ms: elapsed(start), ...await memory(client), heap: Math.round(usedSize / 1024), nodes, jsEventListeners };
+    console.log(sample);
+    samples.push(sample);
+  }
+  await session.detach();
+  return samples;
+}
+
+const longRun = process.argv[2] === 'endurance';
 async function exercise() {
   const dir = await mkdtemp(join(tmpdir(), 'gitpulse-large-'));
   const profile = join(dir, 'profile');
@@ -73,6 +96,8 @@ async function exercise() {
     await navigate(page);
     const home = elapsed(start);
     await delay(1000);
+    if (longRun)
+      return { date: filter.to, samples: await endurance(client, page) };
     const initial = await memory(client);
     const switches = [];
     for (let i = 0; i < cycles; i++) {
@@ -111,12 +136,13 @@ async function exercise() {
   }
 }
 
-const count = process.argv[2] || '3';
+const count = longRun ? '1' : process.argv[2] || '3';
 assert(process.env.GITPULSE_RELEASE_DIR && /^[1-9]$/.test(count));
 const samples = [];
 for (let i = 0; i < Number(count); i++) {
   const sample = await exercise();
   samples.push(sample);
-  await writeFile(join(outputDir, 'large.json'), JSON.stringify(samples, null, 2));
-  console.log(sample);
+  await writeFile(join(outputDir, longRun ? 'endurance.json' : 'large.json'), JSON.stringify(samples, null, 2));
+  if (!longRun)
+    console.log(sample);
 }

@@ -1,12 +1,14 @@
 import type { Row } from '@gitpulse/shared';
 
-interface Head {
-  row: Row
+type Ordered = Pick<Row, 'ts' | 'hash'>;
+
+interface Head<T extends Ordered = Ordered> {
+  row: T
   index: number
-  iterator: Iterator<Row>
+  iterator: Iterator<T>
 }
 
-export function compareRows(a: Row, b: Row) {
+export function compareRows(a: Ordered, b: Ordered) {
   return a.ts - b.ts || a.hash.localeCompare(b.hash);
 }
 
@@ -15,7 +17,7 @@ function compare(a: Head, b: Head) {
   return compareRows(a.row, b.row) || a.index - b.index;
 }
 
-function siftDown(heap: Head[], index: number) {
+function siftDown<T extends Ordered>(heap: Head<T>[], index: number) {
   const head = heap[index];
   while (index * 2 + 1 < heap.length) {
     let child = index * 2 + 1;
@@ -30,9 +32,9 @@ function siftDown(heap: Head[], index: number) {
 }
 
 // Each input is already newest first. Keep just one row per active repository.
-export function* newestFirst(sources: Iterable<Row>[]): Generator<Row> {
-  const heap: Head[] = [];
-  const opened: Iterator<Row>[] = [];
+export function* newestFirst<T extends Ordered>(sources: Iterable<T>[]): Generator<T> {
+  const heap: Head<T>[] = [];
+  const opened: Iterator<T>[] = [];
   try {
     for (const [index, source] of sources.entries()) {
       const iterator = source[Symbol.iterator]();

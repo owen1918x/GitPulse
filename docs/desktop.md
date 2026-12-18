@@ -35,6 +35,8 @@ electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web
 
 ## 客户端性能复测
 
+[SQLite 增量统计与 100 轮切页报告](incremental-performance.md)记录跨连接复用、增量重算、内存采样和复测步骤。
+
 [50 个仓库、50 万次提交的性能和内存对比](large-workspace.md)覆盖已索引工作台、连续切页及全年明细分页。使用独立打包目录运行 `pnpm bench:large 3`，再用 `node scripts/desktop/compare-large.mjs <基线目录> <复测目录>` 核对响应摘要和中位数。
 
 [性能对比报告](performance.md)给出了测量边界、原始样本和复测方法。使用专用的 GITPULSE_RELEASE_DIR 运行 `pnpm bench:desktop build 3` 和 `pnpm bench:desktop launch 10`。前者会写入 dist 和指定目录，后者会依次启动独立配置的客户端。请在复测期间暂停其他构建任务。

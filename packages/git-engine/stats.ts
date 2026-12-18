@@ -59,7 +59,7 @@ const summaries = new WeakMap<Store['db'], Map<string, Stats>>();
 type Visitor = (row: Row) => boolean;
 export function visitStats(store: Store, filter: Filter, visit: Visitor, cutoffTime?: string) {
   validateCutoff(cutoffTime);
-  return calculate(store, filter, false, cutoffTime, visit);
+  return calculate(store, filter, { summary: false, cutoffTime, visit });
 }
 function validateCutoff(cutoffTime?: string) {
   if (cutoffTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(cutoffTime))
@@ -68,7 +68,7 @@ function validateCutoff(cutoffTime?: string) {
 export function stats(store: Store, filter: Filter, summary = false, cutoffTime?: string): Stats {
   validateCutoff(cutoffTime);
   if (!summary || store.db.isTransaction)
-    return calculate(store, filter, summary, cutoffTime);
+    return calculate(store, filter, { summary, cutoffTime });
   // Summary results contain no source text or individual commits. A replacement
   // DB has a new key; any write to this connection invalidates the result.
   const key = JSON.stringify([
@@ -84,34 +84,27 @@ export function stats(store: Store, filter: Filter, summary = false, cutoffTime?
   const found = cache.get(key);
   if (found)
     return structuredClone(found);
-  const result = calculate(store, filter, true, cutoffTime);
+  const result = calculate(store, filter, { summary: true, cutoffTime });
   if (cache.size >= 16)
     cache.delete(cache.keys().next().value!);
   cache.set(key, structuredClone(result));
   return result;
 }
-function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: string, visit?: Visitor): Stats {
+function dateBuckets(zone: string) {
+  return bucketFormatter(new Intl.DateTimeFormat('sv-SE', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }));
+}
+
+function prepare(store: Store, filter: Filter) {
   const config = store.config;
   const all = store.projects;
   const [from, until] = bounds(filter.from, filter.to, config.zone);
-  // Compare wall time on the last day only, including a repeated hour on DST fallback.
-  const lastDay = cutoffTime ? bounds(filter.to, filter.to, config.zone)[0] : until;
-  const clock = cutoffTime
-    ? new Intl.DateTimeFormat('en-GB', {
-        timeZone: config.zone,
-        hourCycle: 'h23',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-    : undefined;
-  if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until)
-    throw new Error('起止日期无效');
-  const rows: Row[] = [];
-  const warnings: string[] = [];
-  const projects: Stats['projects'] = {};
-  const daily: Stats['daily'] = {};
-  const metrics = zero();
+  const dateFor = dateBuckets(config.zone);
+  const ignores = new Map<string, ReturnType<typeof matcher>>();
   const byId = new Map(all.map(p => [p.id, p]));
   const bots = matcher(config.bots);
   const people = new Map<string, Stats['people'][number]>();
@@ -134,14 +127,55 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
       person.name += ` <${person.email}>`;
     }
   }
+  return { config, all, from, until, dateFor, ignores, byId, people };
+}
+
+interface Scan {
+  summary: boolean
+  cutoffTime?: string
+  visit?: Visitor
+  selection?: Map<string, string[]>
+  context?: ReturnType<typeof prepare>
+}
+
+// Share the author directory, calendar and ignore rules across all parts
+// of one read snapshot. No references survive the query.
+export function repositoryReader(store: Store, filter: Filter) {
+  const context = prepare(store, filter);
+  return {
+    config: context.config,
+    projects: context.all,
+    read: (repo: string, visit?: Visitor) =>
+      calculate(store, { ...filter, ids: [repo] }, { summary: !visit, visit, context }),
+    // Empty selection returns current coverage and people without scanning commits.
+    select: (selection: Map<string, string[]>) =>
+      calculate(store, filter, { summary: false, selection, context }),
+  };
+}
+
+function calculate(store: Store, filter: Filter, options: Scan): Stats {
+  const { summary, cutoffTime, visit, selection } = options;
+  const { config, all, from, until, dateFor, ignores, byId, people } = options.context ?? prepare(store, filter);
+  // Compare wall time on the last day only, including a repeated hour on DST fallback.
+  const lastDay = cutoffTime ? bounds(filter.to, filter.to, config.zone)[0] : until;
+  const clock = cutoffTime
+    ? new Intl.DateTimeFormat('en-GB', {
+        timeZone: config.zone,
+        hourCycle: 'h23',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+    : undefined;
+  if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until)
+    throw new Error('起止日期无效');
+  const rows: Row[] = [];
+  const warnings: string[] = [];
+  const projects: Stats['projects'] = {};
+  const daily: Stats['daily'] = {};
+  const metrics = zero();
   const seen = new Set<string>();
   const linked = new Set<string>();
-  const formatter = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: config.zone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
   const patches = new Map<string, string>();
   const kept = new Set(config.keep);
   const paths = new Set<string>();
@@ -151,8 +185,6 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
   const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
   const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
   const sources: Iterable<Row>[] = [];
-  const dateFor = bucketFormatter(formatter);
-  const ignores = new Map<string, ReturnType<typeof matcher>>();
   // Use the primary copy as source if a commit is present in multiple worktrees.
   for (const p of all.sort((a, b) => Number(!!a.link) - Number(!!b.link))) {
     const pid = names(p);
@@ -199,14 +231,20 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
     }
   }
   function* readRows(p: Project, pid: string, rules: string) {
+    const hashes = selection?.get(pid);
+    if (selection && !hashes?.length)
+      return;
     const ignore = ignores.get(rules) ?? matcher(`${config.ignore}\n${rules}`);
     ignores.set(rules, ignore);
-    const query = store.db.prepare(streaming ? `${sql} order by ts desc, hash desc` : sql);
+    const query = store.db.prepare(hashes
+      ? `select ${columns} from json_each(?) as wanted cross join commits where repo=? and hash=wanted.value and active=1`
+      : streaming ? `${sql} order by ts desc, hash desc` : sql);
     const changes = new Map<string, Change[]>();
     // Avoid materializing a keyed SQLite object for every commit. Node's
     // iterate type still describes object mode after setReturnArrays().
     query.setReturnArrays(true);
-    for (const record of query.iterate(p.id, from, until)) {
+    const records = hashes ? query.iterate(JSON.stringify(hashes), p.id) : query.iterate(p.id, from, until);
+    for (const record of records) {
       const [id, time, mail, mer, json, name, title, patch] = record as unknown as unknown[];
       if (
         clock

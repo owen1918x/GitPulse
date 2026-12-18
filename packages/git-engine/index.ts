@@ -141,20 +141,7 @@ async function indexRepository(
     await progress(`更新索引 ${reachable.size} 条`);
     const updated = result();
     if (!rebuild) {
-      store.transaction(() => {
-        // Change only hashes whose reachability changed since the last sync.
-        const mark = store.db.prepare('update commits set active=? where repo=? and hash=?');
-        const stale: string[] = [];
-        for (const row of store.db
-          .prepare('select hash from commits where repo=? and active=1')
-          .iterate(p.id)) {
-          if (!reachable.delete(String(row.hash)))
-            stale.push(String(row.hash));
-        }
-        for (const hash of stale) mark.run(0, p.id, hash);
-        for (const hash of reachable) mark.run(1, p.id, hash);
-        store.put('project', p.id, updated);
-      });
+      store.activate(p.id, reachable, updated);
     }
     else {
       store.transaction(() => {
