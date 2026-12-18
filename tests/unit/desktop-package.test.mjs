@@ -1,12 +1,27 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { assertBuildIdentity, updateKeyHash } from '../../scripts/desktop/build-identity.mjs';
 import { checkArchive } from '../../scripts/desktop/check-package.mjs';
 
 const require = createRequire(import.meta.url);
 const { createPackage } = createRequire(require.resolve('@electron/packager'))('@electron/asar');
+
+it('安装包只接受当前版本和相同更新公钥的桌面产物', () => {
+  const key = () => generateKeyPairSync('ed25519').publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+  const publicKey = key();
+  const pkg = { version: '1.0.0', updateKeyHash: updateKeyHash(publicKey) };
+  assertBuildIdentity(pkg, '1.0.0', publicKey);
+  assertBuildIdentity({ ...pkg, updateKeyHash: '' }, '1.0.0', '');
+  expect(() => assertBuildIdentity(pkg, '1.0.1', publicKey)).toThrow('版本不一致');
+  expect(() => assertBuildIdentity(pkg, '1.0.0', key())).toThrow('公钥不一致');
+  expect(() => assertBuildIdentity(pkg, '1.0.0', '')).toThrow('公钥不一致');
+  expect(() => assertBuildIdentity({ version: pkg.version }, '1.0.0', '')).toThrow('缺少构建标识');
+  expect(() => updateKeyHash('invalid')).toThrow('Ed25519');
+});
 
 async function fixture(extra, verify) {
   const temp = await mkdtemp(join(tmpdir(), 'gitpulse-package-'));

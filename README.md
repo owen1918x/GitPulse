@@ -4,6 +4,8 @@
 
 ## Windows 快速开始
 
+[下载 Windows 稳定版](https://github.com/owen1918x/GitPulse/releases/latest) · [构建、发布和更新说明](docs/desktop.md#签名与更新)
+
 1. 确保 Git 在 PATH 中可用。双击 `release/GitPulse-win-x64/git-statistics.exe`，保留整个目录。应用将直接显示桌面工作台。也可运行同版本 Windows 安装包。
 2. 在「添加项目」中选择可信目录，查看扫描预览。可以排除整个目录或单个仓库。确认前不会联网抓取。勾选远程同步的仓库会使用现有 Git 身份执行 fetch，更新远程跟踪引用并清理已删除的远程分支。不会切换或合并本地分支。
 3. 在「人员管理」里合并自己的不同邮箱，选择「设为本人」。未设置时请检查筛选栏，默认范围可能包括所有人员。
@@ -35,19 +37,29 @@ pnpm hooks
 | 命令 | 用途 | 默认数据目录 |
 | --- | --- | --- |
 | `pnpm dev:desktop` | 从源码构建并打开 Electron 窗口。改代码后退出并重跑，无须生成安装包 | `.local/dev-desktop` |
-| `pnpm start:desktop` | 直接启动已有的客户端构建。首次执行前依次运行 `pnpm build`、`pnpm desktop` | 用户目录下的 `.gitpulse` |
+| `pnpm start:desktop` | 直接启动已有的客户端构建。首次执行前依次运行 `pnpm build`、`pnpm build:desktop` | 用户目录下的 `.gitpulse` |
 | `pnpm dev:web` 或 `pnpm dev` | 先启动 API，再启动 Vite。访问 http://127.0.0.1:5173 ，前端热更新，服务端改动自动重启 | `.local/dev-web` |
 | `pnpm start:web` 或 `pnpm start` | 用本地服务托管已构建的页面。先运行 `pnpm build`，再启动并访问 http://127.0.0.1:43127 | 用户目录下的 `.gitpulse` |
 
 开发 Web 的 API 默认使用 43128，构建后的 Web 服务默认使用 43127。若被占用，启动前设置 `GITPULSE_PORT`，开发代理会同步使用该端口。桌面程序无需 HTTP 端口。显式设置 `GITPULSE_HOME` 会覆盖表中默认值。请避免多个进程同时使用同一数据目录。开发模式首次启动显示空工作区，原数据保留在原目录。
 
+### 构建与安装
+
+| 命令 | 用途 | Windows x64 默认产物 |
+| --- | --- | --- |
+| `pnpm build` | 编译 Web 界面和本地服务 | `dist/web`、`dist/server.mjs` |
+| `pnpm build:desktop` | 使用已编译界面构建可直接运行的 Electron 程序，需保留整个目录 | `release/GitPulse-win-x64/` |
+| `pnpm build:installer` | 读取上一步的目录，生成可分发的安装向导，支持安装、覆盖升级和卸载 | `release/GitPulse-Setup-版本号-x64.exe` |
+
+只想运行桌面程序时，构建目录后执行 `pnpm start:desktop` 即可。旧命令 `pnpm desktop` 和 `pnpm installer` 分别保留为后两条构建命令的别名。
+
 ```sh
 pnpm exec playwright install chromium
 pnpm lint:fix
 pnpm check:full
-pnpm desktop
+pnpm build:desktop
 node scripts/smoke.mjs
-pnpm installer
+pnpm build:installer
 ```
 
 保存时 VS Code 通过 ESLint 自动修复。`pnpm format` 与 `pnpm lint:fix` 等价。`pnpm check:full` 依次执行零警告检查、类型检查、单元测试、构建和端到端测试。

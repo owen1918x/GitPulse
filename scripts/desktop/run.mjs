@@ -16,7 +16,7 @@ if (mode === 'dev') {
   command = electron;
 }
 else if (!existsSync(command)) {
-  throw new Error('未找到桌面程序。请先运行 pnpm build 和 pnpm desktop，或直接运行 pnpm dev:desktop');
+  throw new Error('未找到桌面程序。请先运行 pnpm build 和 pnpm build:desktop，或直接运行 pnpm dev:desktop');
 }
 delete process.env.ELECTRON_RUN_AS_NODE;
 const child = spawn(command, args, { stdio: 'inherit' });

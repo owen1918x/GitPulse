@@ -5,17 +5,21 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
 import { installerName, patchName } from '../../apps/desktop/src/installer.ts';
+import { assertBuildIdentity } from './build-identity.mjs';
 import { outputDir, target } from './output.mjs';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+const require = createRequire(import.meta.url);
+const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
+const archive = join(target, process.platform === 'darwin' ? 'Contents/Resources' : 'resources', 'app.asar');
+assertBuildIdentity(JSON.parse(asar.extractFile(archive, 'package.json')), version);
 const file = installerName(version, process.arch, process.platform);
 const sha256 = createHash('sha256')
   .update(await readFile(join(outputDir, file)))
   .digest('hex');
 let patch;
 if (process.platform === 'win32') {
-  const data = await readFile(join(target, 'resources', 'app.asar'));
-  const require = createRequire(import.meta.url);
+  const data = await readFile(archive);
   patch = {
     file: patchName(version, process.arch),
     electron: require('electron/package.json').version,

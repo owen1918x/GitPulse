@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { installerName, patchName } from '../installer';
+import { installerName, patchName } from '../installer.ts';
 
 export interface Release {
   version: string
@@ -12,6 +12,13 @@ function parseVersion(version: string) {
   if (!/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/.test(version))
     throw new Error('版本格式无效');
   return version.split('.').map(Number);
+}
+export function newerVersion(version: string, installed: string) {
+  const current = parseVersion(installed);
+  const delta = parseVersion(version)
+    .map((v, i) => v - current[i])
+    .find(n => n !== 0);
+  return delta !== undefined && delta > 0;
 }
 export function verifyManifest(
   raw: string,
@@ -51,11 +58,7 @@ export function verifyManifest(
   )) {
     throw new Error('更新资源无效');
   }
-  const current = parseVersion(installed);
-  const delta = parseVersion(version)
-    .map((v, i) => v - current[i])
-    .find(n => n !== 0);
-  return delta && delta > 0 ? { file, version, sha256, patch } : null;
+  return newerVersion(version, installed) ? { file, version, sha256, patch } : null;
 }
 export function checkDownload(data: Uint8Array, release: Pick<Release, 'sha256'>) {
   if (createHash('sha256').update(data).digest('hex') !== release.sha256)

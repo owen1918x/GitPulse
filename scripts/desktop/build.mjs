@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { build as compile } from 'electron-vite';
 import { build } from 'esbuild';
+import { updateKeyHash } from './build-identity.mjs';
 
 // Electron loads the app as ESM. Bundled CJS dependencies still require these globals.
 const shim = [
@@ -19,6 +20,7 @@ export async function buildApplication(dir) {
     productName: 'GitPulse',
     author: 'GitPulse',
     description: 'GitPulse 桌面工作台',
+    updateKeyHash: updateKeyHash(),
     version,
     type: 'module',
     main: 'main.mjs',

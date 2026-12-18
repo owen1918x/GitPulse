@@ -41,13 +41,15 @@ electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web
 pnpm install --frozen-lockfile
 node node_modules/electron/install.js
 pnpm build
-pnpm desktop
+pnpm build:desktop
 node scripts/desktop/check-package.mjs
 node scripts/smoke.mjs
-pnpm installer
+pnpm build:installer
 ```
 
-`scripts/package.mjs` 打包当前平台与架构。Windows 先生成可移动目录，执行 pnpm installer 再从同一目录生成未签名的 NSIS 安装包。macOS 使用本地临时签名，尚未在真实 Mac 上完成构建与验收。对外发布前需要独立完成平台签名、公证和 Gatekeeper 检查。
+`pnpm build:desktop` 按当前平台与架构生成程序目录，包含 Electron 运行时。保留完整目录即可用 `pnpm start:desktop` 启动。需要向其他设备分发时，执行 `pnpm build:installer` 从该目录制作 Windows NSIS 安装包或 macOS DMG。此步骤不会重新编译源码。旧命令 `pnpm desktop`、`pnpm installer` 分别兼容以上两步。
+
+更新版本号、源码或更新公钥后，请从 `pnpm build` 开始重新构建。生成安装包时会核对程序目录中的版本和更新公钥指纹。两个构建步骤应使用相同的 `GITPULSE_UPDATE_PUBLIC_KEY`，本地调试可以都留空。默认 Windows 构建未签名，macOS 使用本地临时签名。macOS 尚未在真实设备完成验收。
 
 构建时 esbuild 合并服务端依赖，electron-builder 生成 ASAR 与本机可执行文件。发布目录先在同一文件系统内准备完毕，再替换目标。已有目录会保留为带时间戳的 `.previous-*` 备份。构建和测试可使用相同的 `GITPULSE_RELEASE_DIR` 指定独立输出位置。
 
@@ -59,7 +61,17 @@ pnpm installer
 
 ## 签名与更新
 
-在 GitHub Actions 手动启动 Desktop validation。默认生成测试包，保留七天，不创建 Release。签名构建限 main 分支，请为 release 环境设置审批与分支保护。证书和更新私钥仅通过环境密钥注入。
+推送 main 或向 main 提交 PR 时，[Desktop 工作流](https://github.com/owen1918x/GitPulse/actions/workflows/desktop.yml) 会构建 Windows x64 客户端，运行安装、升级、卸载和回滚测试。测试产物保留七天。手动运行时可勾选 mac 增加 macOS 构建验证。
+
+正式发布仅允许从 main 手动触发。先按[签名配置](signing.md)准备 release 环境。确保 package.json 已递增版本并通过 main 构建。选择 Run workflow 并在 version 中填写完整三段版本号（不带 v）。留空仅构建。signed 控制操作系统代码签名，独立于正式更新必须使用的 Ed25519 签名。也可从已登录的终端执行以下命令。
+
+```sh
+gh workflow run desktop.yml --ref main -f version=0.1.1
+```
+
+构建作业只读仓库。发布作业单独取得写入权限，核对 main 提交、版本、标签、公钥签名、文件大小及摘要，先上传到草稿，再比对 GitHub 保存的文件摘要，最后设为 Latest。公开发布后，Windows 作业使用临时旧版客户端从 GitHub 下载，安装后复查版本和记录。如草稿上传中断，请先检查草稿和标签。已发布的版本请通过更高版本修复，避免覆盖现有更新文件。线上验证失败时可以单独重跑失败的验证作业，不要重复发布。
+
+首次安装需从 [Releases](https://github.com/owen1918x/GitPulse/releases/latest) 下载 Setup.exe。未内置发布公钥的旧客户端及普通 CI 构建不能自动升级至首次正式版。
 
 - 准备平台证书 WIN_CERTIFICATE、MAC_CERTIFICATE 及 WIN_PASSWORD、MAC_PASSWORD。macOS 公证还需 APPLE_ID、APPLE_APP_SPECIFIC_PASSWORD、APPLE_TEAM_ID。
 - 更新使用独立 Ed25519 密钥对。GITPULSE_UPDATE_PUBLIC_KEY 为 Base64 编码的 DER SPKI 公钥变量，GITPULSE_SIGNING_KEY 为 Base64 编码的 DER PKCS8 私钥。私钥仅用于最后的清单签名步骤。

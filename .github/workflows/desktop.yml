@@ -1,30 +1,56 @@
-name: Desktop validation
+name: Desktop
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
+      version:
+        description: Publish Windows stable version from main (e.g. 0.1.1). Leave blank for build only
+        type: string
+        default: ''
+      mac:
+        description: Also validate macOS (build only)
+        type: boolean
+        default: false
       signed:
-        description: Build signed artifacts using protected release credentials
+        description: Use platform code signing certificates (independent of update signatures)
         type: boolean
         default: false
 permissions:
   contents: read
+concurrency:
+  group: ${{ inputs.version && 'windows-stable-release' || format('desktop-{0}-{1}', github.ref, github.event_name) }}
+  cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || !inputs.signed
+    if: github.ref == 'refs/heads/main' || (!inputs.signed && !inputs.version)
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.mac && '["windows-latest","macos-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
-    environment: ${{ inputs.signed && 'release' || 'validation' }}
+    environment: ${{ (inputs.signed || inputs.version) && 'release' || 'validation' }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22.22.3
+      - name: Check release inputs
+        if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+          UPDATE_KEY: ${{ vars.GITPULSE_UPDATE_PUBLIC_KEY }}
+          HAS_KEY: ${{ secrets.GITPULSE_SIGNING_KEY != '' }}
+        shell: bash
+        run: |
+          test "$VERSION" = "$(node -p 'require("./package.json").version')"
+          test "$HAS_KEY" = true
+          test -n "$UPDATE_KEY"
       - run: npm install --global pnpm@12.29.0
       - run: pnpm install --frozen-lockfile
       - run: node node_modules/electron/install.js
@@ -40,7 +66,7 @@ jobs:
         shell: bash
         env:
           GITPULSE_PLATFORM_SIGN: ${{ inputs.signed }}
-          GITPULSE_UPDATE_PUBLIC_KEY: ${{ inputs.signed && vars.GITPULSE_UPDATE_PUBLIC_KEY || '' }}
+          GITPULSE_UPDATE_PUBLIC_KEY: ${{ (inputs.signed || inputs.version) && vars.GITPULSE_UPDATE_PUBLIC_KEY || '' }}
           CSC_LINK: ${{ inputs.signed && secrets[format('{0}_CERTIFICATE', runner.os == 'macOS' && 'MAC' || 'WIN')] || '' }}
           CSC_KEY_PASSWORD: ${{ inputs.signed && secrets[format('{0}_PASSWORD', runner.os == 'macOS' && 'MAC' || 'WIN')] || '' }}
           APPLE_ID: ${{ inputs.signed && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
@@ -53,16 +79,16 @@ jobs:
               : "${APPLE_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
             fi
           fi
-          pnpm desktop
+          pnpm build:desktop
           node scripts/desktop/check-package.mjs
-          pnpm installer
+          pnpm build:installer
       - run: node scripts/smoke.mjs
-      - if: inputs.signed
+      - if: inputs.signed || (inputs.version && runner.os == 'Windows')
         env:
           GITPULSE_UPDATE_PUBLIC_KEY: ${{ vars.GITPULSE_UPDATE_PUBLIC_KEY }}
           GITPULSE_SIGNING_KEY: ${{ secrets.GITPULSE_SIGNING_KEY }}
         run: node scripts/desktop/sign-manifest.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: GitPulse-${{ runner.os }}-${{ runner.arch }}
           path: |
@@ -71,3 +97,51 @@ jobs:
             release/gitpulse-*.json
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    needs: build
+    if: github.repository == 'owen1918x/GitPulse' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    environment: release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.22.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: GitPulse-Windows-X64
+          path: release
+      - name: Verify and publish Windows stable assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITPULSE_UPDATE_PUBLIC_KEY: ${{ vars.GITPULSE_UPDATE_PUBLIC_KEY }}
+          VERSION: ${{ inputs.version }}
+          PLATFORM_SIGNED: ${{ inputs.signed }}
+        run: node scripts/desktop/publish.mjs
+
+  online:
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22.22.3
+      - run: npm install --global pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - run: pnpm build
+      - name: Verify public update, restart and data
+        env:
+          GITPULSE_UPDATE_PUBLIC_KEY: ${{ vars.GITPULSE_UPDATE_PUBLIC_KEY }}
+        run: pnpm test:online

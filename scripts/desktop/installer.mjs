@@ -1,9 +1,10 @@
-import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import process from 'node:process';
 import { Arch, build, Platform } from 'electron-builder';
 import { installerName } from '../../apps/desktop/src/installer.ts';
+import { assertBuildIdentity } from './build-identity.mjs';
 import { checkArchive } from './check-package.mjs';
 import { createIcon } from './icon.mjs';
 import { mac, outputDir, target } from './output.mjs';
@@ -21,6 +22,8 @@ export async function packageInstaller(source, dest, fixture = '') {
   const pkg = JSON.parse(asar.extractFile(archive, 'package.json'));
   if (fixture)
     pkg.name = fixture.toLowerCase();
+  else
+    assertBuildIdentity(pkg, JSON.parse(await readFile('package.json', 'utf8')).version);
   const stage = await mkdtemp(join(dest, '.installer-'));
   try {
     await writeFile(join(stage, 'package.json'), JSON.stringify(pkg));
