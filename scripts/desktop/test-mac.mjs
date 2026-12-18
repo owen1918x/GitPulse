@@ -133,7 +133,7 @@ function restartedPid(binary, profile) {
   assert.equal(result.status, 0, 'Failed to enumerate temporary client');
   for (const line of result.stdout.split('\n')) {
     const match = line.trim().match(/^(\d+)\s+(\S.*)$/);
-    if (match?.[2].startsWith(`${binary} `) && match[2].includes(`--user-data-dir=${profile}`))
+    if (match?.[2].startsWith(`${binary} --user-data-dir=${profile}`))
       return Number(match[1]);
   }
 }
@@ -154,7 +154,12 @@ async function stopRelaunched(binary, profile, db) {
   const pid = restartedPid(binary, profile);
   assert(pid, 'Relaunched client not found');
   process.kill(pid, 'SIGTERM');
-  for (let i = 0; i < 40 && restartedPid(binary, profile); i++) await delay(500);
+  for (let i = 0; i < 40 && restartedPid(binary, profile); i++) {
+    await delay(500);
+    // Only terminate the exact temporary instance if it ignored graceful shutdown.
+    if (i === 19 && restartedPid(binary, profile) === pid)
+      process.kill(pid, 'SIGKILL');
+  }
   assert(!restartedPid(binary, profile), 'Temporary client still running');
   assert(ready, 'Relaunched client did not open the isolated database');
 }
