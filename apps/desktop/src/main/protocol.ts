@@ -1,7 +1,12 @@
 import type { Session } from 'electron';
 import type { Service } from './service';
 import { Buffer } from 'node:buffer';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { app } from 'electron';
+import { webAsset } from './web-asset';
 
+const policy = 'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; connect-src \'self\'; frame-ancestors \'none\'; object-src \'none\'; base-uri \'none\'';
 export const origin = 'gitpulse://client';
 
 // Use the same application handlers without binding a network socket.
@@ -25,6 +30,23 @@ export function registerResources(session: Session, service: Service, port: numb
       || !(method === 'GET' || method === 'POST')
     ) {
       return new Response(null, { status: 403 });
+    }
+    // Bundled files never need to cross the service IPC boundary.
+    const asset = method === 'GET' && webAsset(url.pathname);
+    if (asset) {
+      const headers = {
+        'content-type': asset.type,
+        'content-security-policy': policy,
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'no-store',
+      };
+      try {
+        const bytes = await readFile(join(app.getAppPath(), 'web', asset.name));
+        return new Response(bytes, { headers });
+      }
+      catch {
+        return new Response(null, { status: 404, headers });
+      }
     }
     if (url.pathname === '/api/events' && method === 'GET') {
       const jobs = service.jobs;
@@ -75,10 +97,7 @@ export function registerResources(session: Session, service: Service, port: numb
       if (value)
         headers.set(name, String(value));
     }
-    headers.set(
-      'Content-Security-Policy',
-      'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; connect-src \'self\'; frame-ancestors \'none\'; object-src \'none\'; base-uri \'none\'',
-    );
+    headers.set('Content-Security-Policy', policy);
     return new Response(response.statusCode === 204 ? null : new Uint8Array(response.rawPayload), {
       headers,
       status: response.statusCode,

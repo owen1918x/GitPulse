@@ -37,3 +37,28 @@ test.describe('任务时间', () => {
     await expect(page.locator('.split-detail')).toContainText('16:30');
   });
 });
+
+test('窄屏隐藏的趋势图在空间恢复后重新渲染', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-01-07T12:00:00Z'));
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch();
+    const state = await response.json();
+    state.config.zone = 'UTC';
+    state.projects = [{ id: 'fixture', name: '示例项目', enabled: true, tags: '' }];
+    await route.fulfill({ response, json: state });
+  });
+  await page.route('**/api/stats', async (route) => {
+    const response = await route.fetch();
+    const stats = await response.json();
+    await route.fulfill({ response, json: { ...stats, status: '完整' } });
+  });
+  await page.setViewportSize({ width: 510, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('.spark')).toHaveCount(3);
+  const charts = page.locator('.spark canvas');
+  await expect(charts).toHaveCount(0);
+  for (const width of [1440, 510, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(charts).toHaveCount(width === 510 ? 0 : 3, { timeout: 15000 });
+  }
+});

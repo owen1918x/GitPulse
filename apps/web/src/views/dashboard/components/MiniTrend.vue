@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import type { Chart } from '@antv/g2';
-import { useMutationObserver, usePreferredReducedMotion } from '@vueuse/core';
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useMutationObserver, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
+import { onBeforeUnmount, ref, watch } from 'vue';
 
 const props = defineProps<{ values: number[], color: string }>();
 const target = ref<HTMLDivElement>();
 const motion = usePreferredReducedMotion();
+let visible = false;
 let chart: Chart | undefined;
 let generation = 0;
 async function render() {
   const id = ++generation;
+  if (!visible)
+    return;
   const { Chart } = await import('@antv/g2');
   if (id !== generation || !target.value)
     return;
@@ -36,13 +39,27 @@ async function render() {
     .style('lineWidth', 1.8);
   await chart.render();
 }
-onMounted(render);
+// The metrics container hides sparklines on narrow layouts. G2 handles positive resizes itself.
+useResizeObserver(target, ([entry]) => {
+  const { width, height } = entry.contentRect;
+  const next = width > 0 && height > 0;
+  if (visible === next)
+    return;
+  visible = next;
+  if (visible) {
+    void render();
+    return;
+  }
+  dispose();
+});
 watch([() => props.values, motion], render);
 useMutationObserver(document.documentElement, render, { attributeFilter: ['class'] });
-onBeforeUnmount(() => {
+function dispose() {
   generation++;
   chart?.destroy();
-});
+  chart = undefined;
+}
+onBeforeUnmount(dispose);
 </script>
 
 <template>

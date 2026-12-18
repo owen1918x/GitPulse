@@ -2,14 +2,14 @@
 import { iso } from '@gitpulse/shared';
 import { parseISO, subDays } from 'date-fns';
 import { CalendarDays, Folder, SlidersHorizontal, UserRound } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, defineAsyncComponent } from 'vue';
 import { useApp } from '@/client';
 import { Button, Checkbox, SelectField } from '@/components/ui';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
-import WorkspaceDate from '@/components/WorkspaceDate.vue';
 import { confirm as confirmAction } from '@/services/dialog';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 
+const WorkspaceDate = defineAsyncComponent(() => import('@/components/WorkspaceDate.vue'));
 const {
   analysis,
   expanded,

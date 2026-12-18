@@ -1,12 +1,9 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
+import { archivePath, asar } from './archive.mjs';
 
-// Use the same ASAR reader as the current packager. Never execute packaged code.
-const require = createRequire(import.meta.url);
-const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
 class CheckError extends Error {}
 const allowed
   = /^(?:package\.json|main\.mjs|git-worker\.mjs|service-worker\.mjs|preload\.cjs|web(?:\/(?:index\.html|mark\.svg|shadcn-vue-LICENSE\.txt|assets(?:\/[\w-][\w.-]*\.(?:css|js))?))?)$/;
@@ -64,7 +61,7 @@ export function checkArchive(archive) {
 }
 
 if (import.meta.main) {
-  const { target, executable, mac } = await import('./output.mjs');
+  const { target, executable } = await import('./output.mjs');
   try {
     const binary = lstatSync(executable);
     if (!binary.isFile() || !binary.size)
@@ -78,7 +75,7 @@ if (import.meta.main) {
         throw new CheckError('发布目录包含本地数据或未归档资源');
       }
     }
-    const files = checkArchive(join(target, mac ? 'Contents/Resources' : 'resources', 'app.asar'));
+    const files = checkArchive(archivePath(target));
     process.stdout.write(`${JSON.stringify({ ok: true, files })}\n`);
   }
   catch (error) {

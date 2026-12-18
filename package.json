@@ -20,6 +20,7 @@
     "build:desktop": "node scripts/package.mjs",
     "build:installer": "node scripts/desktop/installer.mjs",
     "desktop": "pnpm build:desktop",
+    "bench:desktop": "node scripts/desktop/benchmark.mjs",
     "test:install": "node scripts/desktop/test-install.mjs",
     "test:mac": "node scripts/desktop/test-mac.mjs",
     "test:mac:online": "node scripts/desktop/test-mac.mjs --online",

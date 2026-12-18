@@ -30,7 +30,7 @@ async function boot() {
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('GITPULSE_PORT 应为 1 到 65535 的整数');
 
-  const service = await launchService(port, () => {
+  const service = launchService(port, () => {
     const error = new Error('后台服务已停止，未完成的任务中断。请重新启动并核对任务及发送结果。');
     if (probe)
       probe.fail(error);
@@ -38,6 +38,7 @@ async function boot() {
     app.exit(1);
   });
   if (probe && process.argv.includes('--smoke-service-exit')) {
+    await service.ready;
     await service.terminate();
     return;
   }
@@ -53,7 +54,7 @@ async function boot() {
     panel: async () => {
       await windows.open('tray');
     },
-    synchronize: () => service.jobs.synchronize(),
+    synchronize: () => service.synchronize(),
     generate: () => service.generate(),
   });
   attachLifecycle(service, shellTray, !!probe, () => {
@@ -61,11 +62,12 @@ async function boot() {
     unregister();
   });
   if (probe) {
-    await probe.verify(origin, shellTray, windows, local, service.pid);
+    await probe.verify(origin, shellTray, windows, local, await service.ready);
     app.quit();
   }
   else {
     shellTray.home();
+    await service.ready;
   }
 }
 

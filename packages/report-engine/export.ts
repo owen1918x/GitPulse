@@ -1,10 +1,9 @@
 import type { Snapshot } from './index';
-import { Document, HeadingLevel, Packer, Paragraph } from 'docx';
-import ExcelJS from 'exceljs';
 
 export const message = (r: Snapshot) => [r.body, r.manual].filter(Boolean).join('\n\n');
 export async function exportFile(r: Snapshot, format: string) {
   if (format === 'docx') {
+    const { Document, HeadingLevel, Packer, Paragraph } = await import('docx');
     const children = message(r)
       .split('\n')
       .map(
@@ -24,6 +23,7 @@ export async function exportFile(r: Snapshot, format: string) {
     };
   }
   if (format === 'xlsx') {
+    const { default: ExcelJS } = await import('exceljs');
     const workbook = new ExcelJS.Workbook();
     const totals = workbook.addWorksheet('统计汇总');
     totals.addRow([

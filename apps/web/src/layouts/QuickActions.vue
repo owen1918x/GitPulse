@@ -12,7 +12,7 @@ import {
   PanelTopOpen,
   Search,
 } from 'lucide-vue-next';
-import { motion } from 'motion-v';
+import { animateMini } from 'motion-v';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
@@ -25,6 +25,13 @@ const query = ref('');
 const current = ref(0);
 const router = useRouter();
 const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+// Animate just the list's entrance. Keep the input and keyboard controls synchronous.
+const vReveal = {
+  mounted(el: HTMLElement) {
+    if (!reduced.value)
+      animateMini(el, { opacity: [0, 1], transform: ['translateY(5px)', 'translateY(0)'] }, { duration: 0.18, ease: 'easeOut' });
+  },
+};
 const { state } = useApp();
 const results = computed(() => {
   const commands = [
@@ -125,13 +132,7 @@ function go(index: number) {
         @keydown.up.prevent="step(-1)"
         @keydown.enter="submit"
       ><button class="desktop-key" type="button" @click="open = false">Esc</button></label>
-      <motion.div
-        id="actions"
-        role="listbox"
-        :initial="reduced ? false : { opacity: 0, y: 5 }"
-        :animate="{ opacity: 1, y: 0 }"
-        :transition="{ duration: reduced ? 0 : 0.18 }"
-      >
+      <div id="actions" v-reveal role="listbox">
         <template v-for="(item, i) in results" :key="item.path">
           <small v-if="!i || results[i - 1].section !== item.section" class="caption">{{
             item.section
@@ -157,7 +158,7 @@ function go(index: number) {
         <div v-if="!results.length" class="empty">
           没有匹配的页面或操作
         </div>
-      </motion.div>
+      </div>
       <div class="legend">
         <span class="pulse-logo"><Activity /></span>GitPulse<span class="grow" /><kbd
           class="desktop-key"

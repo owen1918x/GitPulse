@@ -22,6 +22,11 @@ test('下拉框支持键盘选择、退出、数字值和切换主题', async ({
   await page.keyboard.press('Escape');
   await expect(date).toBeFocused();
   await expect(date).toHaveText('昨日');
+  await date.click();
+  await page.getByRole('option', { name: '自定义', exact: true }).click();
+  const start = page.getByRole('textbox', { name: '开始日期', exact: true });
+  await expect(start).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(page.getByRole('textbox', { name: '结束日期', exact: true })).toHaveValue(await start.inputValue());
 });
 test('工作记录分类既能选择，也能保留自定义输入', async ({ page }) => {
   await page.goto('/notes?new=1');

@@ -39,6 +39,8 @@ export async function buildApplication(dir) {
   await build({
     entryPoints: ['apps/desktop/src/main/service-worker.ts'],
     outfile: join(dir, 'service-worker.mjs'),
+    minify: true,
+    keepNames: true,
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -70,6 +72,8 @@ export async function buildApplication(dir) {
     bundle: true,
     format: 'esm',
     outfile: join(dir, 'git-worker.mjs'),
+    minify: true,
+    keepNames: true,
   });
   return version;
 }

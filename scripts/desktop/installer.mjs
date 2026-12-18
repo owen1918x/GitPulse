@@ -4,6 +4,7 @@ import { basename, join } from 'node:path';
 import process from 'node:process';
 import { Arch, build, Platform } from 'electron-builder';
 import { installerName } from '../../apps/desktop/src/installer.ts';
+import { archivePath, asar } from './archive.mjs';
 import { assertBuildIdentity } from './build-identity.mjs';
 import { checkArchive } from './check-package.mjs';
 import { createIcon } from './icon.mjs';
@@ -16,9 +17,8 @@ if (import.meta.main)
 export async function packageInstaller(source, dest, fixture = '') {
   if (fixture && (mac || !/^GPTest[a-f0-9]{12}$/.test(fixture)))
     throw new Error('安装测试标识无效');
-  const archive = join(source, mac ? 'Contents/Resources' : 'resources', 'app.asar');
+  const archive = archivePath(source);
   checkArchive(archive);
-  const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
   const pkg = JSON.parse(asar.extractFile(archive, 'package.json'));
   if (fixture)
     pkg.name = fixture.toLowerCase();

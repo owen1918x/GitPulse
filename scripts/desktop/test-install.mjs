@@ -17,6 +17,8 @@ import { packageInstaller } from './installer.mjs';
 
 if (process.platform !== 'win32')
   throw new Error('安装验证仅适用于 Windows');
+// Temporary NSIS fixtures are discarded after installation. Leave release compression unchanged.
+process.env.ELECTRON_BUILDER_COMPRESSION_LEVEL ??= '1';
 const require = createRequire(import.meta.url);
 const name = `GPTest${randomBytes(6).toString('hex')}`;
 const cache = join(process.env.LOCALAPPDATA, `${name.toLowerCase()}-updater`);

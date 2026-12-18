@@ -7,8 +7,8 @@ import { recordHealth } from './health';
 import { desktop } from './platform';
 import { business, channel, platform, taskFrame } from './service-contract';
 
-export type Service = Awaited<ReturnType<typeof launchService>>;
-export async function launchService(port: number, onCrash: () => void) {
+export type Service = ReturnType<typeof launchService>;
+export function launchService(port: number, onCrash: () => void) {
   const root = app.getAppPath();
   const worker = utilityProcess.fork(join(root, 'service-worker.mjs'), [String(port)], {
     serviceName: 'GitPulse service',
@@ -34,7 +34,6 @@ export async function launchService(port: number, onCrash: () => void) {
   const jobs = {
     tasks: new Map<string, Job>(),
     listeners: new Set<() => void>(),
-    synchronize: () => rpc.call('synchronize', undefined),
   };
   let stopping = false;
   let started = false;
@@ -63,26 +62,33 @@ export async function launchService(port: number, onCrash: () => void) {
     fail();
     rpc.close();
   });
-  try {
-    const pid = await rpc.call('ready', undefined);
+  // Let the renderer load while the worker initializes. Only dispatch business
+  // calls after the worker has acknowledged the ready handshake.
+  const ready = rpc.call('ready', undefined).then((pid) => {
     if (!pid || pid === process.pid || pid !== worker.pid || failed)
       throw new Error('后台服务启动失败');
     started = true;
-  }
-  catch (e) {
+    return pid;
+  }).catch(async (error) => {
     await terminate();
-    throw e;
+    throw error;
+  });
+  async function call<K extends 'synchronize' | 'generate' | 'prepareUpdate' | 'request'>(op: K, input: Business[K][0]) {
+    await ready;
+    return rpc.call(op, input);
   }
   return {
-    pid: worker.pid,
+    ready,
     jobs,
     terminate,
-    generate: () => rpc.call('generate', undefined),
-    prepareUpdate: () => rpc.call('prepareUpdate', undefined),
-    request: (input: RequestData) => rpc.call('request', input),
+    synchronize: () => call('synchronize', undefined),
+    generate: () => call('generate', undefined),
+    prepareUpdate: () => call('prepareUpdate', undefined),
+    request: (input: RequestData) => call('request', input),
     async close() {
       stopping = true;
       try {
+        await ready;
         if (!failed)
           await rpc.call('shutdown', undefined);
       }

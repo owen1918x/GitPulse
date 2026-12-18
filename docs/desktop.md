@@ -18,7 +18,7 @@ Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中�
 
 ## 主进程与发布边界
 
-electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web 下的 Vite 构建。三个窗口隔离上下文并关闭 Node 集成。窗口命令由 IPC 处理。业务请求通过 gitpulse://client 转发至 Fastify inject，使用同一套输入校验和本地存储。
+electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web 下的 Vite 构建。三个窗口隔离上下文并关闭 Node 集成。窗口命令由 IPC 处理。客户端并行创建工作台和后台服务。入口 HTML、图标及单层 Vite 脚本和样式优先从应用内的 web 目录读取，仍应用内容安全策略。服务就绪握手完成后，业务请求通过 gitpulse://client 转发至 Fastify inject，使用同一套输入校验和本地存储。
 
 | 职责 | 位置 |
 | --- | --- |
@@ -32,6 +32,10 @@ electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web
 | 窗口与受限接口 | apps/desktop/src/main/windows.ts、src/preload.ts、src/ipc |
 
 主进程通过 `utilityProcess.fork` 启动独立服务。后台使用 `@gitpulse/server` 访问数据库、Git、模型与任务调度。主进程通过受限通道提供系统加解密、目录选择和登录启动。托盘仅依赖同步、生成报告和唤起窗口等操作。桌面模块不跨层写数据库。运行时只接受固定的工作台、任务、报告页面路径。
+
+## 客户端性能复测
+
+[性能对比报告](performance.md)给出了测量边界、原始样本和复测方法。使用专用的 GITPULSE_RELEASE_DIR 运行 `pnpm bench:desktop build 3` 和 `pnpm bench:desktop launch 10`。前者会写入 dist 和指定目录，后者会依次启动独立配置的客户端。请在复测期间暂停其他构建任务。
 
 ## 本地构建
 

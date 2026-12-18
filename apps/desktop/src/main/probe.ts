@@ -1,6 +1,7 @@
 import type { Session } from 'electron';
 import type { createTray } from './tray';
 import type { createWindows } from './windows';
+import { Buffer } from 'node:buffer';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -36,7 +37,7 @@ export function setupProbe() {
       servicePid: number | undefined,
     ) {
       const fetch = (input: string, init?: RequestInit) => local.fetch(input, init);
-      async function post(path: string, body: unknown = {}) {
+      async function request(path: string, body: unknown) {
         const response = await fetch(`${base}/api/${path}`, {
           method: 'POST',
           headers: { 'x-gitpulse': '1', 'content-type': 'application/json' },
@@ -44,7 +45,10 @@ export function setupProbe() {
         });
         if (!response.ok)
           throw new Error(`测试接口失败 ${path} ${response.status}`);
-        return response.json();
+        return response;
+      }
+      async function post(path: string, body: unknown = {}) {
+        return (await request(path, body)).json();
       }
       const state = (await post('state')) as { git: string, desktop: boolean };
       const page = await fetch(base);
@@ -77,9 +81,16 @@ export function setupProbe() {
         filter: { from: date, to: date, people: [], ids: [], team: '', tag: '', group: '' },
         kind: '日报',
         mode: '提交',
-      })) as { metrics: { count: number, add: number } };
+      })) as { id: string, metrics: { count: number, add: number } };
       if (report.metrics.count !== 1 || report.metrics.add !== 1)
         throw new Error('试验报告生成异常');
+      const office = { docx: 'word/document.xml', xlsx: 'xl/workbook.xml' };
+      for (const [format, entry] of Object.entries(office)) {
+        const response = await request('reports/export', { id: report.id, format });
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.subarray(0, 2).toString() !== 'PK' || !bytes.includes(entry))
+          throw new Error(`试验报告导出异常 ${format}`);
+      }
       const checks = await verifyWindows(windows);
       record({
         ...checks,
@@ -93,6 +104,7 @@ export function setupProbe() {
         assets: assets.length,
         version: app.getVersion(),
         commits: report.metrics.count,
+        exports: Object.keys(office),
       });
     },
   };

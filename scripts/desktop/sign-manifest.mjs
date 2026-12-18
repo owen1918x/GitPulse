@@ -5,13 +5,13 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
 import { installerName, patchName } from '../../apps/desktop/src/installer.ts';
+import { archivePath, asar } from './archive.mjs';
 import { assertBuildIdentity } from './build-identity.mjs';
 import { outputDir, target } from './output.mjs';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const require = createRequire(import.meta.url);
-const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
-const archive = join(target, process.platform === 'darwin' ? 'Contents/Resources' : 'resources', 'app.asar');
+const archive = archivePath(target);
 assertBuildIdentity(JSON.parse(asar.extractFile(archive, 'package.json')), version);
 const file = installerName(version, process.arch, process.platform);
 const sha256 = createHash('sha256')
