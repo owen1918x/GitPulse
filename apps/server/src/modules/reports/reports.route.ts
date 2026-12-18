@@ -1,0 +1,68 @@
+import type { Store } from '@gitpulse/database';
+import type { Filter, Report, SecretStore as Vault } from '@gitpulse/shared';
+import type { FastifyInstance } from 'fastify';
+import { exportFile, scope } from '@gitpulse/report-engine';
+import { filterSchema } from '@gitpulse/shared';
+import { z } from 'zod';
+import { registerPolish } from './polish.route';
+import { reportVersions } from './reports.service';
+import { delivery } from './slack.route';
+
+export type Generate = (filter: Filter, kind: string, mode: string) => Promise<Report>;
+const idSchema = z.object({ id: z.uuid() });
+const spec = z.object({
+  filter: filterSchema,
+  kind: z.enum(['日报', '周报', '月报', '自定义']),
+  mode: z.enum(['提交', '数据', 'AI']),
+  inherit: z.uuid().optional(),
+});
+export function registerReports(
+  app: FastifyInstance,
+  store: Store,
+  vault: Vault,
+  generate: Generate,
+) {
+  const { lookup, edit, transition } = reportVersions(store);
+  app.post('/api/reports/generate', async (req) => {
+    const { filter, kind, mode, inherit } = spec.parse(req.body);
+    if (kind === '日报' && filter.from !== filter.to)
+      throw new Error('日报只能选择一天');
+    const base = inherit ? lookup(inherit) : null;
+    if (
+      base
+      && (scope(base.filter) !== scope(filter)
+        || base.filter.from !== filter.from
+        || base.filter.to !== filter.to
+        || base.kind !== kind)
+    ) {
+      throw new Error('报告范围已改变，请取消继承');
+    }
+    const r = await generate(filter, kind, mode);
+    if (base) {
+      r.manual = base.manual;
+      store.put('report', r.id, r);
+    }
+    return r;
+  });
+  app.post('/api/reports/edit', (req) => {
+    const { id, body, manual } = idSchema
+      .extend({ body: z.string().trim().min(1), manual: z.string() })
+      .parse(req.body);
+    return edit(id, body, manual);
+  });
+  app.post('/api/reports/state', (req) => {
+    const { id, state } = idSchema
+      .extend({ state: z.enum(['已确认', '已归档', '草稿']) })
+      .parse(req.body);
+    return transition(id, state);
+  });
+  app.post('/api/reports/export', async (req, reply) => {
+    const { id, format } = idSchema
+      .extend({ format: z.enum(['xlsx', 'docx', 'md']) })
+      .parse(req.body);
+    const { type, buffer } = await exportFile(lookup(id), format);
+    return reply.type(type).send(buffer);
+  });
+  registerPolish(app, store, vault, lookup);
+  delivery(app, store, vault, lookup);
+}

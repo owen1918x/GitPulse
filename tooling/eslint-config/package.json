@@ -1,0 +1,12 @@
+{
+  "name": "@gitpulse/eslint-config",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./*.mjs"
+  },
+  "dependencies": {
+    "@antfu/eslint-config": "catalog:",
+    "eslint-plugin-format": "catalog:"
+  }
+}

@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+
+test('桌面布局记忆、紧凑模式和快捷窗口', async ({ page }) => {
+  await page.goto('/');
+  const detail = page.getByRole('separator', { name: '详情面板宽度' });
+  await detail.press('ArrowLeft');
+  const width = await page.locator('.split-detail').evaluate(el => el.clientWidth);
+  await page.reload();
+  await expect.poll(() => page.locator('.split-detail').evaluate(el => el.clientWidth)).toBe(width);
+  await detail.press('Home');
+  await page.getByTitle('切换详情面板').click();
+  await expect(page.locator('.split-detail')).toHaveCount(0);
+  await page.getByTitle('切换详情面板').click();
+  await page.locator('nav a[href="/settings"]').click();
+  await page.getByRole('combobox', { name: '信息密度' }).click();
+  await page.getByRole('option', { name: '紧凑' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  await page.keyboard.press('Control+k');
+  const commands = page.getByRole('combobox', { name: '搜索页面与操作' });
+  await commands.fill('快速记录');
+  await commands.press('Enter');
+  const draft = page.getByRole('textbox', { name: '工作内容' });
+  await draft.fill('独立窗口回归');
+  await draft.press('Shift+Enter');
+  await expect(draft).toHaveValue('独立窗口回归\n');
+  await draft.press('Escape');
+  await expect(draft).toBeHidden();
+  await page.keyboard.press('Control+k');
+  await commands.fill('托盘');
+  await commands.press('Enter');
+  await expect(page.locator('.tray-panel')).toContainText('今日开发');
+  await page.getByRole('button', { name: '收起', exact: true }).click();
+  await expect(page.locator('.tray-panel')).toBeHidden();
+});

@@ -1,0 +1,114 @@
+.ai-content {
+  padding: 0 var(--page-x) var(--page-y);
+  container-type: inline-size;
+}
+.workspace-content,
+.ai :deep(.panel) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  min-width: 0;
+  align-content: start;
+}
+.workspace-content {
+  padding: 22px 0;
+}
+.ai :deep(.panel) {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  background: none;
+  padding: 0 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+.ai :deep(.panel:last-child) {
+  border-bottom: 0;
+}
+.ai :deep(.tab-strip) {
+  overflow-x: auto;
+  min-height: 54px;
+}
+.ai :deep(.grid2) {
+  gap: 18px;
+}
+@container (max-width:670px) {
+  .workspace-content :deep(.grid2) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+:root[data-density='compact'] .ai :deep(.panel) {
+  gap: 12px;
+}
+.ai :deep(label) {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.ai :deep(h3),
+.ai :deep(p) {
+  margin: 0;
+}
+.ai :deep(h3) {
+  font-size: 15px;
+  letter-spacing: -0.1px;
+}
+.ai :deep(p) {
+  line-height: 1.7;
+}
+.ai :deep(button:not([role='combobox'])) {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai :deep(svg) {
+  width: 16px;
+  height: 16px;
+}
+.ai :deep(pre) {
+  font: inherit;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--bg);
+  padding: 14px;
+  border-radius: 9px;
+  max-height: 320px;
+  overflow: auto;
+}
+.ai :deep(label > [role='combobox']) {
+  width: 100%;
+}
+.ai :deep(input),
+.ai :deep(textarea),
+.ai :deep([role='combobox']) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ai :deep(.toolbar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai :deep(.grid2) {
+  align-items: start;
+}
+.ai :deep(.muted) {
+  font-size: 13px;
+  color: var(--sub);
+}
+.ai :deep(label) {
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-content {
+    animation: tab-in 0.18s ease-out;
+  }
+  @keyframes tab-in {
+    from {
+      opacity: 0.5;
+      transform: translateY(4px);
+    }
+  }
+}

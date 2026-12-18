@@ -1,0 +1,9 @@
+{
+  "name": "@gitpulse/commitlint-config",
+  "type": "module",
+  "private": true,
+  "exports": "./index.mjs",
+  "dependencies": {
+    "@commitlint/config-conventional": "catalog:"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "@gitpulse/git-engine",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*.ts"
+  },
+  "dependencies": {
+    "@gitpulse/database": "workspace:*",
+    "@gitpulse/shared": "workspace:*",
+    "date-fns": "catalog:",
+    "execa": "catalog:",
+    "minimatch": "catalog:"
+  },
+  "devDependencies": {
+    "@gitpulse/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

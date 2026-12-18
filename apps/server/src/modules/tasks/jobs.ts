@@ -1,0 +1,303 @@
+import type { Store } from '@gitpulse/database';
+import type { Config, Filter, Project, Task } from '@gitpulse/shared';
+import type { Vault } from '../../services/vault';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
+import { summarize } from '@gitpulse/ai-provider';
+import { stats, sync } from '@gitpulse/git-engine';
+import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
+import { day } from '@gitpulse/shared';
+import { formatInTimeZone } from 'date-fns-tz';
+
+export class Jobs {
+  tasks = new Map<string, Task>();
+  abort = new Map<string, AbortController>();
+  running = new Map<string, Promise<void>>();
+  listeners = new Set<() => void>();
+  constructor(
+    public store: Store,
+    public vault: Vault,
+  ) {}
+
+  emit() {
+    for (const listener of this.listeners) listener();
+  }
+
+  async job<T>(
+    name: string,
+    run: (update: (s: string) => Promise<void>, signal: AbortSignal) => Promise<T>,
+  ) {
+    const task: Task = { id: randomUUID(), name, message: '准备中', paused: false };
+    const controller = new AbortController();
+    this.store.put('activeTask', task.id, { id: task.id, name, pid: process.pid });
+    this.tasks.set(task.id, task);
+    this.abort.set(task.id, controller);
+    const update = async (s: string) => {
+      task.message = s;
+      this.emit();
+      while (task.paused && !controller.signal.aborted) await wait(250);
+      controller.signal.throwIfAborted();
+    };
+    try {
+      this.emit();
+      const result = await run(update, controller.signal);
+      controller.signal.throwIfAborted();
+      this.store.transaction(() => {
+        this.store.remove('activeTask', task.id);
+        this.store.log('完成', name);
+      });
+      return result;
+    }
+    catch (e) {
+      this.store.transaction(() => {
+        this.store.remove('activeTask', task.id);
+        this.store.log(
+          controller.signal.aborted ? '取消' : '失败',
+          `${name} · ${(e instanceof Error ? e.message : String(e)).slice(0, 200)}`,
+        );
+      });
+      throw e;
+    }
+    finally {
+      this.tasks.delete(task.id);
+      this.abort.delete(task.id);
+      this.emit();
+    }
+  }
+
+  private activeSync = 0;
+  private pendingSync = new Set<() => void>();
+  private rebuilds = new Set<string>();
+  // All callers share the same limit. A requested rebuild must not be swallowed
+  // by an incremental sync which is already in progress.
+  private async repository(repo: Project, rebuild: boolean): Promise<void> {
+    const running = this.running.get(repo.id);
+    if (running) {
+      if (!rebuild || this.rebuilds.has(repo.id))
+        return running;
+      await running.catch(() => {});
+      return this.repository(repo, true);
+    }
+    if (rebuild)
+      this.rebuilds.add(repo.id);
+    const task = this.job((rebuild ? '重建 ' : '同步 ') + repo.name, async (update, signal) => {
+      while (this.activeSync >= this.store.config.syncLimit) {
+        await update('等待同步槽位');
+        signal.throwIfAborted();
+        if (this.activeSync < this.store.config.syncLimit)
+          break;
+        await new Promise<void>((resolve) => {
+          const wake = () => {
+            this.pendingSync.delete(wake);
+            signal.removeEventListener('abort', wake);
+            resolve();
+          };
+          this.pendingSync.add(wake);
+          signal.addEventListener('abort', wake, { once: true });
+        });
+        signal.throwIfAborted();
+      }
+      this.activeSync++;
+      try {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const current = this.store.get<Project>('project', repo.id);
+          if (!current?.enabled)
+            return;
+          try {
+            await sync(this.store, current, update, rebuild);
+            const error = this.store.get<Project>('project', repo.id)?.error;
+            if (error)
+              this.store.log('同步异常', `${repo.name} · ${error}`);
+            return;
+          }
+          catch (e) {
+            if (signal.aborted || attempt)
+              throw e;
+            await update('首次失败，正在重试');
+            await wait(1200, undefined, { signal });
+          }
+        }
+      }
+      finally {
+        this.activeSync--;
+        for (const wake of this.pendingSync) wake();
+      }
+    }).finally(() => {
+      this.running.delete(repo.id);
+      this.rebuilds.delete(repo.id);
+    });
+    this.running.set(repo.id, task);
+    return task;
+  }
+
+  async synchronize(ids: string[] = [], rebuild = false) {
+    const list = this.store.projects.filter(p => p.enabled && (!ids.length || ids.includes(p.id)));
+    await Promise.allSettled(list.map(p => this.repository(p, rebuild)));
+  }
+
+  async generate(filter: Filter, kind: string, mode: string, scheduled = false) {
+    return this.job(`生成${kind}`, async (update, signal) => {
+      await update('同步统计范围');
+      const synced = this.synchronize();
+      // Synchronization may be shared by other jobs. Only cancel this waiter.
+      await new Promise<void>((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        if (signal.aborted)
+          return abort();
+        signal.addEventListener('abort', abort, { once: true });
+        synced.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+      });
+      await update('核对提交与工作记录');
+      const data = stats(this.store, filter);
+      const notes = selectNotes(this.store, filter);
+      if (scheduled) {
+        const c = this.store.config;
+        if (!c.auto)
+          return;
+        if (!c.autoAI)
+          mode = '提交';
+        if (
+          !data.metrics.count
+          && data.status !== '部分完整'
+          && (c.empty === '跳过' || (c.empty === '工作记录' && !notes.length))
+        ) {
+          const missing = data.status !== '完整';
+          this.store.log(
+            missing ? '数据异常' : '跳过',
+            filter.from
+            + (missing ? ' · 未取得完整提交数据，未生成日报' : ' · 没有有效提交，未生成日报'),
+          );
+          return;
+        }
+      }
+      let text = '';
+      if (mode === 'AI' && (data.metrics.count || notes.length)) {
+        try {
+          const covered = confirmedDays(this.store, filter, kind);
+          const input = { ...data, rows: data.rows.filter(r => !r.reason && !covered.has(r.date)) };
+          const remaining = notes.filter(n => !covered.has(n.date));
+          if (input.rows.length || remaining.length) {
+            text = await summarize(this.store, this.vault, input, filter, remaining, signal, (s) => {
+              if (!signal.aborted)
+                void update(s).catch(() => {});
+            });
+          }
+        }
+        catch (e) {
+          signal.throwIfAborted();
+          this.store.log(
+            '降级',
+            `AI 不可用，使用数据报告 · ${(e instanceof Error ? e.message : '未知错误').slice(0, 120)}`,
+          );
+          data.warnings.push('AI 未生成，已降级为数据报告');
+          mode = notes.length || confirmedDays(this.store, filter, kind).size ? '提交' : '数据';
+        }
+      }
+      await update('保存本地版本');
+      signal.throwIfAborted();
+      if (scheduled && !this.store.config.auto)
+        return;
+      const report = createReport(this.store, data, filter, kind, mode, text);
+      this.store.transaction(() => {
+        this.store.put('report', report.id, report);
+        if (scheduled)
+          this.store.put('clock', 'daily', filter.from);
+      });
+      return report;
+    });
+  }
+
+  ticking = false;
+  enableDaily(c: Config) {
+    this.store.put('clock', 'dailyStart', day(Date.now(), c.zone));
+  }
+
+  private due(c: Config) {
+    if (!c.auto)
+      return;
+    const now = Date.now();
+    const d = day(now, c.zone);
+    // Subtract a calendar day, not 24 elapsed hours across DST changes.
+    const yesterday = new Date(`${d}T00:00:00Z`);
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+    const due
+      = formatInTimeZone(now, c.zone, 'HH:mm') >= c.time ? d : yesterday.toISOString().slice(0, 10);
+    const previous = this.store.get<string>('clock', 'daily');
+    const start = this.store.get<string>('clock', 'dailyStart');
+    if (!start && !previous)
+      this.enableDaily(c);
+    if ((previous && previous >= due) || due < (start ?? (previous ? '' : d)))
+      return;
+    return due;
+  }
+
+  // Persist attempts across app restarts. Cancellations are terminal for the
+  // current occurrence. Manual report generation never moves this cursor.
+  private async once(key: string, date: string, fn: () => Promise<void>) {
+    if (this.store.get<string>('clock', key) === date)
+      return;
+    const last = this.store.get<{ date: string, count: number }>('attempt', key);
+    const count = (last?.date === date ? last.count : 0) + 1;
+    if (count > 2)
+      return;
+    this.store.put('attempt', key, { date, count });
+    try {
+      await fn();
+      this.store.put('clock', key, date);
+    }
+    catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') {
+        this.store.put('clock', key, date);
+        return;
+      }
+      const title = key === 'backup' ? '每日备份' : '定时日报';
+      this.store.log(
+        '失败',
+        `${date
+        } · ${
+          title
+        }${count === 1 ? '，下次检查重试一次' : '，重试次数已用尽'
+        } · ${
+          (e instanceof Error ? e.message : '未知错误').slice(0, 150)}`,
+      );
+    }
+  }
+
+  async tick() {
+    if (this.ticking)
+      return;
+    this.ticking = true;
+    try {
+      const c = this.store.config;
+      if (c.autoBackup) {
+        await this.once('backup', day(Date.now(), c.zone), async () => {
+          this.store.backup();
+          this.store.log('备份', '已完成每日备份');
+        });
+      }
+      const due = this.due(c);
+      const interval
+        = c.syncEvery > 0
+          && Date.now() - Number(this.store.get('clock', 'sync') || 0) >= c.syncEvery * 60000;
+      if (interval)
+        this.store.put('clock', 'sync', Date.now());
+      let refreshed = false;
+      if (due) {
+        await this.once('daily', due, async () => {
+          refreshed = true;
+          await this.generate(
+            { from: due, to: due, ids: [], people: c.me ? [c.me] : [], team: '', tag: '', group: '' },
+            '日报',
+            c.autoAI ? 'AI' : '提交',
+            true,
+          );
+        });
+      }
+      if (interval && !refreshed)
+        await this.synchronize();
+    }
+    finally {
+      this.ticking = false;
+    }
+  }
+}

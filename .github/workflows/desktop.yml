@@ -1,0 +1,66 @@
+name: Desktop validation
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Build signed artifacts using protected release credentials
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' || !inputs.signed
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    environment: ${{ inputs.signed && 'release' || 'validation' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.3
+      - run: npm install --global pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+      - run: pnpm exec playwright install chromium
+      - run: pnpm check:full
+      - name: Build desktop and installer
+        shell: bash
+        env:
+          GITPULSE_PLATFORM_SIGN: ${{ inputs.signed }}
+          GITPULSE_UPDATE_PUBLIC_KEY: ${{ inputs.signed && vars.GITPULSE_UPDATE_PUBLIC_KEY || '' }}
+          CSC_LINK: ${{ inputs.signed && secrets[format('{0}_CERTIFICATE', runner.os == 'macOS' && 'MAC' || 'WIN')] || '' }}
+          CSC_KEY_PASSWORD: ${{ inputs.signed && secrets[format('{0}_PASSWORD', runner.os == 'macOS' && 'MAC' || 'WIN')] || '' }}
+          APPLE_ID: ${{ inputs.signed && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ inputs.signed && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ inputs.signed && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          if [[ "$GITPULSE_PLATFORM_SIGN" == true ]]; then
+            : "${CSC_LINK:?}" "${CSC_KEY_PASSWORD:?}" "${GITPULSE_UPDATE_PUBLIC_KEY:?}"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              : "${APPLE_ID:?}" "${APPLE_APP_SPECIFIC_PASSWORD:?}" "${APPLE_TEAM_ID:?}"
+            fi
+          fi
+          pnpm desktop
+          node scripts/desktop/check-package.mjs
+          pnpm installer
+      - run: node scripts/smoke.mjs
+      - if: inputs.signed
+        env:
+          GITPULSE_UPDATE_PUBLIC_KEY: ${{ vars.GITPULSE_UPDATE_PUBLIC_KEY }}
+          GITPULSE_SIGNING_KEY: ${{ secrets.GITPULSE_SIGNING_KEY }}
+        run: node scripts/desktop/sign-manifest.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitPulse-${{ runner.os }}-${{ runner.arch }}
+          path: |
+            release/GitPulse-Setup-*
+            release/gitpulse-*.json
+          if-no-files-found: error
+          retention-days: 7

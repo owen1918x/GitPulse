@@ -1,0 +1,30 @@
+{
+  "name": "@gitpulse/server",
+  "type": "module",
+  "private": true,
+  "exports": "./src/app.ts",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/static": "catalog:",
+    "@gitpulse/ai-provider": "workspace:*",
+    "@gitpulse/database": "workspace:*",
+    "@gitpulse/git-engine": "workspace:*",
+    "@gitpulse/report-engine": "workspace:*",
+    "@gitpulse/shared": "workspace:*",
+    "date-fns-tz": "catalog:",
+    "execa": "catalog:",
+    "fastify": "catalog:",
+    "node-cron": "catalog:",
+    "pino": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@gitpulse/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:"
+  }
+}

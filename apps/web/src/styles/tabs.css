@@ -1,0 +1,80 @@
+.tab-strip,
+.segment {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 100%;
+  overflow-x: auto;
+  position: relative;
+  isolation: isolate;
+}
+.tab-strip {
+  border-bottom: 1px solid var(--line);
+}
+.segment {
+  width: fit-content;
+  gap: 2px;
+  background: var(--soft);
+  padding: 3px;
+  border-radius: 8px;
+}
+.tab-strip > button,
+.segment > button {
+  background: transparent;
+  border: 0;
+  color: var(--sub);
+  white-space: nowrap;
+  position: relative;
+}
+.tab-strip > button {
+  padding: 0 1px 12px;
+  border-radius: 0;
+}
+.tab-strip > button:not(:disabled):hover,
+.segment > button:not(:disabled):hover {
+  color: var(--ink);
+  background: transparent;
+}
+:is(.tab-strip, .segment)[data-selected]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  width: var(--width);
+  transform: translateX(var(--start));
+  transition:
+    transform 190ms var(--ease-out),
+    width 180ms var(--ease-out);
+  pointer-events: none;
+  z-index: -1;
+}
+.tab-strip::before {
+  bottom: 0;
+  height: 2px;
+  background: var(--mine);
+}
+.segment::before {
+  top: 3px;
+  bottom: 3px;
+  border-radius: 6px;
+  background: var(--paper);
+  box-shadow: 0 1px 4px #10182818;
+}
+.tab-strip > button:is(.active, [aria-pressed='true']) {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.segment > button {
+  padding: 3px 10px;
+  min-height: 27px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.segment > button:is(.active, [aria-pressed='true']),
+.segment > button:is(.active, [aria-pressed='true']):hover {
+  background: transparent;
+  color: var(--ink);
+}
+:is(.segment, .tab-strip) > button:focus-visible {
+  outline-offset: -2px;
+}

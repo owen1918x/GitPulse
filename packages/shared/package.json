@@ -1,0 +1,19 @@
+{
+  "name": "@gitpulse/shared",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*.ts"
+  },
+  "dependencies": {
+    "date-fns": "catalog:",
+    "date-fns-tz": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@gitpulse/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

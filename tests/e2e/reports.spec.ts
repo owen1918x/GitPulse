@@ -1,0 +1,35 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+
+test('工作记录到本地日报，编辑、对比、确认并导出 Markdown', async ({ page }) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const item = `确认销售流程 ${randomUUID()}`;
+  const extra = `对接交付 ${randomUUID()}`;
+  await page.goto('/notes?new=1');
+  await page.getByPlaceholder(/今天完成了什么/).fill(item);
+  await button('保存记录').click();
+  await expect(page.getByText(item, { exact: true })).toBeVisible();
+  await button('时间线').click();
+  await page.getByRole('searchbox', { name: '搜索记录' }).fill(item);
+  await expect(page.getByText(item, { exact: true })).toBeVisible();
+  await page.goto('/reports?new=1');
+  await button('同步并生成').click();
+  await expect(page.locator('.reports article')).toContainText(item, { timeout: 30000 });
+  await button('编辑').click();
+  await page.getByPlaceholder('补充其他工作或说明').fill(extra);
+  await button('保存为新版本').click();
+  await expect(page.locator('.reports article')).toContainText(extra);
+  await button('版本对比').click();
+  await expect(page.locator('.reports pre')).toContainText(extra);
+  await button('预览').click();
+  await button('确认报告').click();
+  await expect(page.getByRole('combobox', { name: '历史版本' })).toContainText('已确认');
+  const downloaded = page.waitForEvent('download');
+  await button('导出').click();
+  const file = await downloaded;
+  expect(file.suggestedFilename()).toMatch(/\.md$/);
+  expect(await readFile(await file.path(), 'utf8')).toContain(extra);
+  await page.reload();
+  await expect(page.locator('.reports article')).toContainText(extra);
+});

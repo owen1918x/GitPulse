@@ -1,0 +1,104 @@
+<script setup lang="ts">
+import { ArrowRight, CheckCircle2, FolderPlus, TerminalSquare, X } from 'lucide-vue-next';
+import { ref } from 'vue';
+import { useApp } from '@/client';
+import { Button } from '@/components/ui';
+
+const { state, save } = useApp();
+const guide = ref(false);
+const steps = [
+  ['添加代码仓库', '/projects?scan=1', '选择目录并预览项目'],
+  ['确认个人身份', '/people', '合并邮箱并标记本人'],
+  ['统计偏好', '/settings', '设置分支、时区与过滤规则'],
+  ['AI 服务', '/ai', '可选，配置模型和权限'],
+  ['定时报告', '/tasks', '可选，设置自动生成时间'],
+];
+async function finish() {
+  state.config.onboard = true;
+  await save();
+}
+</script>
+
+<template>
+  <section v-if="!state.config.onboard" class="welcome">
+    <Button variant="ghost" class="close" title="结束引导" @click="finish">
+      <X />
+    </Button>
+    <div class="copy">
+      <h2>{{ state.projects.length ? '继续设置你的工作空间' : '从第一个 Git 项目开始' }}</h2>
+      <p>
+        {{
+          state.projects.length
+            ? '设置个人身份与统计偏好，生成你的第一份工作日报。'
+            : '扫描本地目录，预览并勾选项目，自动汇总每天的代码变更。'
+        }}
+      </p>
+      <div class="toolbar">
+        <router-link v-if="!state.projects.length" class="btn primary" to="/projects?scan=1"><FolderPlus />添加项目</router-link>
+        <router-link v-else class="btn primary" to="/people">确认个人身份<ArrowRight /></router-link>
+        <Button variant="link" @click="guide = !guide">
+          {{ guide ? '收起' : '设置指南' }}<ArrowRight />
+        </Button>
+      </div>
+    </div>
+  </section>
+  <div v-if="guide && !state.config.onboard" class="panel stack">
+    <div class="toolbar">
+      <TerminalSquare :size="17" />{{ state.git || '未找到 Git' }} ·
+      {{ state.agents.join('、') || '未检测到本机 Agent' }}
+      <div class="grow" />
+      <Button variant="outline" @click="finish">
+        完成引导
+      </Button>
+    </div>
+    <router-link v-for="([name, url, desc], i) in steps" :key="name" class="toolbar" :to="url"><CheckCircle2
+      v-if="
+        [
+          state.projects.length,
+          state.config.me,
+          state.config.onboard,
+          state.config.provider,
+          state.config.auto,
+        ][i]
+      "
+      :size="17"
+      color="var(--blue)"
+    /><span v-else class="pill">{{ i + 1 }}</span>{{ name }}<small>{{ desc }}</small><ArrowRight :size="16" /></router-link>
+  </div>
+</template>
+
+<style scoped>
+.welcome {
+  padding: 16px 18px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.close {
+  order: 1;
+}
+.copy {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  flex: 1;
+  gap: 4px 10px;
+}
+.copy p {
+  font-size: 13px;
+  color: var(--sub);
+}
+.copy .toolbar {
+  grid-column: 2;
+  grid-row: 1/3;
+}
+@media (max-width: 1050px) {
+  .copy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+</style>

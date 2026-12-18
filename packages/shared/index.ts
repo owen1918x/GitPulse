@@ -1,0 +1,15 @@
+export * from './config';
+export * from './dates';
+export * from './project';
+export * from './state';
+export * from './statistics';
+
+export function redactWebhooks(text: string) {
+  return text.replace(/https:\/\/hooks\.slack\.com\/services\/[\w/-]+/gi, '[Webhook 已隐藏]');
+}
+
+/** Only the host application knows how local credentials are protected. */
+export interface SecretStore {
+  get: (id: string) => Promise<string>
+  set: (id: string, value: string) => Promise<void>
+}

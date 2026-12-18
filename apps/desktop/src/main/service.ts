@@ -1,0 +1,94 @@
+import type { Business, Job, Platform, RequestData } from './service-contract';
+import { Buffer } from 'node:buffer';
+import { join } from 'node:path';
+import process from 'node:process';
+import { app, utilityProcess } from 'electron';
+import { recordHealth } from './health';
+import { desktop } from './platform';
+import { business, channel, platform, taskFrame } from './service-contract';
+
+export type Service = Awaited<ReturnType<typeof launchService>>;
+export async function launchService(port: number, onCrash: () => void) {
+  const root = app.getAppPath();
+  const worker = utilityProcess.fork(join(root, 'service-worker.mjs'), [String(port)], {
+    serviceName: 'GitPulse service',
+    stdio: 'ignore',
+  });
+  const exited = new Promise<void>(resolve => worker.once('exit', () => resolve()));
+  async function terminate() {
+    worker.kill();
+    await exited;
+  }
+  const rpc = channel<Business, Platform>(business, platform, msg => worker.postMessage(msg), {
+    pick: desktop.pick,
+    isEnabled: desktop.isEnabled,
+    startup(enabled) {
+      if (typeof enabled !== 'boolean')
+        throw new Error('参数无效');
+      desktop.startup(enabled);
+    },
+    available: () => desktop.codec.isEncryptionAvailable(),
+    encrypt: value => Uint8Array.from(desktop.codec.encryptString(value)),
+    decrypt: value => desktop.codec.decryptString(Buffer.from(value)),
+  });
+  const jobs = {
+    tasks: new Map<string, Job>(),
+    listeners: new Set<() => void>(),
+    synchronize: () => rpc.call('synchronize', undefined),
+  };
+  let stopping = false;
+  let started = false;
+  let failed = false;
+  function fail() {
+    if (stopping || failed)
+      return;
+    failed = true;
+    rpc.close();
+    recordHealth('service', 'crash');
+    if (started)
+      onCrash();
+  }
+  worker.on('message', (msg: unknown) => {
+    const parsed = taskFrame.safeParse(msg);
+    if (parsed.success) {
+      jobs.tasks = new Map(parsed.data.tasks.map(t => [t.id, t]));
+      for (const notify of jobs.listeners) notify();
+    }
+    else {
+      void rpc.receive(msg);
+    }
+  });
+  worker.on('error', fail);
+  worker.on('exit', () => {
+    fail();
+    rpc.close();
+  });
+  try {
+    const pid = await rpc.call('ready', undefined);
+    if (!pid || pid === process.pid || pid !== worker.pid || failed)
+      throw new Error('后台服务启动失败');
+    started = true;
+  }
+  catch (e) {
+    await terminate();
+    throw e;
+  }
+  return {
+    pid: worker.pid,
+    jobs,
+    terminate,
+    generate: () => rpc.call('generate', undefined),
+    request: (input: RequestData) => rpc.call('request', input),
+    async close() {
+      stopping = true;
+      try {
+        if (!failed)
+          await rpc.call('shutdown', undefined);
+      }
+      finally {
+        rpc.close();
+        await terminate();
+      }
+    },
+  };
+}

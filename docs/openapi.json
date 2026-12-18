@@ -1,0 +1,632 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "GitPulse 本地 API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/openapi": {
+      "get": {
+        "operationId": "openapi",
+        "tags": [
+          "openapi"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/state": {
+      "post": {
+        "operationId": "state",
+        "tags": [
+          "state"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "post": {
+        "operationId": "config",
+        "tags": [
+          "config"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/startup": {
+      "post": {
+        "operationId": "startup",
+        "tags": [
+          "startup"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/maintenance": {
+      "post": {
+        "operationId": "maintenance",
+        "tags": [
+          "maintenance"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "operationId": "events",
+        "tags": [
+          "events"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/sync": {
+      "post": {
+        "operationId": "sync",
+        "tags": [
+          "sync"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/task": {
+      "post": {
+        "operationId": "task",
+        "tags": [
+          "task"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/scan": {
+      "post": {
+        "operationId": "scan",
+        "tags": [
+          "scan"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/pick": {
+      "post": {
+        "operationId": "pick",
+        "tags": [
+          "pick"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/projects": {
+      "post": {
+        "operationId": "projects",
+        "tags": [
+          "projects"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/inspect": {
+      "post": {
+        "operationId": "inspect",
+        "tags": [
+          "inspect"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "post": {
+        "operationId": "stats",
+        "tags": [
+          "stats"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/trial": {
+      "post": {
+        "operationId": "ai_trial",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/detect": {
+      "post": {
+        "operationId": "ai_detect",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/preview": {
+      "post": {
+        "operationId": "ai_preview",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/run": {
+      "post": {
+        "operationId": "ai_run",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/secret": {
+      "post": {
+        "operationId": "ai_secret",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/models": {
+      "post": {
+        "operationId": "ai_models",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/ai/status": {
+      "post": {
+        "operationId": "ai_status",
+        "tags": [
+          "ai"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/notes/save": {
+      "post": {
+        "operationId": "notes_save",
+        "tags": [
+          "notes"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/notes/delete": {
+      "post": {
+        "operationId": "notes_delete",
+        "tags": [
+          "notes"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/generate": {
+      "post": {
+        "operationId": "reports_generate",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/edit": {
+      "post": {
+        "operationId": "reports_edit",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/state": {
+      "post": {
+        "operationId": "reports_state",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/export": {
+      "post": {
+        "operationId": "reports_export",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/polish/preview": {
+      "post": {
+        "operationId": "reports_polish_preview",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/polish": {
+      "post": {
+        "operationId": "reports_polish",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/slack": {
+      "post": {
+        "operationId": "reports_slack",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/review": {
+      "post": {
+        "operationId": "reports_review",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/reconcile": {
+      "post": {
+        "operationId": "reports_reconcile",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    },
+    "/api/reports/send": {
+      "post": {
+        "operationId": "reports_send",
+        "tags": [
+          "reports"
+        ],
+        "responses": {
+          "200": {
+            "description": "成功"
+          },
+          "400": {
+            "description": "请求参数或操作失败"
+          },
+          "403": {
+            "description": "来源校验失败"
+          }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "client": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "client": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-gitpulse",
+        "description": "值为 1，仅限本机同源"
+      }
+    }
+  }
+}

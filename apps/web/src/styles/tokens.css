@@ -1,0 +1,56 @@
+:root {
+  --paper: #fff;
+  --side: #f8f9fb;
+  --ink: #171922;
+  --sub: #646a78;
+  --weak: #a5adbc;
+  --line: #e6e8ed;
+  --soft: #f0f2f6;
+  --blue: #5351d6;
+  --accent: #eaeafe;
+  --mine: #181b23;
+  --inverse: white;
+  --green: #138456;
+  --red: #cc5145;
+  --w: 208px;
+  --gap: 34px;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
+  font-variant-numeric: tabular-nums;
+}
+:root.dark {
+  --paper: #141518;
+  --side: #101114;
+  --ink: #f1f2f5;
+  --sub: #a2a6b2;
+  --weak: #656978;
+  --line: #2d3037;
+  --soft: #24262d;
+  --blue: #a7a5ff;
+  --accent: #2b2a4b;
+  --mine: #eaeaf0;
+  --inverse: #15161a;
+  --green: #58c492;
+  --red: #ef8276;
+  color-scheme: dark;
+}
+:root {
+  --surface: var(--paper);
+  --bg: var(--paper);
+  --sidebar: var(--side);
+  --muted: var(--sub);
+  --hover: var(--soft);
+  --danger: var(--red);
+  --shadow: 0 1px 2px #14172105;
+  --rad: 10px;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  font:
+    14px/1.5 Inter,
+    'Segoe UI',
+    'Microsoft YaHei UI',
+    'PingFang SC',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  scroll-padding-top: 70px;
+}

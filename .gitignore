@@ -1,0 +1,24 @@
+node_modules/
+dist/
+release/
+*.log
+.env*
+*.sqlite*
+playwright-report/
+test-results/
+.local/
+*.tsbuildinfo
+.DS_Store
+
+# Local signing and deployment material
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.dmg
+*.exe
+*.blockmap
+
+# Compiled design previews
+docs/preview/*.html

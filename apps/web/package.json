@@ -1,0 +1,43 @@
+{
+  "name": "@gitpulse/web",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@antv/g2": "catalog:",
+    "@gitpulse/shared": "workspace:*",
+    "@internationalized/date": "catalog:",
+    "@tanstack/vue-query": "catalog:",
+    "@vueuse/core": "catalog:",
+    "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
+    "date-fns": "catalog:",
+    "date-fns-tz": "catalog:",
+    "diff": "catalog:",
+    "dompurify": "catalog:",
+    "lucide-vue-next": "catalog:",
+    "marked": "catalog:",
+    "motion-v": "catalog:",
+    "pinia": "catalog:",
+    "reka-ui": "catalog:",
+    "tailwind-merge": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:",
+    "vue-sonner": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@gitpulse/tsconfig": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

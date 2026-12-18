@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';
+@import './controls.css';
+@import './layout.css';
+@import './tables.css';
+@import './shell.css';
+@import './overlays.css';
+@import './tabs.css';
+@import './responsive.css';
+@import './primitives.css';
+@import './motion.css';
+
+@import './feedback.css';

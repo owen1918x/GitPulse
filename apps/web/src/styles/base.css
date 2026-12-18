@@ -1,0 +1,46 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+::selection {
+  background: color-mix(in srgb, var(--blue) 22%, transparent);
+}
+h1,
+h2,
+h3,
+strong,
+b {
+  font-weight: 600;
+}
+h1 {
+  font-size: 24px;
+  letter-spacing: -0.8px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+h2 {
+  font-size: 15px;
+}
+h3 {
+  font-size: 15px;
+}
+p {
+  margin: 5px 0 0;
+  font-size: 13px;
+}
+small,
+.small {
+  font-size: 12px;
+}
+small,
+.muted {
+  color: var(--muted);
+}
+svg {
+  flex-shrink: 0;
+}
+.lucide {
+  stroke-width: 1.7;
+}

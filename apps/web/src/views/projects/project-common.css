@@ -1,0 +1,40 @@
+.dialog {
+  background: var(--surface);
+  border-radius: 14px;
+}
+.dialog label:not(.check) {
+  display: grid;
+  gap: 5px;
+}
+.item,
+.node {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid var(--line);
+  padding: 17px 0;
+  font-size: 13px;
+}
+.title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.path {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+.hint {
+  color: #bb831b;
+  font-size: 12px;
+}
+.check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+}

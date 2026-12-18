@@ -1,0 +1,42 @@
+# 本地接口
+
+桌面程序使用内部协议 gitpulse://client，不监听 HTTP。以下命令适用于开发服务，默认地址为 `http://127.0.0.1:43127`。普通请求必须携带 `x-gitpulse: 1`，浏览器仅支持同源请求。POST 使用 JSON。返回失败时读取 `message`。此标记用于限制网页跨站调用，不提供本机进程间鉴权。
+
+`GET /api/openapi` 由已注册的路由生成 OpenAPI 3.1 路径清单，参数的详细校验定义见各模块 Zod schema。可用以下 PowerShell 命令读取。
+
+```powershell
+Invoke-RestMethod -Uri http://127.0.0.1:43127/api/openapi -Headers @{'x-gitpulse'='1'}
+```
+
+| 用途 | 路由 |
+| --- | --- |
+| 读取本地状态、更新偏好 | POST /api/state、/api/config |
+| 目录选择、预览与确认 | POST /api/pick、/api/scan、/api/projects |
+| 后台同步、控制任务、进度流 | POST /api/sync、/api/task，GET /api/events |
+| 查询、工作区和差异 | POST /api/stats、/api/inspect |
+| 工作记录 | POST /api/notes/save、/api/notes/delete |
+| 报告、版本、状态、导出 | POST /api/reports/generate、/api/reports/edit、/api/reports/state、/api/reports/export |
+| AI 润色授权与执行 | POST /api/reports/polish/preview、/api/reports/polish |
+| Slack 设置、预览、审核后发送 | POST /api/reports/slack、/api/reports/review、/api/reports/send |
+| 核实中断的 Slack 发送 | POST /api/reports/reconcile，传入报告版本 id 和布尔值 received。已收到则保留去重记录，未收到则仅解除该版本的去重限制并要求重新审核。此接口不会发送消息。 |
+| AI 服务和输入 | POST /api/ai/detect、/api/ai/secret、/api/ai/models、/api/ai/preview |
+| 试运行、调用和进度 | POST /api/ai/trial、/api/ai/run、/api/ai/status |
+| 维护与登录启动 | POST /api/maintenance、/api/startup |
+
+## 查询示例
+
+`POST /api/stats` 接受以下结构。起止日期均包含在统计范围内。ids 与 people 为空表示不额外限制。将 summary 设为 true 只计算汇总，不返回提交明细。默认模式下 total 为可检索的原始记录数，rows 中 reason 非空的记录不计入有效指标。
+
+```json
+{
+  "filter": {
+    "from": "2026-12-01", "to": "2026-12-17",
+    "ids": [], "people": [], "team": "", "group": "", "tag": ""
+  },
+  "offset": 0, "limit": 50, "summary": false
+}
+```
+
+`POST /api/reports/generate` 接受同样的 filter，加上 kind（日、周、月报或自定义）和 mode（数据、提交或 AI）。先同步再生成新版本。发送需要单独审核，审核令牌五分钟失效，内容、目标、版本或审核状态变化后必须重新审核。
+
+润色预览接收报告 id 与 action（精简内容或调整语气）。界面展示模型、指令和脱敏正文。确认后将同一请求及 token 交给执行接口。令牌一次有效，五分钟后过期。项目授权、正文或模型变化时需要重新预览。结果由用户决定是否写入编辑区。

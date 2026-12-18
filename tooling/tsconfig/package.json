@@ -1,0 +1,8 @@
+{
+  "name": "@gitpulse/tsconfig",
+  "type": "module",
+  "private": true,
+  "exports": {
+    "./*": "./*.json"
+  }
+}

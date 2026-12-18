@@ -1,0 +1,117 @@
+.directory {
+  padding: var(--page-y) var(--page-x);
+  gap: 16px;
+}
+.directory :deep([role='combobox']) {
+  max-width: 205px;
+}
+.selected {
+  padding: 8px 12px;
+  border-radius: 9px;
+  color: var(--blue);
+  font-size: 13px;
+}
+:deep(table) {
+  min-width: 536px;
+  table-layout: fixed;
+}
+th:first-child {
+  width: 41px;
+  border-radius: 7px 0 0 7px;
+}
+th:last-child {
+  width: 158px;
+  border-radius: 0 7px 7px 0;
+}
+th:nth-child(3) {
+  width: 26%;
+}
+th:nth-child(4) {
+  width: 13%;
+}
+.query {
+  display: flex;
+  align-items: center;
+  position: relative;
+  max-width: 100%;
+}
+.query svg {
+  position: absolute;
+  left: 12px;
+  color: var(--sub);
+}
+.query input {
+  padding-left: 36px;
+  width: 225px;
+}
+tr.checked,
+.selected {
+  background: var(--accent);
+}
+tr.active {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+tr.active td:first-child {
+  box-shadow: inset 3px 0 var(--blue);
+}
+.avatar {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 11px;
+}
+th {
+  background: var(--side);
+  border: none;
+}
+td {
+  height: 40px;
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+html[data-density='compact'] .people td {
+  height: 34px;
+  padding-block: 2px;
+}
+td .muted {
+  font-size: 12px;
+}
+td .toolbar {
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+td button.link {
+  font-size: 12px;
+  padding: 3px 4px;
+  min-height: 28px;
+}
+td .person {
+  min-height: 28px;
+  background: none;
+  border: none;
+  justify-content: flex-start;
+  padding: 0;
+  max-width: 100%;
+}
+td .person:hover {
+  color: var(--blue);
+}
+td .pill {
+  white-space: nowrap;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.selected {
+  animation: rise 0.18s var(--ease-out);
+}
+@media (max-width: 800px) {
+  .selected strong {
+    flex-basis: 100%;
+  }
+  .directory {
+    padding-inline: 14px;
+  }
+}

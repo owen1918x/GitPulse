@@ -1,0 +1,66 @@
+# GitPulse 桌面版
+
+独立窗口、托盘、快捷键和本地打包。各阶段状态见[迁移计划](development-plan.md#桌面客户端迁移计划q91)。
+
+## 安装与使用
+
+Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中的 `git-statistics.exe`。macOS 在对应架构的 Mac 上构建，安装 `release/GitPulse.app`。发布目录内置 Electron 运行时、前后端和 SQLite。系统需能从 PATH 找到 Git，本机模型工具按需配置。
+
+默认启动独立窗口，重复启动会唤醒主窗口。关闭窗口后托盘保持运行，系统设置中可改为退出。左键托盘显示今日概览，右键可生成日报、同步、设置登录启动或退出。桌面运行不占用网络端口。
+
+按 Ctrl + K 搜索命令或仓库。默认 Ctrl + Shift + N 快速记录，macOS 使用 ⌘ 替代 Ctrl。快捷键冲突时可在系统设置重新绑定。快速记录按 Enter 保存，Shift + Enter 换行，Esc 隐藏窗口。未保存的草稿仅在窗口存活期间保留。
+
+数据默认保存到用户目录下的 `.gitpulse`。升级前在系统设置中备份，退出托盘程序，再用新版本的完整程序目录替换旧版本。若路径改变，重新设置登录启动。凭证由 Windows 当前用户或 macOS 钥匙串保护，迁移设备需重新配置。
+
+## 主进程与发布边界
+
+electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web 下的 Vite 构建。三个窗口隔离上下文并关闭 Node 集成。窗口命令由 IPC 处理。业务请求通过 gitpulse://client 转发至 Fastify inject，使用同一套输入校验和本地存储。
+
+| 职责 | 位置 |
+| --- | --- |
+| 单实例、应用启动与本机服务组装 | `apps/desktop/src/main/index.ts` |
+| 退出时中止任务、关闭事件流和本地服务、释放托盘 | `apps/desktop/src/main/lifecycle.ts` |
+| 菜单、图标与 Windows/macOS 交互差异 | `apps/desktop/src/main/tray.ts`、`icon.ts` |
+| 目录选择、登录启动、凭证保护和启动错误 | `apps/desktop/src/main/platform.ts` |
+| 隔离测试入口与外部测试驱动 | `apps/desktop/src/main/probe.ts`、`scripts/smoke.mjs` |
+| 编译桌面入口及本地服务、复制已构建 Web 资源 | `scripts/desktop/build.mjs` |
+| 目标平台输出及发布 | `scripts/desktop/output.mjs`、`scripts/package.mjs` |
+| 窗口与受限接口 | apps/desktop/src/main/windows.ts、src/preload.ts、src/ipc |
+
+主进程通过 `utilityProcess.fork` 启动独立服务。后台使用 `@gitpulse/server` 访问数据库、Git、模型与任务调度。主进程通过受限通道提供系统加解密、目录选择和登录启动。托盘仅依赖同步、生成报告和唤起窗口等操作。桌面模块不跨层写数据库。运行时只接受固定的工作台、任务、报告页面路径。
+
+## 本地构建
+
+在目标平台上，使用 Node.js 22.22 和 pnpm 12，执行以下命令。首次打包可能联网获取当前平台的 Electron 运行时。
+
+```sh
+pnpm install
+pnpm build
+pnpm desktop
+node scripts/desktop/check-package.mjs
+node scripts/smoke.mjs
+pnpm installer
+```
+
+`scripts/package.mjs` 打包当前平台与架构。Windows 先生成可移动目录，执行 pnpm installer 再从同一目录生成未签名的 NSIS 安装包。macOS 使用本地临时签名，尚未在真实 Mac 上完成构建与验收。对外发布前需要独立完成平台签名、公证和 Gatekeeper 检查。
+
+构建时 esbuild 合并服务端依赖，electron-builder 生成 ASAR 与本机可执行文件。发布目录先在同一文件系统内准备完毕，再替换目标。已有目录会保留为带时间戳的 `.previous-*` 备份。构建和测试可使用相同的 `GITPULSE_RELEASE_DIR` 指定独立输出位置。
+
+冒烟测试在系统临时目录创建 Git 仓库、提交和独立配置，自动选取空闲回环端口，运行桌面程序。探针检查三窗运行、预加载桥、无端口监听、托盘、事件流及入口资源，再通过本地接口扫描、注册测试项目和生成一份普通日报，检查一次提交和一行新增，随后退出。测试不会启动浏览器、使用已有数据库、向模型或 Slack 发出请求。
+
+## 诊断与中断恢复
+
+系统设置展示最近 40 条本机诊断，仅保存事件时间、组件与事件类型。冒烟测试还会主动终止独立后台进程，验证退出状态和异常记录。重新启动后，任务日志列出意外中断的任务。Slack 发送中断显示「结果待核实」，请先核对目标频道。在报告详情二次确认已收到或未收到。确认未收到后可重新审核，应用不会自动补发。
+
+## 签名与更新
+
+在 GitHub Actions 手动启动 Desktop validation。默认生成测试包，保留七天，不创建 Release。签名构建限 main 分支，请为 release 环境设置审批与分支保护。证书和更新私钥仅通过环境密钥注入。
+
+- 准备平台证书 WIN_CERTIFICATE、MAC_CERTIFICATE 及 WIN_PASSWORD、MAC_PASSWORD。macOS 公证还需 APPLE_ID、APPLE_APP_SPECIFIC_PASSWORD、APPLE_TEAM_ID。
+- 更新使用独立 Ed25519 密钥对。GITPULSE_UPDATE_PUBLIC_KEY 为 Base64 编码的 DER SPKI 公钥变量，GITPULSE_SIGNING_KEY 为 Base64 编码的 DER PKCS8 私钥。私钥仅用于最后的清单签名步骤。
+- 完成安装验收后，将各平台安装包与对应的 gitpulse-平台-架构.json 清单一起发布到版本标签 v主版本.次版本.修订号。签名清单包含版本、文件名和 SHA-256。
+- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。用户主动下载后，程序校验文件摘要并打开所在目录。保存工作后退出客户端再安装。校验失败或网络中断不会修改运行中的程序。
+
+## 性能复测
+
+`pnpm exec tsx scripts/benchmark.ts` 使用临时库构建 50 个项目、100 名作者、50 万条分布在近一年的模拟提交，每条涉及两个文件。输出今日明细、昨日汇总、七天汇总、365 天汇总的三次统计耗时。首页首查仅计前三项，计时不包含初始化、网络开销及浏览器渲染。

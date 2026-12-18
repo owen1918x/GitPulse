@@ -1,0 +1,198 @@
+import type { Config, Filter } from '@gitpulse/shared';
+import type { Vault } from '../../apps/server/src/services/vault';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { summarize } from '@gitpulse/ai-provider';
+import { Store } from '@gitpulse/database';
+import { sync } from '@gitpulse/git-engine';
+import { createReport } from '@gitpulse/report-engine';
+import { projectSchema } from '@gitpulse/shared';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Jobs } from '../../apps/server/src/modules/tasks/jobs';
+
+vi.mock('@gitpulse/git-engine', async orig => ({
+  ...(await orig<typeof import('@gitpulse/git-engine')>()),
+  sync: vi.fn(),
+}));
+vi.mock('@gitpulse/ai-provider', () => ({ summarize: vi.fn() }));
+let store: Store;
+let jobs: Jobs;
+const configure = (patch: Partial<Config>) => store.put('config', 'main', { ...store.config, ...patch });
+const clock = (stamp: string) => vi.setSystemTime(new Date(`${stamp}Z`));
+function project(id: string) {
+  return store.put(
+    'project',
+    id,
+    projectSchema.parse({
+      id,
+      name: id,
+      path: 'dummy',
+      branch: '',
+      latest: '',
+      remote: '',
+      common: '',
+      refs: [],
+      signature: 'ready',
+    }),
+  );
+}
+function note(date: string) {
+  return store.put('note', date, {
+    id: date,
+    text: `评审 ${date}`,
+    date,
+    time: '15:30',
+    category: '评审',
+    pid: '',
+  });
+}
+const filter: Filter = {
+  from: '2026-12-14',
+  to: '2026-12-14',
+  people: [],
+  team: '',
+  tag: '',
+  group: '',
+  ids: [],
+};
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  clock('2026-12-14T08:00');
+  store = new Store(mkdtempSync(join(tmpdir(), 'gitpulse-jobs-')));
+  jobs = new Jobs(store, {} as Vault);
+  configure({ zone: 'UTC', time: '18:30', auto: true });
+  vi.mocked(sync).mockReset().mockResolvedValue();
+  vi.mocked(summarize).mockReset().mockResolvedValue('模型摘要');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      throw new Error('禁止联网');
+    }),
+  );
+});
+afterEach(() => {
+  expect(fetch).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  store.db.close();
+  rmSync(store.dir, { recursive: true, force: true });
+});
+it('首日不补昨日，错过时间只补最近一期，关闭后不执行，重启后不重复', async () => {
+  configure({ empty: '草稿', slack: true });
+  jobs.enableDaily(store.config);
+  await jobs.tick();
+  expect(store.reports).toHaveLength(0);
+  clock('2026-12-18T12:00');
+  await Promise.all([jobs.tick(), jobs.tick()]);
+  const [r] = store.reports;
+  expect(r.filter.from).toBe('2026-12-17');
+  expect(r.delivery).toBe('待审核');
+  expect(r.status).toBe('不可用');
+  expect(r.body).not.toContain('有效提交 0');
+  jobs = new Jobs(store, {} as Vault);
+  await jobs.tick();
+  expect(store.reports).toHaveLength(1);
+  configure({ auto: false });
+  clock('2026-12-18T20:00');
+  await jobs.tick();
+  expect(store.reports).toHaveLength(1);
+  configure({ auto: true });
+  jobs.enableDaily(store.config);
+  await jobs.tick();
+  expect(store.reports).toHaveLength(2);
+  jobs.enableDaily(store.config);
+  await jobs.tick();
+  expect(store.reports).toHaveLength(2);
+});
+it('跨夏令时按日历补最近一次，不以 24 小时回退', async () => {
+  configure({ zone: 'America/New_York', empty: '草稿' });
+  clock('2026-03-07T17:00');
+  await jobs.tick();
+  clock('2026-03-09T04:15');
+  await jobs.tick();
+  expect(store.reports[0].filter.from).toBe('2026-03-08');
+});
+it('默认无项目不生成虚假零数据，无提交跳过，记录模式保留手工工作', async () => {
+  clock('2026-12-14T20:00');
+  await jobs.tick();
+  expect(store.logs.some(x => x.type === '数据异常')).toBe(true);
+  project('one');
+  clock('2026-12-15T20:00');
+  await jobs.tick();
+  expect(store.logs.some(x => x.type === '跳过')).toBe(true);
+  expect(store.reports).toHaveLength(0);
+  note('2026-12-16');
+  configure({ empty: '工作记录' });
+  clock('2026-12-16T20:00');
+  await jobs.tick();
+  expect(store.reports[0].body).toContain('评审 2026-12-16');
+});
+it('同步时限流并共享请求，重建请求等待已有任务，取消排队项目不执行', async () => {
+  project('a');
+  project('b');
+  project('c');
+  configure({ syncLimit: 1 });
+  let resolve!: () => void;
+  const blocked = new Promise<void>((done) => {
+    resolve = done;
+  });
+  vi.mocked(sync).mockImplementationOnce(() => blocked);
+  const first = jobs.synchronize(['a']);
+  const more = jobs.synchronize(['a', 'b', 'c']);
+  const rebuild = jobs.synchronize(['a'], true);
+  await Promise.resolve();
+  expect(sync).toHaveBeenCalledTimes(1);
+  const waiting = [...jobs.tasks.values()].find(t => t.name === '同步 b')!;
+  jobs.abort.get(waiting.id)?.abort();
+  resolve();
+  await Promise.all([first, more, rebuild]);
+  expect(sync).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(sync).mock.calls.some(([, p, , rebuild]) => p.id === 'a' && rebuild)).toBe(true);
+  expect(vi.mocked(sync).mock.calls.some(([, p]) => p.id === 'b')).toBe(false);
+  expect(jobs.tasks.size).toBe(0);
+});
+it('每期只重试一次且不因备份失败阻断其他任务', async () => {
+  project('one');
+  configure({ autoBackup: true, syncEvery: 30 });
+  clock('2026-12-14T20:00');
+  const backup = vi.spyOn(store, 'backup').mockImplementation(() => {
+    throw new Error('磁盘不可用');
+  });
+  const fail = vi.spyOn(jobs, 'generate').mockRejectedValue(new Error('生成失败'));
+  for (let i = 0; i < 5; i++) await jobs.tick();
+  expect(backup).toHaveBeenCalledTimes(2);
+  expect(fail).toHaveBeenCalledTimes(2);
+  expect(store.logs.some(l => l.message.includes('重试次数已用尽'))).toBe(true);
+});
+it('取消生成不重试，不中断其他调用共享的同步', async () => {
+  project('one');
+  configure({ empty: '草稿' });
+  clock('2026-12-14T20:00');
+  let resolve!: () => void;
+  const blocked = new Promise<void>((done) => {
+    resolve = done;
+  });
+  vi.mocked(sync).mockImplementationOnce(() => blocked);
+  const generation = jobs.tick();
+  await Promise.resolve();
+  const task = [...jobs.tasks.values()].find(t => t.name === '生成日报')!;
+  jobs.abort.get(task.id)?.abort();
+  await generation;
+  resolve();
+  await jobs.synchronize();
+  await jobs.tick();
+  expect(store.reports).toHaveLength(0);
+  expect(store.logs.some(l => l.type === '取消')).toBe(true);
+});
+it('周报保留已确认日报，仅对未覆盖的记录调用 AI', async () => {
+  note('2026-12-14');
+  note('2026-12-15');
+  const { stats } = await import('@gitpulse/git-engine');
+  const r = createReport(store, stats(store, filter), filter, '日报', '提交');
+  store.put('report', r.id, { ...r, state: '已确认', manual: '额外事项' });
+  const week = await jobs.generate({ ...filter, to: '2026-12-20' }, '周报', 'AI');
+  expect(week?.body).toContain('额外事项');
+  expect(week?.body).toContain('模型摘要');
+  expect(vi.mocked(summarize).mock.calls[0][4].map(n => n.date)).toEqual(['2026-12-15']);
+});

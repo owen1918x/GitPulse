@@ -1,0 +1,10 @@
+pre-commit:
+  commands:
+    eslint:
+      glob: '*.{js,mjs,cjs,ts,mts,tsx,vue,json,jsonc,yml,yaml,css,html}'
+      run: pnpm exec eslint --fix --max-warnings 0 --no-warn-ignored {staged_files}
+      stage_fixed: true
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit "{1}"

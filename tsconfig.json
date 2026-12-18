@@ -1,0 +1,9 @@
+{
+  "extends": "@gitpulse/tsconfig/vue",
+  "include": [
+    "playwright.config.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts",
+    "packages/**/*.ts"
+  ]
+}

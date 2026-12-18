@@ -1,0 +1,60 @@
+.narrow {
+  --rail: 66px;
+}
+.narrow :is(nav span, nav i, .profile div, .account .icon) {
+  display: none;
+}
+.narrow :is(nav a, .account) {
+  justify-content: center;
+  padding-inline: 0;
+}
+.narrow .group-label {
+  font-size: 0;
+  margin: 20px 5px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1100px) {
+  .shell {
+    --gutter: 20px;
+  }
+}
+@media (max-width: 800px) {
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+  .shell {
+    --gutter: 15px;
+  }
+  .shell .workspace {
+    margin: 0;
+  }
+  .shell .sidebar {
+    width: 212px;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s var(--ease-out),
+      visibility 0s 0.2s;
+  }
+  .shell.drawer .sidebar {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+  .mobile-toggle {
+    display: inline-flex;
+  }
+  .appbar :is(.crumb, .divider, kbd, .sync span, .crumb-arrow) {
+    display: none;
+  }
+  .appbar {
+    gap: 2px;
+  }
+
+  .panel {
+    padding: 15px;
+  }
+  .dialog {
+    max-width: 94vw;
+  }
+}

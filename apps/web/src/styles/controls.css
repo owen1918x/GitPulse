@@ -1,0 +1,124 @@
+button,
+.btn,
+input,
+select,
+textarea {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 7px;
+  min-height: 34px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 13px;
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  min-width: 0;
+  outline: none;
+}
+textarea {
+  width: 100%;
+  min-height: 95px;
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--blue) 35%, transparent);
+  outline-offset: 1px;
+}
+input:is([type='checkbox'], [type='radio']) {
+  min-height: 0;
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  accent-color: var(--blue);
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+select,
+button,
+.btn {
+  cursor: pointer;
+}
+button,
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition:
+    background 0.11s,
+    color 0.11s,
+    border-color 0.11s,
+    transform 110ms var(--ease-out);
+  font-weight: 500;
+  vertical-align: middle;
+}
+button svg,
+.btn svg {
+  width: 16px;
+  height: 16px;
+}
+button:not(:disabled):hover,
+.btn:hover {
+  background: var(--hover);
+  border-color: color-mix(in srgb, var(--line) 60%, var(--muted));
+}
+button:disabled,
+.disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+button:not(:disabled):active {
+  transform: scale(0.975);
+  transition-duration: 70ms;
+}
+.primary,
+.primary:not(:disabled):hover {
+  background: linear-gradient(#6362e3, #5451d4);
+  border-color: #504dcb;
+  color: white;
+  box-shadow: 0 1px 2px #0f172a14;
+}
+.primary:not(:disabled):hover {
+  background: #4643c1;
+}
+.icon,
+.link {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 5px;
+  position: relative;
+}
+.icon {
+  width: 33px;
+  min-height: 33px;
+}
+.icon svg {
+  width: 17px;
+  height: 17px;
+}
+.link {
+  color: var(--blue);
+}
+button.icon:hover,
+button.link:hover {
+  border-color: transparent;
+}
+.danger {
+  color: var(--danger);
+}
+label {
+  font-size: 13px;
+}
+label:has(> input[type='checkbox']) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}

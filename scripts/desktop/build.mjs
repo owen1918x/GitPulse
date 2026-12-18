@@ -1,0 +1,72 @@
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import process from 'node:process';
+import { build as compile } from 'electron-vite';
+import { build } from 'esbuild';
+
+// Electron loads the app as ESM. Bundled CJS dependencies still require these globals.
+const shim = [
+  'import {createRequire as gpReq} from \'node:module\';',
+  'import {fileURLToPath as gpPath} from \'node:url\';',
+  'import {dirname as gpDir} from \'node:path\';',
+  'const require=gpReq(import.meta.url),__filename=gpPath(import.meta.url),__dirname=gpDir(__filename);',
+].join('\n');
+
+export async function buildApplication(dir) {
+  const { version } = JSON.parse(await readFile('package.json', 'utf8'));
+  const pkg = {
+    name: 'gitpulse',
+    productName: 'GitPulse',
+    author: 'GitPulse',
+    description: 'GitPulse 桌面工作台',
+    version,
+    type: 'module',
+    main: 'main.mjs',
+  };
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'package.json'), JSON.stringify(pkg));
+  await cp('dist/web', join(dir, 'web'), { recursive: true });
+  const outDir = join(dirname(dir), 'electron');
+  await compile({
+    configFile: 'electron.vite.config.mjs',
+    envFile: false,
+    ignoreConfigWarning: true,
+    build: { outDir, emptyOutDir: false },
+  });
+  // Fastify and SQLite are bundled in the service worker only.
+  await build({
+    entryPoints: ['apps/desktop/src/main/service-worker.ts'],
+    outfile: join(dir, 'service-worker.mjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    banner: { js: shim },
+    legalComments: 'eof',
+  });
+  await build({
+    stdin: {
+      contents: await readFile(join(outDir, 'main/main.mjs'), 'utf8'),
+      resolveDir: join(process.cwd(), 'apps/desktop'),
+      sourcefile: 'main.mjs',
+    },
+    outfile: join(dir, pkg.main),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    external: ['electron'],
+    banner: { js: shim },
+    legalComments: 'eof',
+  });
+  await cp(join(outDir, 'preload/preload.cjs'), join(dir, 'preload.cjs'));
+  await build({
+    entryPoints: ['packages/git-engine/git-worker.ts'],
+    platform: 'node',
+    target: 'node22',
+    bundle: true,
+    format: 'esm',
+    outfile: join(dir, 'git-worker.mjs'),
+  });
+  return version;
+}

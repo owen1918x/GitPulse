@@ -1,0 +1,127 @@
+<script setup lang="ts">
+import { Sparkles } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
+import { useApp } from '@/client';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
+import { useReports } from '../composables/useReports';
+
+const { post, notify } = useApp();
+const { busy, state, changed, body, id, tab } = useReports();
+const reason = computed(() =>
+  changed.value
+    ? '请先保存当前修改。'
+    : !state.config.providers.some(p => p.id === state.config.provider)
+        ? '请在 AI 管理中选择报告生成服务。'
+        : !state.projects.some(p => p.ai && p.enabled)
+            ? '请先在项目管理中开启 AI 授权。'
+            : '',
+);
+const review = ref<{ text: string, target: string, token: string }>();
+const action = ref('');
+const open = ref(false);
+const result = ref('');
+async function prepare(kind: string) {
+  if (busy.value || reason.value)
+    return;
+  busy.value = true;
+  result.value = '';
+  action.value = kind;
+  try {
+    review.value = await post('/reports/polish/preview', { id: id.value, action: kind });
+    open.value = true;
+  }
+  catch (e) {
+    notify(String(e), 'error');
+  }
+  finally {
+    busy.value = false;
+  }
+}
+async function send() {
+  if (!review.value || busy.value)
+    return;
+  busy.value = true;
+  try {
+    const answer = await post<{ text: string }>('/reports/polish', {
+      id: id.value,
+      action: action.value,
+      token: review.value.token,
+    });
+    result.value = answer.text;
+  }
+  catch (e) {
+    open.value = false;
+    notify(String(e), 'error');
+  }
+  finally {
+    busy.value = false;
+  }
+}
+function apply() {
+  if (!result.value || changed.value)
+    return;
+  body.value = result.value;
+  tab.value = '编辑';
+  open.value = false;
+}
+</script>
+
+<template>
+  <h2 class="toolbar">
+    <Sparkles :size="16" />AI 润色
+  </h2>
+  <div class="toolbar">
+    <Button
+      v-for="kind in ['精简内容', '调整语气']"
+      :key="kind"
+      variant="outline"
+      :disabled="busy || !!reason"
+      @click="prepare(kind)"
+    >
+      {{ kind }}
+    </Button>
+  </div>
+  <p v-if="reason" class="muted small">
+    {{ reason }}
+  </p>
+  <Dialog v-model:open="open">
+    <DialogContent>
+      <DialogTitle>{{ action }} · {{ result ? '预览结果' : '审核发送内容' }}</DialogTitle>
+      <DialogDescription>{{ review?.target }}</DialogDescription>
+      <p>
+        {{
+          result
+            ? '应用后仅替换编辑区正文，仍需保存为新版本。'
+            : '请检查以下提示词和正文是否包含敏感信息。手动补充不会发送。'
+        }}
+      </p>
+      <pre>{{ result || review?.text }}</pre>
+      <div class="toolbar">
+        <Button variant="outline" @click="open = false">
+          关闭
+        </Button>
+        <Button v-if="result" :disabled="!!changed" @click="apply">
+          应用到草稿
+        </Button>
+        <Button v-else :disabled="busy" @click="send">
+          {{
+            busy ? '正在处理…' : '确认发送给模型'
+          }}
+        </Button>
+      </div>
+    </DialogContent>
+  </Dialog>
+</template>
+
+<style scoped>
+pre {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px;
+  background: var(--side);
+  border-radius: 8px;
+  line-height: 1.7;
+}
+</style>

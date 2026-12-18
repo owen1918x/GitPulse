@@ -1,0 +1,201 @@
+.settings :deep(.symbol) {
+  width: 18px;
+  height: 18px;
+  color: var(--sub);
+  flex-shrink: 0;
+}
+.settings :deep(h2),
+.settings :deep(.setting),
+.settings :deep(.row) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.settings :deep(.setting) {
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.settings :deep(textarea) {
+  display: block;
+  margin-top: 8px;
+  font:
+    13px/1.6 Consolas,
+    monospace;
+}
+.settings :deep(.row) {
+  border-top: 1px solid var(--line);
+  padding: 14px 0 0;
+  overflow-wrap: anywhere;
+}
+.settings :deep(.copies) {
+  max-height: 260px;
+}
+.settings :deep(.copies .row) {
+  padding: 10px 0;
+}
+.settings :deep(td:last-child) {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+.settings :deep(tr td:first-child) {
+  width: 172px;
+}
+.settings :deep(a.link) {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 13px;
+}
+.preferences-body {
+  animation: rise 165ms var(--ease-out);
+}
+.settings :deep(.panel > small) {
+  line-height: 1.75;
+}
+.settings :deep(.panel > p.muted) {
+  font-size: 12px;
+  line-height: 1.8;
+  background: var(--side);
+  border-radius: 7px;
+  padding: 11px 13px;
+  margin: 0;
+}
+.settings :deep(label:has(> [role='switch'])) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-height: 28px;
+}
+.settings :deep(label:has(input:disabled, button:disabled)) {
+  color: var(--muted);
+}
+
+.settings :deep(.preference-layout) {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+}
+.settings :deep(.content) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.settings :deep(.tab-strip) {
+  padding-top: 18px;
+  margin-inline: var(--page-x);
+  flex: none;
+}
+.settings :deep(.tab-strip::before) {
+  background: var(--blue);
+}
+.settings :deep(.tab-strip [aria-pressed='true']) {
+  color: var(--blue);
+}
+.settings :deep(.categories) {
+  display: flex;
+  flex-direction: column;
+  width: 202px;
+  gap: 4px;
+  background: light-dark(#fcfcfe, #17181c);
+  padding: 24px 12px;
+  border-right: 1px solid var(--line);
+}
+.settings :deep(.categories button) {
+  height: 38px;
+  justify-content: flex-start;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sub);
+}
+.settings :deep(.categories button:hover) {
+  background: var(--soft);
+}
+.settings :deep(.categories button[aria-pressed='true']) {
+  color: var(--blue);
+  background: var(--accent);
+  font-weight: 600;
+}
+.settings :deep(.grid2) {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  align-items: stretch;
+}
+.settings .preferences-body {
+  padding: var(--page-y) var(--page-x);
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: 1;
+}
+.settings :deep(.preferences-body .panel) {
+  background: none;
+  box-shadow: none;
+  max-width: 850px;
+  border-radius: 0;
+  border: 0;
+  padding: 0 0 24px;
+  gap: 14px;
+}
+.settings :deep(.preferences-body .panel + .panel) {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.settings :deep(.panel > h2) {
+  padding-bottom: 4px;
+  border-bottom: 0;
+  font-size: 16px;
+  gap: 9px;
+}
+.settings :deep(.panel .symbol) {
+  color: var(--blue);
+}
+.settings :deep(.panel > .setting) {
+  min-height: 36px;
+  gap: 12px;
+}
+.settings :deep(.panel > .setting [role='combobox']) {
+  width: min(230px, 60%);
+}
+.settings :deep(.panel > .setting + small) {
+  margin-top: -10px;
+}
+.settings :deep(.panel > label:has(> [role='switch'])) {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.settings :deep(.panel > .toolbar input[type='search']) {
+  width: min(215px, 100%);
+}
+.settings :deep(.panel .pill.warning) {
+  padding: 3px 8px;
+}
+html[data-density='compact'] .settings :deep(.preferences-body .panel) {
+  gap: 11px;
+  padding-bottom: 18px;
+}
+@media (max-width: 1000px) {
+  .settings :deep(.preference-layout.vertical) {
+    flex-direction: column;
+  }
+  .settings :deep(.categories) {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 12px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings :deep(.categories button) {
+    height: 34px;
+    gap: 6px;
+  }
+  .settings .preferences-body {
+    overflow: visible;
+  }
+}

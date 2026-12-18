@@ -1,0 +1,70 @@
+packages:
+  - apps/*
+  - packages/*
+  - tooling/*
+
+# Keep the Antfu 4 test plugin on the TypeScript 5 peer range.
+overrides:
+  '@antfu/eslint-config>@vitest/eslint-plugin': 1.5.0
+
+allowBuilds:
+  '@tailwindcss/oxide': true
+
+  electron: false
+  electron-winstaller: false
+  esbuild: true
+  lefthook: false
+  vue-demi: true
+catalog:
+  '@antfu/eslint-config': ^4.13.2
+  '@antv/g2': ^5.0.0
+  '@commitlint/cli': ^19.0.0
+  '@commitlint/config-conventional': ^19.0.0
+  '@electron/packager': ^18.0.0
+  '@fastify/static': ^8.0.0
+  '@internationalized/date': 3.12.4
+  '@playwright/test': ^1.0.0
+  '@tailwindcss/vite': ^4.0.0
+  '@tanstack/vue-query': ^5.0.0
+  '@types/node': ^22.0.0
+  '@vitejs/plugin-vue': ^6.0.0
+  '@vueuse/core': ^13.0.0
+  class-variance-authority: ^0.7.1
+  clsx: ^2.1.1
+  concurrently: ^9.0.0
+  date-fns: ^4.0.0
+  date-fns-tz: ^3.0.0
+  diff: ^8.0.0
+  docx: ^9.0.0
+  dompurify: ^3.0.0
+  drizzle-orm: ^0.44.0
+  electron: ^39.0.0
+  electron-builder: ^26.0.12
+  electron-vite: ^5.0.0
+  esbuild: ^0.25.0
+  eslint: ^9.0.0
+  eslint-plugin-format: ^2.0.1
+  exceljs: ^4.0.0
+  execa: ^9.0.0
+  fastify: ^5.0.0
+  lefthook: ^1.0.0
+  lucide-vue-next: ^0.525.0
+  marked: ^15.0.0
+  minimatch: ^10.0.0
+  motion-v: 2.14.1
+  node-cron: ^4.0.0
+  pinia: ^3.0.0
+  pino: ^9.0.0
+  prettier: ^3.0.0
+  reka-ui: ^2.0.0
+  tailwind-merge: ^3.3.0
+  tailwindcss: ^4.0.0
+  tsx: ^4.0.0
+  typescript: ^5.0.0
+  vite: ^7.0.0
+  vitest: ^3.0.0
+  vue: ^3.0.0
+  vue-router: ^4.0.0
+  vue-sonner: ^2.0.0
+  vue-tsc: ^3.0.0
+  zod: ^4.0.0
