@@ -24,5 +24,5 @@ it.runIf(process.platform === 'win32')(
       await rm(tmp, { recursive: true, force: true });
     }
   },
-  30000,
+  65000,
 );

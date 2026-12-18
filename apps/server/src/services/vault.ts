@@ -30,7 +30,7 @@ export class Vault {
     const { stdout } = await execa(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', command],
-      { input: input.toString('base64'), windowsHide: true, timeout: 12000 },
+      { input: input.toString('base64'), windowsHide: true, timeout: 30000 },
     ).catch(() => {
       throw new Error('系统凭证保护不可用');
     });
