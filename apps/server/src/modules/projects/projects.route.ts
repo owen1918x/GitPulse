@@ -1,6 +1,7 @@
 import type { Project } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Context } from '../../config/context';
+import { realpath } from 'node:fs/promises';
 import { diff, scan, workspace } from '@gitpulse/git-engine';
 import { projectSchema } from '@gitpulse/shared';
 import { z } from 'zod';
@@ -8,8 +9,11 @@ import { saveProjects } from './projects.service';
 
 export function registerProjects(app: FastifyInstance, { store, jobs, desktop }: Context) {
   app.post('/api/scan', async (req) => {
-    const { roots } = z.object({ roots: z.array(z.string().min(1)).min(1) }).parse(req.body);
-    return scan(roots);
+    const { roots, includeRoots } = z.object({ roots: z.array(z.string().min(1)).min(1), includeRoots: z.boolean().optional() }).parse(req.body);
+    if (!includeRoots)
+      return scan(roots);
+    const resolved = [...new Set(await Promise.all(roots.map(root => realpath(root))))];
+    return { roots: resolved, projects: await scan(resolved) };
   });
   app.post('/api/pick', async () => {
     if (!desktop)

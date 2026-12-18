@@ -1,13 +1,13 @@
 import type { State } from '../../packages/shared/index';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test('扫描临时仓库，排除目录，验证作者、统计明细与图表', async ({ page, request }) => {
   test.setTimeout(75000);
-  const dir = mkdtempSync(join(tmpdir(), 'gitpulse-e2e-'));
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'gitpulse-e2e-')));
   const name = 'pulse-sample';
   const call = async (url: string, data: unknown = {}) =>
     (await request.post(`/api/${url}`, { data, headers: { 'x-gitpulse': '1' } })).json();
@@ -34,11 +34,11 @@ test('扫描临时仓库，排除目录，验证作者、统计明细与图表',
       git('commit', '-m', 'feat: dashboard activity');
     }
     await page.goto('/projects?scan=1');
-    await page.locator('.repo textarea').first().fill(dir);
+    await page.locator('.repo textarea').first().fill(`${dir}/.`);
     await page.getByRole('button', { name: '开始扫描' }).click();
+    await expect(page.locator('.tree')).toContainText('excluded', { timeout: 30000 });
     await page.getByRole('checkbox', { name: 'skip-this', exact: true }).uncheck({ timeout: 15000 });
     await page.getByRole('checkbox', { name, exact: true }).check();
-    await expect(page.locator('.tree')).toContainText('excluded');
     await page.getByRole('button', { name: '确认选择' }).click();
     const active = page.locator('.repo article').filter({ hasText: dir });
     await expect(active).toHaveCount(1);

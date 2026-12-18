@@ -72,9 +72,11 @@ export function useScan() {
     busy.value = true;
     found.value = null;
     try {
-      const list = await post<Project[]>('/scan', { roots: directories.value });
+      const { roots: resolved, projects: list } = await post<{ roots: string[], projects: Project[] }>('/scan', { roots: directories.value, includeRoots: true });
       if (token !== generation || initialRoots !== roots.value || !scanning.value)
         return;
+      // Match the canonical paths returned by Git even for Windows short names and junctions.
+      roots.value = resolved.join('\n');
       excluded.value = new Set(state.config.excluded);
       found.value = list.map((p) => {
         // After a move, the original path-derived ID stays with the old history.

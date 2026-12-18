@@ -40,3 +40,5 @@ Invoke-RestMethod -Uri http://127.0.0.1:43128/api/openapi -Headers @{'x-gitpulse
 `POST /api/reports/generate` 接受同样的 filter，加上 kind（日、周、月报或自定义）和 mode（数据、提交或 AI）。先同步再生成新版本。发送需要单独审核，审核令牌五分钟失效，内容、目标、版本或审核状态变化后必须重新审核。
 
 润色预览接收报告 id 与 action（精简内容或调整语气）。界面展示模型、指令和脱敏正文。确认后将同一请求及 token 交给执行接口。令牌一次有效，五分钟后过期。项目授权、正文或模型变化时需要重新预览。结果由用户决定是否写入编辑区。
+
+目录扫描默认返回项目数组。预览请求可提供 `includeRoots: true`，获取 `{ roots, projects }`。其中 roots 为解析短文件名、相对路径和目录链接后的实际扫描根目录。
