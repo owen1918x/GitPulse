@@ -21,7 +21,8 @@ export class Store {
   open(restoring = false) {
     this.db = new DatabaseSync(this.file);
     try {
-      this.db.exec('pragma journal_mode=WAL; pragma busy_timeout=5000');
+      // Allow interleaved repository cursors to reuse up to 16 MiB of SQLite pages.
+      this.db.exec('pragma journal_mode=WAL; pragma busy_timeout=5000; pragma cache_size=-16384');
       migrate(this.db, restoring, () => this.backup());
       recoverInterrupted(this, restoring);
     }
@@ -71,6 +72,11 @@ export class Store {
     if (hashes.length !== 1)
       throw new Error('无法唯一定位发送记录，请核对备份');
     this.remove('sent', String(hashes[0].id));
+  }
+
+  // total_changes covers this connection, data_version covers other writers.
+  get changeToken() {
+    return this.db.prepare('select total_changes() n, data_version from pragma_data_version').get();
   }
 
   get config(): Config {

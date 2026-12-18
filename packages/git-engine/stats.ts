@@ -1,15 +1,13 @@
 import type { Store } from '@gitpulse/database';
-import type { Change, Filter, Row, Stats } from '@gitpulse/shared';
-import {
-  bounds,
-
-  day,
-
-  names,
-
-  zero,
-} from '@gitpulse/shared';
+import type { Change, Filter, Project, Row, Stats } from '@gitpulse/shared';
+import { bounds, day, names, zero } from '@gitpulse/shared';
 import { Minimatch } from 'minimatch';
+import { compareRows, newestFirst } from './merge-rows';
+import { bucketFormatter } from './time-bucket';
+
+function patchKey(row: Row) {
+  return `${row.pid}:${row.patch}`;
+}
 
 function matcher(source: string) {
   const globs = source
@@ -57,17 +55,26 @@ function authors(store: Store) {
 }
 
 const summaries = new WeakMap<Store['db'], Map<string, Stats>>();
-export function stats(store: Store, filter: Filter, summary = false, cutoffTime?: string): Stats {
+// Return true only for retained rows. Their duplicate field is finalized after the scan.
+type Visitor = (row: Row) => boolean;
+export function visitStats(store: Store, filter: Filter, visit: Visitor, cutoffTime?: string) {
+  validateCutoff(cutoffTime);
+  return calculate(store, filter, false, cutoffTime, visit);
+}
+function validateCutoff(cutoffTime?: string) {
   if (cutoffTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(cutoffTime))
     throw new Error('对比时刻无效');
-  if (!summary)
-    return calculate(store, filter, false, cutoffTime);
+}
+export function stats(store: Store, filter: Filter, summary = false, cutoffTime?: string): Stats {
+  validateCutoff(cutoffTime);
+  if (!summary || store.db.isTransaction)
+    return calculate(store, filter, summary, cutoffTime);
   // Summary results contain no source text or individual commits. A replacement
   // DB has a new key; any write to this connection invalidates the result.
   const key = JSON.stringify([
     filter,
     cutoffTime,
-    store.db.prepare('select total_changes() as n').get()?.n,
+    store.changeToken,
   ]);
   let cache = summaries.get(store.db);
   if (!cache) {
@@ -83,7 +90,7 @@ export function stats(store: Store, filter: Filter, summary = false, cutoffTime?
   cache.set(key, structuredClone(result));
   return result;
 }
-function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: string): Stats {
+function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: string, visit?: Visitor): Stats {
   const config = store.config;
   const all = store.projects;
   const [from, until] = bounds(filter.from, filter.to, config.zone);
@@ -128,7 +135,7 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
     }
   }
   const seen = new Set<string>();
-  const linked = new Set(all.filter(p => p.link).map(p => p.link));
+  const linked = new Set<string>();
   const formatter = new Intl.DateTimeFormat('sv-SE', {
     timeZone: config.zone,
     year: 'numeric',
@@ -140,12 +147,12 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
   const paths = new Set<string>();
   const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
   const requested = new Set(filter.people);
-  let available = 0;
   const compact = summary && !config.smart;
-  const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,author,mer,subject,files,patch';
-  const query = store.db.prepare(
-    `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`,
-  );
+  const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
+  const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
+  const sources: Iterable<Row>[] = [];
+  const dateFor = bucketFormatter(formatter);
+  const ignores = new Map<string, ReturnType<typeof matcher>>();
   // Use the primary copy as source if a commit is present in multiple worktrees.
   for (const p of all.sort((a, b) => Number(!!a.link) - Number(!!b.link))) {
     const pid = names(p);
@@ -175,29 +182,49 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
       warnings.push(`${p.name}：仅覆盖 ${day(p.start * 1000, config.zone)} 起的提交，请补充索引`);
     if (p.start >= until)
       continue;
-    available++;
+    if (Object.hasOwn(projects, pid))
+      linked.add(pid);
     projects[pid] ??= zero();
-    const ignore = matcher(`${config.ignore}\n${primary.ignore}`);
-    const computedDates = new Map<number, string>();
+    sources.push(readRows(p, pid, primary.ignore));
+  }
+  // Only participating worktrees with overlapping ownership need primary precedence.
+  const streaming = visit && !config.smart && !linked.size;
+  if (!streaming) {
+    for (const source of sources) {
+      for (const row of source) {
+        if (compact)
+          accumulate(row);
+        else rows.push(row);
+      }
+    }
+  }
+  function* readRows(p: Project, pid: string, rules: string) {
+    const ignore = ignores.get(rules) ?? matcher(`${config.ignore}\n${rules}`);
+    ignores.set(rules, ignore);
+    const query = store.db.prepare(streaming ? `${sql} order by ts desc, hash desc` : sql);
     const changes = new Map<string, Change[]>();
-    for (const r of query.iterate(p.id, from, until)) {
+    // Avoid materializing a keyed SQLite object for every commit. Node's
+    // iterate type still describes object mode after setReturnArrays().
+    query.setReturnArrays(true);
+    for (const record of query.iterate(p.id, from, until)) {
+      const [id, time, mail, mer, json, name, title, patch] = record as unknown as unknown[];
       if (
         clock
         && cutoffTime
-        && Number(r.ts) >= lastDay
-        && clock.format(Number(r.ts) * 1000) > cutoffTime
+        && Number(time) >= lastDay
+        && clock.format(Number(time) * 1000) > cutoffTime
       ) {
         continue;
       }
-      const hash = String(r.hash);
-      const key = `${pid}:${hash}`;
+      const hash = String(id);
       if (linked.has(pid)) {
+        const key = `${pid}:${hash}`;
         if (seen.has(key))
           continue;
         seen.add(key);
       }
-      const email = String(r.email);
-      const author = String(r.author);
+      const email = String(mail);
+      const author = String(name);
       const who = people.get(email)!;
       if (
         (requested.size && !requested.has(who.name) && !requested.has(email))
@@ -205,15 +232,15 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
       ) {
         continue;
       }
-      const raw = String(r.files);
+      const raw = String(json);
       let files = compact ? changes.get(raw) : undefined;
       if (!files) {
         files = (JSON.parse(raw) as Change[]).filter(f => !ignore(f.path));
         if (compact && changes.size < 2000 && raw.length < 2048)
           changes.set(raw, files);
       }
-      const merge = !!r.mer;
-      const ts = Number(r.ts);
+      const merge = !!mer;
+      const ts = Number(time);
       const reason
         = who.bot && !requested.size
           ? '自动化提交'
@@ -222,9 +249,7 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
             : !files.length
                 ? '无有效文件'
                 : '';
-      const date = computedDates.get(ts) || formatter.format(ts * 1000);
-      if (computedDates.size < 10000)
-        computedDates.set(ts, date);
+      const date = dateFor(ts);
       let add = 0;
       let del = 0;
       for (const f of files) {
@@ -237,10 +262,10 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
         ts,
         email,
         author,
-        subject: String(r.subject),
+        subject: String(title),
         merge,
         files,
-        patch: String(r.patch),
+        patch: String(patch),
         source: p.id,
         person: who.name,
         team: who.team,
@@ -250,21 +275,46 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
         del,
         duplicate: '',
       };
-      if (summary && !config.smart)
-        accumulate(row);
-      else rows.push(row);
+      yield row;
     }
   }
-  rows.sort((a, b) => a.ts - b.ts || a.hash.localeCompare(b.hash));
-  for (const row of rows) accumulate(row);
+  if (streaming) {
+    // A descending scan only tracks patch ancestry for the requested page.
+    const retained: Row[] = [];
+    for (const row of newestFirst(sources)) {
+      accumulate(row);
+      const keep = visit(row);
+      if (row.patch && !row.reason) {
+        const key = patchKey(row);
+        if (keep || patches.has(key))
+          patches.set(key, row.hash);
+        if (keep)
+          retained.push(row);
+      }
+    }
+    for (const row of retained) {
+      const oldest = patches.get(patchKey(row));
+      if (oldest && oldest !== row.hash)
+        row.duplicate = oldest;
+    }
+  }
+  else {
+    rows.sort(compareRows);
+    for (const row of rows) accumulate(row);
+    rows.reverse();
+    if (visit) {
+      for (const row of rows) visit(row);
+      rows.length = 0;
+    }
+  }
   function accumulate(row: Row) {
     const m = projects[row.pid];
     m.raw++;
     metrics.raw++;
     if (row.reason)
       return;
-    if (row.patch && (!summary || config.smart)) {
-      const key = `${row.pid}:${row.patch}`;
+    if (!streaming && row.patch && (!summary || config.smart)) {
+      const key = patchKey(row);
       row.duplicate = patches.get(key) || '';
       if (!row.duplicate) {
         patches.set(key, row.hash);
@@ -296,10 +346,10 @@ function calculate(store: Store, filter: Filter, summary: boolean, cutoffTime?: 
   }
   return {
     metrics,
-    rows: summary ? [] : rows.reverse(),
+    rows: summary ? [] : rows,
     warnings,
-    status: !available ? '不可用' : warnings.length ? '部分完整' : '完整',
-    daily,
+    status: !sources.length ? '不可用' : warnings.length ? '部分完整' : '完整',
+    daily: streaming ? Object.fromEntries(Object.entries(daily).reverse()) : daily,
     projects,
     people: [...people.values()],
   };

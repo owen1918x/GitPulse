@@ -6,6 +6,7 @@ import { ArrowRight, ChevronDown } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { revision, useApp } from '@/client';
 import { Button, Input } from '@/components/ui';
+import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 
 const { analysis, today, enabled, summary, selectDate } = useStatistics();
@@ -30,7 +31,7 @@ const history = useQuery({
       && year.value >= 1970
       && year.value <= 9999,
   ),
-  refetchOnWindowFocus: false,
+  ...statisticsCache,
 });
 const heat = computed(() => {
   if (!Number.isInteger(year.value) || year.value < 1970 || year.value > 9999)

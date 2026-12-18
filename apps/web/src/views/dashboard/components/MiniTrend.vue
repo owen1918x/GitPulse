@@ -2,6 +2,7 @@
 import type { Chart } from '@antv/g2';
 import { useMutationObserver, usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import { onBeforeUnmount, ref, watch } from 'vue';
+import { disposeChart } from '@/components/charts/disposeChart';
 
 const props = defineProps<{ values: number[], color: string }>();
 const target = ref<HTMLDivElement>();
@@ -16,7 +17,7 @@ async function render() {
   const { Chart } = await import('@antv/g2');
   if (id !== generation || !target.value)
     return;
-  chart?.destroy();
+  disposeChart(chart, target.value);
   const color = getComputedStyle(document.documentElement).getPropertyValue(props.color).trim();
   chart = new Chart({ container: target.value, autoFit: true, inset: 0, margin: 0, padding: 2 });
   chart.axis(false).legend(false).interaction('tooltip', false);
@@ -52,11 +53,11 @@ useResizeObserver(target, ([entry]) => {
   }
   dispose();
 });
-watch([() => props.values, motion], render);
+watch([() => props.values.join(','), () => props.color, motion], render);
 useMutationObserver(document.documentElement, render, { attributeFilter: ['class'] });
 function dispose() {
   generation++;
-  chart?.destroy();
+  disposeChart(chart, target.value);
   chart = undefined;
 }
 onBeforeUnmount(dispose);

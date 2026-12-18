@@ -14,16 +14,9 @@ import {
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import CompactActivity from './CompactActivity.vue';
 
-const { analysis, expanded, stats, search, offset, pick, key, name, list } = useStatistics();
+const { analysis, expanded, stats, search, offset, pick, key, name, clock, list } = useStatistics();
 
 const { state, post, save, notify } = useApp();
-function clock(ts: number) {
-  return new Date(ts * 1000).toLocaleTimeString('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: state.config.zone,
-  });
-}
 
 const detail = ref<Row>();
 const source = ref('');
@@ -79,7 +72,7 @@ async function keep(hash: string) {
           :title="[r.subject, name(r.pid), r.person, r.date, r.hash].join(' · ')"
           @click="inspect(r)"
         >
-          <time>{{ r.date.slice(5) }} {{ clock(r.ts) }}</time><GitCommitHorizontal />
+          <time>{{ r.date.slice(5) }} {{ clock.format(r.ts * 1000) }}</time><GitCommitHorizontal />
           <span class="ellipsis">{{ r.subject }}</span>
           <small class="ellipsis">{{ name(r.pid) }}</small><small class="ellipsis">{{
             r.person

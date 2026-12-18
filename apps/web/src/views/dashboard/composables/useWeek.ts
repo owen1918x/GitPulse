@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/vue-query';
 import { addDays, parseISO } from 'date-fns';
 import { computed } from 'vue';
 import { revision, useApp } from '@/client';
+import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
 
 export function useWeek({ enabled, today }: Pick<ReturnType<typeof useStatistics>, 'enabled' | 'today'>) {
   const { filter, post } = useApp();
@@ -15,7 +16,7 @@ export function useWeek({ enabled, today }: Pick<ReturnType<typeof useStatistics
     queryKey: computed(() => ['home-week', revision.value, weekFilter.value]),
     queryFn: () => post<ViewStats>('/stats', { filter: weekFilter.value, limit: 1 }),
     enabled,
-    refetchOnWindowFocus: false,
+    ...statisticsCache,
     retry: false,
   });
   return computed(() => {

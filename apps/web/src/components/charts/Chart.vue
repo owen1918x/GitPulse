@@ -2,6 +2,7 @@
 import type { Chart } from '@antv/g2';
 import { useMutationObserver, usePreferredReducedMotion } from '@vueuse/core';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { disposeChart } from '@/components/charts/disposeChart';
 
 const props = defineProps<{
   data: { key: string, value: number, series?: string, color?: string }[]
@@ -20,7 +21,7 @@ async function draw() {
   const { Chart } = await import('@antv/g2');
   if (!host.value || v !== version)
     return;
-  chart?.destroy();
+  disposeChart(chart, host.value);
   chart = new Chart({ container: host.value, autoFit: true, height: props.height || 222 });
   const data = props.data;
   if (reduced.value === 'reduce')
@@ -131,7 +132,7 @@ onMounted(draw);
 watch(() => [props.data, props.type, props.prior, reduced.value], draw, { flush: 'post' });
 onBeforeUnmount(() => {
   version++;
-  chart?.destroy();
+  disposeChart(chart, host.value);
 });
 </script>
 

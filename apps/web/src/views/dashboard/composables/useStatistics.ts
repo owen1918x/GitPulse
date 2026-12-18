@@ -13,6 +13,7 @@ import {
 } from 'date-fns';
 import { computed, inject, nextTick, provide, ref, watch } from 'vue';
 import { empty, revision, useApp } from '@/client';
+import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
 
 function createStatistics(analysis: boolean) {
   const { state, post, filter } = useApp();
@@ -89,10 +90,11 @@ function createStatistics(analysis: boolean) {
       }),
     enabled,
     retry: false,
-    refetchOnWindowFocus: false,
+    ...statisticsCache,
   });
   const summary = (from: string, to: string, sameProgress = false) =>
     post<ViewStats>('/stats', { filter: { ...filter, from, to }, summary: true, sameProgress });
+  // A same-progress comparison depends on the current second. Refresh it on remount.
   const prev = useQuery({
     queryKey: computed(() => [
       'compare',
@@ -110,7 +112,8 @@ function createStatistics(analysis: boolean) {
       ),
     enabled: computed(() => enabled.value && (analysis || expanded.value) && !!range.value[0] && range.value[0] <= range.value[1]),
     retry: false,
-    refetchOnWindowFocus: false,
+    ...statisticsCache,
+    staleTime: 0,
   });
   const days = ref(14);
   const trendStart = computed(() =>
@@ -120,12 +123,19 @@ function createStatistics(analysis: boolean) {
     queryKey: computed(() => ['trend', days.value, revision.value, { ...filter }]),
     queryFn: () => summary(iso(subDays(parseISO(trendStart.value), days.value)), filter.to),
     enabled: computed(() => enabled.value && !analysis && expanded.value),
-    refetchOnWindowFocus: false,
+    ...statisticsCache,
   });
   const stats = computed(() => data.value || empty());
   const known = computed(() => stats.value.status !== '不可用');
   const metrics = computed(() => stats.value.metrics);
-  const name = (id: string) => state.projects.find(p => p.id === id)?.name || id;
+  const projects = computed(() => new Map(state.projects.map(project => [project.id, project])));
+  const name = (id: string) => projects.value.get(id)?.name || id;
+  const clock = computed(() => new Intl.DateTimeFormat('zh-CN', {
+    timeZone: state.config.zone,
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+  }));
   const distribution = computed(() =>
     Object.entries(stats.value.projects)
       .map(([id, m]) => ({ key: name(id), value: m.add + m.del, id }))
@@ -216,6 +226,8 @@ function createStatistics(analysis: boolean) {
     known,
     metrics,
     name,
+    clock,
+    projects,
     distribution,
     scroll,
     selectDate,

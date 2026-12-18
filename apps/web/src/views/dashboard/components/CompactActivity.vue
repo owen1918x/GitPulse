@@ -6,21 +6,14 @@ import { useApp } from '@/client';
 import { useStatistics } from '../composables/useStatistics';
 
 defineEmits<{ inspect: [row: Row] }>();
-const { state, filter } = useApp();
-const { stats, name } = useStatistics();
+const { filter } = useApp();
+const { stats, name, clock, projects } = useStatistics();
 const selected = ref<Row>();
 const folded = ref(new Set<string>());
-const projects = computed(() => new Map(state.projects.map(p => [p.id, p])));
 const groups = computed(() => {
-  const clock = new Intl.DateTimeFormat('zh-CN', {
-    timeZone: state.config.zone,
-    hourCycle: 'h23',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
   const periods = new Map<string, { row: Row, time: string }[]>();
   for (const row of stats.value.rows) {
-    const time = clock.format(row.ts * 1000);
+    const time = clock.value.format(row.ts * 1000);
     const key
       = (filter.from === filter.to ? '' : `${row.date} `) + (time < '12:00' ? '上午' : '下午');
     const entries = periods.get(key) ?? [];

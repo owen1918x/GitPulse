@@ -5,7 +5,7 @@ import { parseISO, subDays } from 'date-fns';
 import { digest, ensureRepo, fetchAll, git, lines, readBatch, readRefs } from './git';
 
 export { diff, gitVersion, scan, workspace } from './git';
-export { stats } from './stats';
+export { stats, visitStats } from './stats';
 
 function cutoff(c: Config) {
   if (c.since === '0')
