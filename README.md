@@ -28,10 +28,18 @@
 ```sh
 pnpm install --frozen-lockfile
 pnpm hooks
-pnpm dev
 ```
 
-浏览器访问 http://127.0.0.1:5173 。前端开发服务器将 API 转发到 127.0.0.1:43127。构建后可直接运行 `pnpm start`，使用同一端口的本地完整服务。
+**从源码打开客户端，请运行 `pnpm dev:desktop`。** 首次使用若缺少 Electron 运行时，先执行 `node node_modules/electron/install.js`。关闭窗口默认隐藏到托盘，在托盘菜单中选择退出可结束进程。
+
+| 命令 | 用途 | 默认数据目录 |
+| --- | --- | --- |
+| `pnpm dev:desktop` | 从源码构建并打开 Electron 窗口。改代码后退出并重跑，无须生成安装包 | `.local/dev-desktop` |
+| `pnpm start:desktop` | 直接启动已有的客户端构建。首次执行前依次运行 `pnpm build`、`pnpm desktop` | 用户目录下的 `.gitpulse` |
+| `pnpm dev:web` 或 `pnpm dev` | 先启动 API，再启动 Vite。访问 http://127.0.0.1:5173 ，前端热更新，服务端改动自动重启 | `.local/dev-web` |
+| `pnpm start:web` 或 `pnpm start` | 用本地服务托管已构建的页面。先运行 `pnpm build`，再启动并访问 http://127.0.0.1:43127 | 用户目录下的 `.gitpulse` |
+
+开发 Web 的 API 默认使用 43128，构建后的 Web 服务默认使用 43127。若被占用，启动前设置 `GITPULSE_PORT`，开发代理会同步使用该端口。桌面程序无需 HTTP 端口。显式设置 `GITPULSE_HOME` 会覆盖表中默认值。请避免多个进程同时使用同一数据目录。开发模式首次启动显示空工作区，原数据保留在原目录。
 
 ```sh
 pnpm exec playwright install chromium

@@ -19,6 +19,7 @@ export interface Business {
   request: [RequestData, ReplyData]
   generate: [undefined, void]
   synchronize: [undefined, void]
+  prepareUpdate: [undefined, boolean]
   shutdown: [undefined, void]
 }
 export interface Platform {
@@ -53,6 +54,7 @@ export const business: Checks<Business> = {
   })],
   generate: [empty, empty],
   synchronize: [empty, empty],
+  prepareUpdate: [empty, z.boolean()],
   shutdown: [empty, empty],
 };
 export const platform: Checks<Platform> = {

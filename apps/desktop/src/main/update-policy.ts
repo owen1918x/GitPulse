@@ -1,11 +1,12 @@
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { installerName } from '../installer';
+import { installerName, patchName } from '../installer';
 
 export interface Release {
   version: string
   file: string
   sha256: string
+  patch?: { file: string, sha256: string, electron: string }
 }
 function parseVersion(version: string) {
   if (!/^(?:0|[1-9]\d{0,7})(?:\.(?:0|[1-9]\d{0,7})){2}$/.test(version))
@@ -33,7 +34,7 @@ export function verifyManifest(
   ) {
     throw new Error('更新签名不匹配');
   }
-  const { file, version, sha256 } = JSON.parse(payload);
+  const { file, version, sha256, patch } = JSON.parse(payload);
   if (
     typeof version !== 'string'
     || typeof sha256 !== 'string'
@@ -42,13 +43,21 @@ export function verifyManifest(
   ) {
     throw new Error('更新目标无效');
   }
+  if (patch !== undefined && (
+    platform !== 'win32' || !patch
+    || patch.file !== patchName(version, arch)
+    || typeof patch.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(patch.sha256)
+    || typeof patch.electron !== 'string' || !/^\d+\.\d+\.\d+$/.test(patch.electron)
+  )) {
+    throw new Error('更新资源无效');
+  }
   const current = parseVersion(installed);
   const delta = parseVersion(version)
     .map((v, i) => v - current[i])
     .find(n => n !== 0);
-  return delta && delta > 0 ? { file, version, sha256 } : null;
+  return delta && delta > 0 ? { file, version, sha256, patch } : null;
 }
-export function checkDownload(data: Uint8Array, release: Release) {
+export function checkDownload(data: Uint8Array, release: Pick<Release, 'sha256'>) {
   if (createHash('sha256').update(data).digest('hex') !== release.sha256)
     throw new Error('安装包校验失败，当前版本保持不变');
 }

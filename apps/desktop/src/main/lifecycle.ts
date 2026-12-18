@@ -2,6 +2,8 @@ import type { Service } from './service';
 import type { createTray } from './tray';
 import { app } from 'electron';
 
+import { finishHandoff } from './handoff';
+
 export function attachLifecycle(
   service: Service,
   shell: ReturnType<typeof createTray>,
@@ -24,7 +26,7 @@ export function attachLifecycle(
 
     const fallback = setTimeout(() => app.exit(1), 5000);
     fallback.unref();
-    void service.close().then(
+    void service.close().then(finishHandoff).then(
       () => app.exit(0),
       () => app.exit(1),
     );

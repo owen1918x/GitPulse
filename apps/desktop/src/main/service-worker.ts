@@ -20,11 +20,11 @@ const rpc = channel<Platform, Business>(platform, business, send, {
     return app.server.listening ? 0 : process.pid;
   },
   async request(input) {
-    const { app } = await service;
-    const res = await app.inject({
+    const { app, jobs } = await service;
+    const res = await jobs.runInteractive(() => app.inject({
       ...input,
       payload: input.payload ? Buffer.from(input.payload) : undefined,
-    });
+    }));
     return {
       statusCode: res.statusCode,
       headers: res.headers,
@@ -32,10 +32,15 @@ const rpc = channel<Platform, Business>(platform, business, send, {
     };
   },
   async generate() {
-    await (await service).generate();
+    const { jobs, generate } = await service;
+    await jobs.runInteractive(generate);
   },
   async synchronize() {
-    await (await service).jobs.synchronize();
+    const { jobs } = await service;
+    await jobs.runInteractive(() => jobs.synchronize());
+  },
+  async prepareUpdate() {
+    return (await service).jobs.prepareUpdate();
   },
   async shutdown() {
     const { jobs, app, stopTimer } = await service;

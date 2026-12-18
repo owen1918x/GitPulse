@@ -5,6 +5,7 @@ import process from 'node:process';
 import { app, BrowserWindow, globalShortcut, ipcMain, screen } from 'electron';
 import { desktopChannel, systemChannel } from '../ipc/contract';
 import { createDesktopHandler } from '../ipc/handler';
+import { lastUpdate } from './handoff';
 import { history } from './health';
 import { pulse } from './icon';
 import { placement } from './placement';
@@ -26,7 +27,7 @@ const paths = [
   '/ai',
 ];
 const destinations: Destination[] = ['quick', 'main', 'reports', 'tasks', 'tray'];
-export function createWindows(session: Session, testing: boolean, getTray: () => Tray) {
+export function createWindows(session: Session, testing: boolean, getTray: () => Tray, prepareUpdate: () => Promise<boolean>) {
   const layout = placement();
   const windows = new Map<Role, BrowserWindow>();
   const loading = new Map<Role, Promise<void>>();
@@ -166,15 +167,15 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
       throw new Error('当前窗口无权执行该操作');
     return createDesktopHandler(win, event.sender.mainFrame.url, profile)(event, ...args);
   });
-  const updates = updateManager();
+  const updates = updateManager(prepareUpdate);
   ipcMain.handle(systemChannel, (event, ...args) => {
     if (trusted(event, args).role !== 'main')
       throw new Error('仅主窗口可访问');
     const action = args[0];
     if (action === 'health')
-      return { entries: history(), signedUpdates } satisfies HealthReport;
-    if (action === 'check' || action === 'download' || action === 'releases')
-      return updates(action);
+      return { entries: history(), signedUpdates, autoInstall: updates.autoInstall(), lastUpdate: lastUpdate() } satisfies HealthReport;
+    if (action === 'check' || action === 'download' || action === 'install' || action === 'releases')
+      return updates.run(action);
     throw new Error('未知操作');
   });
   ipcMain.handle('gitpulse:configure', (event, ...args) => {

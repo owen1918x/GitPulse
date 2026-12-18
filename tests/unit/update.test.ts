@@ -26,3 +26,16 @@ it('仅允许与本机匹配且已签名的较新版本', () => {
   checkDownload(content, r);
   expect(() => checkDownload(Buffer.from('truncated'), r)).toThrow();
 });
+
+it('更新资源必须在签名内且匹配版本、架构和摘要', () => {
+  const patch = { file: 'GitPulse-Update-1.10.0-x64.asar', sha256: JSON.parse(payload).sha256, electron: '39.8.10' };
+  function verify(fields: Partial<typeof patch>) {
+    const data = JSON.stringify({ ...JSON.parse(payload), patch: { ...patch, ...fields } });
+    const signed = JSON.stringify({ payload: data, signature: sign(null, Buffer.from(data), keys.privateKey).toString('base64') });
+    return verifyManifest(signed, key, 'win32', 'x64', '1.0.0');
+  }
+  expect(verify({})?.patch).toEqual(patch);
+  expect(() => verify({ file: '../app.asar' })).toThrow();
+  expect(() => verify({ electron: 'latest' })).toThrow();
+  expect(() => verify({ sha256: 'a' })).toThrow();
+});

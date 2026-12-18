@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import serve from '@fastify/static';
 
 export async function registerWeb(app: FastifyInstance, web: string) {
-  if (existsSync(join(web, 'index.html'))) {
+  if (web && existsSync(join(web, 'index.html'))) {
     await app.register(serve, { root: web });
     app.setNotFoundHandler((req, res) =>
       req.method === 'GET' && !req.url.startsWith('/api/')

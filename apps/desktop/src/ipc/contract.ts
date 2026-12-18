@@ -55,8 +55,10 @@ export const systemChannel = 'gitpulse:system';
 export interface HealthReport {
   entries: HealthEntry[]
   signedUpdates: boolean
+  autoInstall: boolean
+  lastUpdate?: 'installed' | 'rolled-back' | 'failed'
 }
-export type UpdateAction = 'check' | 'download' | 'releases';
+export type UpdateAction = 'check' | 'install' | 'download' | 'releases';
 export type UpdateResult = string | null;
 export interface SystemBridge {
   health: () => Promise<HealthReport>

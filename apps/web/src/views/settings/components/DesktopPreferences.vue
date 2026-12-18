@@ -73,6 +73,6 @@ async function configure(quitOnClose: boolean, keys: string) {
       </Button>
     </template>
     <small>桌面与外观设置单独保存，仅在本机生效。</small>
-    <SystemHealth v-if="desktop?.health" />
+    <SystemHealth v-if="desktop?.health" :shortcut-dirty="busy || shortcut !== desktopInfo?.shortcut" />
   </section>
 </template>

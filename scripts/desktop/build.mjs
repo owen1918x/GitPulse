@@ -56,7 +56,8 @@ export async function buildApplication(dir) {
     format: 'esm',
     target: 'node22',
     external: ['electron'],
-    banner: { js: shim },
+    // electron-vite may already declare __filename and __dirname.
+    banner: { js: 'import { createRequire as gpReq } from \'node:module\'; const require = gpReq(import.meta.url);' },
     legalComments: 'eof',
   });
   await cp(join(outDir, 'preload/preload.cjs'), join(dir, 'preload.cjs'));

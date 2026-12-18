@@ -2,6 +2,10 @@
 
 独立窗口、托盘、快捷键和本地打包。各阶段状态见[迁移计划](development-plan.md#桌面客户端迁移计划q91)。
 
+## 启动方式
+
+运行 `pnpm dev:desktop` 可从源码构建并打开桌面客户端。运行 `pnpm start:desktop` 可启动打包目录中的客户端。两者都支持在托盘退出。Web 开发与生产预览分别使用 `pnpm dev:web` 和 `pnpm start:web`。数据目录与前置步骤见 [README](../README.md)。
+
 ## 安装与使用
 
 Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中的 `git-statistics.exe`。macOS 在对应架构的 Mac 上构建，安装 `release/GitPulse.app`。发布目录内置 Electron 运行时、前后端和 SQLite。系统需能从 PATH 找到 Git，本机模型工具按需配置。
@@ -34,7 +38,8 @@ electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web
 在目标平台上，使用 Node.js 22.22 和 pnpm 12，执行以下命令。首次打包可能联网获取当前平台的 Electron 运行时。
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
+node node_modules/electron/install.js
 pnpm build
 pnpm desktop
 node scripts/desktop/check-package.mjs
@@ -58,8 +63,20 @@ pnpm installer
 
 - 准备平台证书 WIN_CERTIFICATE、MAC_CERTIFICATE 及 WIN_PASSWORD、MAC_PASSWORD。macOS 公证还需 APPLE_ID、APPLE_APP_SPECIFIC_PASSWORD、APPLE_TEAM_ID。
 - 更新使用独立 Ed25519 密钥对。GITPULSE_UPDATE_PUBLIC_KEY 为 Base64 编码的 DER SPKI 公钥变量，GITPULSE_SIGNING_KEY 为 Base64 编码的 DER PKCS8 私钥。私钥仅用于最后的清单签名步骤。
-- 完成安装验收后，将各平台安装包与对应的 gitpulse-平台-架构.json 清单一起发布到版本标签 v主版本.次版本.修订号。签名清单包含版本、文件名和 SHA-256。
-- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。用户主动下载后，程序校验文件摘要并打开所在目录。保存工作后退出客户端再安装。校验失败或网络中断不会修改运行中的程序。
+- 完成安装验收后，将各平台安装包与对应的 gitpulse-平台-架构.json 清单一起发布到版本标签 v主版本.次版本.修订号。签名清单包含版本、文件名和 SHA-256。Windows 同时上传 GitPulse-Update-版本-架构.asar，清单内的 patch 字段绑定该文件的名称、摘要与 Electron 版本。
+- 无内置公钥时只提供 GitHub 发行页入口。有公钥的版本可手动检查或开启每天首次启动检查，默认关闭。检查仅访问发行清单。完整包下载后校验摘要并打开所在目录。Electron 版本变化、旧清单或 macOS 仍通过完整包升级。
+
+### Windows 应用更新
+
+在系统设置检查更新，保存所有窗口的工作并确认安装。客户端仅对相同架构、相同 Electron 版本的较新签名资源启用自动安装。更新替换应用归档，系统安装列表中的版本仍对应上次 NSIS 安装的运行时包。应用当前版本以系统设置为准。
+
+1. 下载并校验资源。发现后台任务、下载中断或摘要不匹配时保留原版本。关闭业务进程成功后才允许独立更新进程接管。
+2. 更新进程先在独立运行时试启动候选版本，使用临时用户目录和临时数据库验证后台、版本和三窗口。通过后复核摘要、备份原归档，再在同一文件系统原子替换。替换后再次检查。超时或启动失败时恢复旧归档，再启动原客户端。结果显示在系统设置中。
+3. 此流程不降级数据库，也不覆盖用户工作记录。升级前仍建议备份。若断电或文件占用导致无法自动恢复，退出 GitPulse 后使用原版完整安装包修复。新版实际用户环境中的后续故障不触发自动降级。
+
+### 验收命令
+
+先运行 `pnpm build`。在 Windows 上执行 `pnpm test:install`，以随机应用标识进行真实 NSIS 安装、覆盖升级和卸载，检查记录与数据库保留。执行 `pnpm test:update`，在独立运行时用临时 Ed25519 密钥和本地模拟发行响应验证更新、健康检查、故障回滚和重启。两个测试均不依赖已发布的 GitHub Release。
 
 ## 性能复测
 

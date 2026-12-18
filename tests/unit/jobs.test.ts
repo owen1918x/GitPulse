@@ -78,6 +78,43 @@ afterEach(() => {
   store.db.close();
   rmSync(store.dir, { recursive: true, force: true });
 });
+it('更新等待所有交互写入，交接后拒绝新请求并跳过定时调度', async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const writing = jobs.runInteractive(async () => {
+    await pending;
+    note('2026-12-14');
+  });
+  await expect(jobs.runInteractive(async () => {
+    throw new Error('请求失败');
+  })).rejects.toThrow('请求失败');
+  expect(jobs.prepareUpdate()).toBe(false);
+  finish();
+  await writing;
+  expect(jobs.prepareUpdate()).toBe(true);
+  expect(jobs.prepareUpdate()).toBe(false);
+  const late = vi.fn(async () => {});
+  await expect(jobs.runInteractive(late)).rejects.toThrow('正在安装更新');
+  expect(late).not.toHaveBeenCalled();
+  configure({ autoBackup: true });
+  const backup = vi.spyOn(store, 'backup');
+  await jobs.tick();
+  expect(backup).not.toHaveBeenCalled();
+});
+it('定时调度和独立后台同步阻止更新，忙时拒绝交接仍可继续工作', async () => {
+  configure({ autoBackup: true, syncEvery: 0 });
+  const tick = jobs.tick();
+  expect(jobs.prepareUpdate()).toBe(false);
+  await tick;
+  project('one');
+  const syncing = jobs.synchronize();
+  expect(jobs.prepareUpdate()).toBe(false);
+  await syncing;
+  await expect(jobs.runInteractive(async () => 1)).resolves.toBe(1);
+  expect(jobs.prepareUpdate()).toBe(true);
+});
 it('首日不补昨日，错过时间只补最近一期，关闭后不执行，重启后不重复', async () => {
   configure({ empty: '草稿', slack: true });
   jobs.enableDaily(store.config);

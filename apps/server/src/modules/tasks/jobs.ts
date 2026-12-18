@@ -14,6 +14,8 @@ export class Jobs {
   abort = new Map<string, AbortController>();
   running = new Map<string, Promise<void>>();
   listeners = new Set<() => void>();
+  private interactive = 0;
+  private updating = false;
   constructor(
     public store: Store,
     public vault: Vault,
@@ -21,6 +23,27 @@ export class Jobs {
 
   emit() {
     for (const listener of this.listeners) listener();
+  }
+
+  // Some desktop calls write to the store without creating a visible task.
+  async runInteractive<T>(run: () => Promise<T>) {
+    if (this.updating)
+      throw new Error('正在安装更新');
+    this.interactive++;
+    try {
+      return await run();
+    }
+    finally {
+      this.interactive--;
+    }
+  }
+
+  // Check and close admission in the same turn of the worker event loop.
+  prepareUpdate() {
+    if (this.updating || this.interactive || this.ticking || this.tasks.size || this.running.size)
+      return false;
+    this.updating = true;
+    return true;
   }
 
   async job<T>(
@@ -264,7 +287,7 @@ export class Jobs {
   }
 
   async tick() {
-    if (this.ticking)
+    if (this.updating || this.ticking)
       return;
     this.ticking = true;
     try {

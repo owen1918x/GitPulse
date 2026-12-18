@@ -9,46 +9,58 @@ import { createIcon } from './icon.mjs';
 import { mac, outputDir, target } from './output.mjs';
 
 const require = createRequire(import.meta.url);
-const archive = join(target, mac ? 'Contents/Resources' : 'resources', 'app.asar');
-checkArchive(archive);
-const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
-const pkg = asar.extractFile(archive, 'package.json');
-const stage = await mkdtemp(join(outputDir, '.installer-'));
-try {
-  await writeFile(join(stage, 'package.json'), pkg);
-  const signing = process.env.GITPULSE_PLATFORM_SIGN === 'true';
-  const platform = mac ? Platform.MAC : Platform.WINDOWS;
-  const files = await build({
-    projectDir: stage,
-    prepackaged: target,
-    publish: 'never',
-    targets: platform.createTarget(mac ? 'dmg' : 'nsis', Arch[process.arch]),
-    config: {
-      appId: 'local.gitpulse.desktop',
-      productName: 'GitPulse',
-      executableName: mac ? 'GitPulse' : 'git-statistics',
-      electronVersion: require('electron/package.json').version,
-      artifactName: installerName(JSON.parse(pkg).version, process.arch, process.platform),
-      icon: await createIcon(stage, mac),
-      win: { signExecutable: signing },
-      nsis: {
-        oneClick: false,
-        perMachine: false,
-        allowToChangeInstallationDirectory: true,
-        runAfterFinish: false,
+if (import.meta.main)
+  await packageInstaller(target, outputDir);
+
+export async function packageInstaller(source, dest, fixture = '') {
+  if (fixture && (mac || !/^GPTest[a-f0-9]{12}$/.test(fixture)))
+    throw new Error('安装测试标识无效');
+  const archive = join(source, mac ? 'Contents/Resources' : 'resources', 'app.asar');
+  checkArchive(archive);
+  const asar = createRequire(require.resolve('@electron/packager'))('@electron/asar');
+  const pkg = JSON.parse(asar.extractFile(archive, 'package.json'));
+  if (fixture)
+    pkg.name = fixture.toLowerCase();
+  const stage = await mkdtemp(join(dest, '.installer-'));
+  try {
+    await writeFile(join(stage, 'package.json'), JSON.stringify(pkg));
+    const signing = !fixture && process.env.GITPULSE_PLATFORM_SIGN === 'true';
+    const platform = mac ? Platform.MAC : Platform.WINDOWS;
+    const files = await build({
+      projectDir: stage,
+      prepackaged: source,
+      publish: 'never',
+      targets: platform.createTarget(mac ? 'dmg' : 'nsis', Arch[process.arch]),
+      config: {
+        appId: fixture ? `local.gitpulse.${fixture}` : 'local.gitpulse.desktop',
+        productName: fixture || 'GitPulse',
+        executableName: fixture || (mac ? 'GitPulse' : 'git-statistics'),
+        electronVersion: require('electron/package.json').version,
+        artifactName: installerName(pkg.version, process.arch, process.platform),
+        icon: await createIcon(stage, mac),
+        win: { signExecutable: signing },
+        nsis: {
+          oneClick: false,
+          perMachine: false,
+          allowToChangeInstallationDirectory: true,
+          runAfterFinish: false,
+          ...(fixture ? { createDesktopShortcut: false, createStartMenuShortcut: false, allowElevation: false, packElevateHelper: false } : {}),
+        },
+        forceCodeSigning: signing,
+        mac: signing ? { notarize: true } : { identity: null },
       },
-      forceCodeSigning: signing,
-      mac: signing ? { notarize: true } : { identity: null },
-    },
-  });
-  for (const file of files) {
-    if (!file.endsWith(mac ? '.dmg' : '.exe'))
-      continue;
-    const name = join(outputDir, basename(file));
-    await rename(file, name);
-    process.stdout.write(`${name}\n`);
+    });
+    for (const file of files) {
+      if (!file.endsWith(mac ? '.dmg' : '.exe'))
+        continue;
+      const name = join(dest, basename(file));
+      await rename(file, name);
+      process.stdout.write(`${name}\n`);
+      return name;
+    }
+    throw new Error('未生成安装包');
   }
-}
-finally {
-  await rm(stage, { recursive: true, force: true, maxRetries: 4 });
+  finally {
+    await rm(stage, { recursive: true, force: true, maxRetries: 4 });
+  }
 }

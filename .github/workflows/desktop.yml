@@ -30,6 +30,12 @@ jobs:
       - run: node node_modules/electron/install.js
       - run: pnpm exec playwright install chromium
       - run: pnpm check:full
+      - name: Exercise isolated Windows installation and rollback
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          pnpm test:install
+          pnpm test:update
       - name: Build desktop and installer
         shell: bash
         env:
@@ -61,6 +67,7 @@ jobs:
           name: GitPulse-${{ runner.os }}-${{ runner.arch }}
           path: |
             release/GitPulse-Setup-*
+            release/GitPulse-Update-*.asar
             release/gitpulse-*.json
           if-no-files-found: error
           retention-days: 7

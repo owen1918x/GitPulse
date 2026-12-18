@@ -44,7 +44,7 @@ async function boot() {
   const local = session.fromPartition('persist:gitpulse');
   const unregister = registerResources(local, service, port);
   let shellTray: ReturnType<typeof createTray>;
-  const windows = createWindows(local, !!probe, () => shellTray.tray);
+  const windows = createWindows(local, !!probe, () => shellTray.tray, service.prepareUpdate);
   monitorService(service.jobs, !!probe, () => windows.open('tasks'));
   shellTray = createTray({
     open: async (path = '/') => {

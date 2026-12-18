@@ -78,6 +78,7 @@ export async function launchService(port: number, onCrash: () => void) {
     jobs,
     terminate,
     generate: () => rpc.call('generate', undefined),
+    prepareUpdate: () => rpc.call('prepareUpdate', undefined),
     request: (input: RequestData) => rpc.call('request', input),
     async close() {
       stopping = true;

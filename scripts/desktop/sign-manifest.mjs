@@ -1,17 +1,29 @@
 import { Buffer } from 'node:buffer';
 import { createHash, createPublicKey, sign, verify } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import process from 'node:process';
-import { installerName } from '../../apps/desktop/src/installer.ts';
-import { outputDir } from './output.mjs';
+import { installerName, patchName } from '../../apps/desktop/src/installer.ts';
+import { outputDir, target } from './output.mjs';
 
 const { version } = JSON.parse(await readFile('package.json', 'utf8'));
 const file = installerName(version, process.arch, process.platform);
 const sha256 = createHash('sha256')
   .update(await readFile(join(outputDir, file)))
   .digest('hex');
-const payload = JSON.stringify({ version, file, sha256 });
+let patch;
+if (process.platform === 'win32') {
+  const data = await readFile(join(target, 'resources', 'app.asar'));
+  const require = createRequire(import.meta.url);
+  patch = {
+    file: patchName(version, process.arch),
+    electron: require('electron/package.json').version,
+    sha256: createHash('sha256').update(data).digest('hex'),
+  };
+  await writeFile(join(outputDir, patch.file), data);
+}
+const payload = JSON.stringify({ version, file, sha256, patch });
 const signature = sign(null, Buffer.from(payload), {
   key: Buffer.from(process.env.GITPULSE_SIGNING_KEY, 'base64'),
   format: 'der',

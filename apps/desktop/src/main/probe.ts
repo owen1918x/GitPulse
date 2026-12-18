@@ -60,6 +60,11 @@ export function setupProbe() {
           throw new Error('前端资源缺失');
         await file.arrayBuffer();
       }
+      if (process.argv.includes('--update-probe')) {
+        const checks = await verifyWindows(windows);
+        record({ ...checks, ok: true, version: app.getVersion() });
+        return;
+      }
       const list = (await post('scan', { roots: [join(dir, 'fixture')] })) as Record<
         string,
         unknown

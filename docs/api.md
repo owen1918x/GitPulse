@@ -1,11 +1,11 @@
 # 本地接口
 
-桌面程序使用内部协议 gitpulse://client，不监听 HTTP。以下命令适用于开发服务，默认地址为 `http://127.0.0.1:43127`。普通请求必须携带 `x-gitpulse: 1`，浏览器仅支持同源请求。POST 使用 JSON。返回失败时读取 `message`。此标记用于限制网页跨站调用，不提供本机进程间鉴权。
+桌面程序使用内部协议 gitpulse://client，不监听 HTTP。以下命令适用于 `pnpm dev:web`，开发 API 默认端口 43128。`pnpm start:web` 默认端口 43127。普通请求必须携带 `x-gitpulse: 1`，浏览器仅支持同源请求。POST 使用 JSON。返回失败时读取 `message`。此标记用于限制网页跨站调用，不提供本机进程间鉴权。
 
 `GET /api/openapi` 由已注册的路由生成 OpenAPI 3.1 路径清单，参数的详细校验定义见各模块 Zod schema。可用以下 PowerShell 命令读取。
 
 ```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:43127/api/openapi -Headers @{'x-gitpulse'='1'}
+Invoke-RestMethod -Uri http://127.0.0.1:43128/api/openapi -Headers @{'x-gitpulse'='1'}
 ```
 
 | 用途 | 路由 |
