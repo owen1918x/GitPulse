@@ -85,9 +85,11 @@ async function fixture(dir, old) {
   const appVersion = old ? '0.0.0' : version;
   const hook = old
     ? await readFile('scripts/desktop/mac-update-fixture.mjs', 'utf8')
-    : `import { app as faultApp } from 'electron';
-       if (process.argv.includes('--update-probe') && !process.execPath.includes('/preflight/'))
-         faultApp.whenReady().then(() => faultApp.exit(2));`;
+    : `import faultProcess from 'node:process';
+       if (faultProcess.argv.includes('--update-probe') && !faultProcess.execPath.includes('/preflight/')) {
+         faultProcess.on('SIGTERM', () => {});
+         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+       }`;
   await execa('ditto', [installed, app]);
   try {
     await writeFile(pkg, JSON.stringify({ ...metadata, version: appVersion }));
@@ -172,6 +174,7 @@ async function exercise(rollback) {
     await offlineResponse(home, rollback);
   const expectedHash = digest(await readFile(archive(rollback ? app : installed)));
   cleanup = false;
+  const started = Date.now();
   await execa(executable(app), [`--user-data-dir=${profile}`, '--exercise-update'], { cwd: dir, env: { GITPULSE_HOME: home }, timeout: 420000 });
   const failure = await readFile(join(home, 'failure'), 'utf8').catch(() => '');
   assert(!failure, failure);
@@ -181,6 +184,8 @@ async function exercise(rollback) {
   // During the atomic swap last-update holds a crash marker until the final probe completes.
   const status = await readFile(join(profile, 'last-update'), 'utf8');
   assert.equal(status, rollback ? 'rolled-back' : 'installed');
+  if (rollback)
+    assert(Date.now() - started >= 45000, 'Expected the post-install probe to time out');
   await verifySignature(app);
   assert.equal(digest(await readFile(archive(app))), expectedHash);
   const store = new DatabaseSync(db, { readOnly: true });

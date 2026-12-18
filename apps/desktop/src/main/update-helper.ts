@@ -48,6 +48,8 @@ async function probe(version: string, binary = exe) {
       env: { ...process.env, GITPULSE_HOME: dir },
       stdio: 'ignore',
       timeout: 45000,
+      // An unresponsive isolated probe must never block rollback.
+      killSignal: 'SIGKILL',
       windowsHide: true,
     });
     const code = await new Promise((resolve, reject) => {
