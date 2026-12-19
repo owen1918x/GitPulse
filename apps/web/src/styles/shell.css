@@ -484,8 +484,11 @@
   }
 
   :scope button:hover:not(:disabled) {
-    background: var(--color-background-secondary-ghost-hover);
     color: var(--app-color-icon-primary);
+  }
+
+  :scope button:not(.icon):hover:not(:disabled) {
+    background: var(--color-background-secondary-ghost-hover);
   }
 
   :scope button[aria-pressed='true'] {

@@ -47,11 +47,26 @@
   letter-spacing: -0.15px;
   max-width: 300px;
   box-shadow: var(--shadow-tooltip);
-  animation: pop 220ms var(--cubic-enter);
+  transform-origin: var(--reka-tooltip-content-transform-origin);
+  animation: tooltip-in 250ms var(--cubic-enter);
 }
 
-[data-slot='tooltip-content'] svg {
-  fill: var(--tooltip-background);
+[data-slot='tooltip-content'][data-state='closed'] {
+  animation: tooltip-out 250ms var(--cubic-exit) forwards;
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+
+@keyframes tooltip-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
 }
 
 [data-slot='table-row'] {
