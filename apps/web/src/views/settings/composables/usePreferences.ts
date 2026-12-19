@@ -4,13 +4,15 @@ import { computed, inject, provide, ref } from 'vue';
 import { onBeforeRouteLeave, useRoute } from 'vue-router';
 import { z } from 'zod';
 import { useApp } from '@/client';
+import { isSettingsLink, settingsLink } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
 
 function buildPreferences(tabs: string[], scope?: 'settings' | 'tasks') {
   const { state, post, refresh, notify } = useApp();
   const route = useRoute();
   const isTasks = (scope ?? (route.path === '/tasks' ? 'tasks' : 'settings')) === 'tasks';
-  const tab = ref(tabs.find(x => x === route.query.tab) || tabs[0]);
+  const requested = isTasks ? route.query.tab : settingsLink.value.tab;
+  const tab = ref(tabs.find(x => x === requested) || tabs[0]);
   const busy = ref(false);
   const c = ref(configSchema.parse(state.config));
   const zones = [...new Set([c.value.zone, 'UTC', ...Intl.supportedValuesOf('timeZone')])];
@@ -49,11 +51,15 @@ function buildPreferences(tabs: string[], scope?: 'settings' | 'tasks') {
       return JSON.stringify(c.value[k]) !== JSON.stringify(state.config[k]);
     }),
   );
-  onBeforeRouteLeave(
-    () =>
-      !dirty.value
-      || confirmAction('离开后未保存的设置将丢失。', '放弃本次设置？', '放弃修改', true),
-  );
+  // The settings dialog lives outside the routed view and guards its own close.
+  if (isTasks) {
+    onBeforeRouteLeave(
+      to =>
+        isSettingsLink(to)
+        || !dirty.value
+        || confirmAction('离开后未保存的设置将丢失。', '放弃本次设置？', '放弃修改', true),
+    );
+  }
   function discard() {
     c.value = configSchema.parse(state.config);
     range.value = options.find(x => x[0] === c.value.since)?.[0] || 'date';

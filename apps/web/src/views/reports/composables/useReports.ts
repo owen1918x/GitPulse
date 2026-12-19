@@ -4,7 +4,7 @@ import { day, defaultPeople, fullPeriod, templateFor } from '@gitpulse/shared';
 import { computed, inject, provide, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useApp } from '@/client';
-import { detailsHidden } from '@/layouts/desktop';
+import { detailsHidden, isSettingsLink } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
 import { reportFilter } from '@/stores/workspace';
 import { useReportExport } from './useReportExport';
@@ -84,8 +84,9 @@ function createWorkspace() {
       current.value && (body.value !== current.value.body || manual.value !== current.value.manual),
   );
   onBeforeRouteLeave(
-    () =>
-      !changed.value
+    to =>
+      isSettingsLink(to)
+      || !changed.value
       || confirmAction('当前报告中未保存的编辑内容将丢失。', '放弃报告修改？', '放弃修改', true),
   );
   const recent = computed(() => {

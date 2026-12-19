@@ -5,7 +5,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { Button } from '@/components/ui';
 import { moveCategoryFocus } from '@/components/ui/categoryFocus';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
-import { detailsHidden } from '@/layouts/desktop';
+import { detailsHidden, isSettingsLink } from '@/layouts/desktop';
 import DetailSplit from '@/layouts/DetailSplit.vue';
 import { useAiReadiness } from '@/services/aiReadiness';
 import { confirm as confirmAction } from '@/services/dialog';
@@ -28,8 +28,9 @@ watch([tab, current], () => {
 });
 const changed = computed(() => dirty.value || !!key.value);
 onBeforeRouteLeave(
-  () =>
-    !(changed.value || job.value)
+  to =>
+    isSettingsLink(to)
+    || !(changed.value || job.value)
     || confirmAction('离开会放弃未保存的修改，并停止正在进行的连接测试。', '离开 AI 管理？', '离开', true),
 );
 watch(job, (value) => {

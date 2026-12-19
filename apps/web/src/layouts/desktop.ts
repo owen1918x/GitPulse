@@ -37,6 +37,18 @@ export const sidebarWidth = useStorage('gp-sidebar-width', 260);
 sidebarWidth.value = Math.min(520, Math.max(240, Number(sidebarWidth.value) || 260));
 export const opaqueWindow = useStorage('gp-opaque-window', false);
 export const settingsOpen = ref(false);
+/** Deep-link target from `/settings?tab=&rule=&project=`; the URL itself never stays on `/settings`. */
+export const settingsLink = ref<{ tab?: string, rule?: string, project?: string, seq: number }>({ seq: 0 });
+
+export function openSettings(link: { tab?: string, rule?: string, project?: string } = {}) {
+  settingsLink.value = { ...link, seq: settingsLink.value.seq + 1 };
+  settingsOpen.value = true;
+}
+
+/** `/settings` only opens the dialog over the current page, so leave guards must let it through. */
+export function isSettingsLink(to: { path: string }) {
+  return to.path === '/settings';
+}
 export const desktopInfo = ref<AppInfo & Preferences>();
 
 export async function openQuick() {

@@ -9,12 +9,13 @@ import {
   Undo2,
   X,
 } from 'lucide-vue-next';
-import { watch } from 'vue';
+import { onBeforeUnmount, watch } from 'vue';
+import { useRouter } from 'vue-router';
 import { ready } from '@/client';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
 import { moveCategoryFocus } from '@/components/ui/categoryFocus';
-import { settingsOpen } from '@/layouts/desktop';
-import { focusUpdates } from '@/layouts/updateCheck';
+import { isSettingsLink, settingsLink, settingsOpen } from '@/layouts/desktop';
+import { active, focusUpdates } from '@/layouts/updateCheck';
 import { confirm as confirmAction } from '@/services/dialog';
 import DataMaintenance from './components/DataMaintenance.vue';
 import GeneralPreferences from './components/GeneralPreferences.vue';
@@ -38,6 +39,13 @@ watch(
 watch(settingsOpen, (open) => {
   if (open)
     discard();
+  else
+    settingsLink.value = { seq: settingsLink.value.seq };
+});
+watch(() => settingsLink.value.seq, () => {
+  const linked = tabs.find(x => x === settingsLink.value.tab);
+  if (linked)
+    tab.value = linked;
 });
 watch(ready, (loaded) => {
   if (loaded && !dirty.value)
@@ -45,14 +53,35 @@ watch(ready, (loaded) => {
 });
 
 async function requestClose() {
+  if (active.value === 'install')
+    return false;
   if (dirty.value) {
     const ok = await confirmAction('离开后未保存的设置将丢失。', '放弃本次设置？', '放弃修改', true);
     if (!ok)
-      return;
+      return false;
     discard();
   }
   settingsOpen.value = false;
+  return true;
 }
+
+// Links inside the dialog (for example to AI management) navigate the page behind it, while the page
+// itself may rewrite its own query at any time; only the former should close the dialog.
+let linkClicked = false;
+function onBodyClick(event: MouseEvent) {
+  if (!(event.target instanceof Element) || !event.target.closest('a[href]'))
+    return;
+  linkClicked = true;
+  setTimeout(() => linkClicked = false, 300);
+}
+onBeforeUnmount(useRouter().beforeEach((to, from) => {
+  if (!settingsOpen.value || isSettingsLink(to) || to.redirectedFrom?.path === '/settings')
+    return;
+  if (!linkClicked && to.path === from.path)
+    return;
+  linkClicked = false;
+  return requestClose();
+}));
 
 function onOpenChange(next: boolean) {
   if (!next)
@@ -72,7 +101,7 @@ function onOpenChange(next: boolean) {
         管理桌面外观、统计规则、数据备份与隐私权限
       </DialogDescription>
 
-      <div class="settings-dialog-shell">
+      <div class="settings-dialog-shell" @click.capture="onBodyClick">
         <aside class="settings-dialog-sidebar">
           <div class="settings-sidebar-top">
             <button
@@ -130,7 +159,7 @@ function onOpenChange(next: boolean) {
             </div>
           </header>
 
-          <div :key="tab" class="settings-dialog-body scrollbar-on-hover" :inert="busy" :aria-busy="busy">
+          <div :key="`${tab}-${settingsLink.seq}`" class="settings-dialog-body scrollbar-on-hover" :inert="busy" :aria-busy="busy">
             <GeneralPreferences v-if="tab === '基础设置'" />
             <StatisticsRules v-else-if="tab === '统计规则'" />
             <DataMaintenance v-else-if="tab === '数据管理'" />

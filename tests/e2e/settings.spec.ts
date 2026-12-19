@@ -68,3 +68,32 @@ test('任务中心可查看定时偏好和执行日志，无需发起任务', as
   await page.getByRole('button', { name: '执行记录' }).click();
   await expect(page.getByPlaceholder('搜索最近 250 条日志')).toBeVisible();
 });
+test('从页面打开设置不触发离开确认，设置内链接在有未保存修改时先确认', async ({ page }) => {
+  await page.goto('/tasks');
+  await page.getByRole('switch', { name: '每天自动生成本地日报' }).click();
+  await expect(page.getByText('有未保存的更改')).toBeVisible();
+  await page.getByRole('link', { name: '启动与备份' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '基础设置', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/tasks$/);
+
+  await dialog.getByRole('button', { name: '数据管理', exact: true }).click();
+  await dialog.getByRole('switch', { name: '每日自动备份' }).click();
+  await dialog.getByRole('button', { name: '隐私与权限', exact: true }).click();
+  const leave = page.getByRole('link', { name: /管理 AI/ });
+  await leave.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(dialog.getByRole('heading', { name: '隐私与权限', level: 1 })).toBeVisible();
+
+  // The task page and the dialog each guard their own unsaved changes.
+  await leave.click();
+  const discard = page.getByRole('alertdialog').last().getByRole('button', { name: '放弃修改' });
+  await discard.click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await discard.click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/ai\?tab=/);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

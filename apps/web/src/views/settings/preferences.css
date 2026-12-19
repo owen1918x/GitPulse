@@ -94,32 +94,6 @@
 .settings :deep(.tab-strip [aria-pressed='true']) {
   color: var(--blue);
 }
-.settings :deep(.categories) {
-  display: flex;
-  flex-direction: column;
-  width: 202px;
-  gap: 4px;
-  background: light-dark(#fcfcfe, #17181c);
-  padding: 24px 12px;
-  border-right: 1px solid var(--line);
-}
-.settings :deep(.categories button) {
-  height: 38px;
-  justify-content: flex-start;
-  gap: 12px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--sub);
-}
-.settings :deep(.categories button:hover) {
-  background: var(--soft);
-}
-.settings :deep(.categories button[aria-pressed='true']) {
-  color: var(--blue);
-  background: var(--accent);
-  font-weight: 600;
-}
 .settings :deep(.grid2) {
   display: flex;
   flex-direction: column;
@@ -180,21 +154,6 @@ html[data-density='compact'] .settings :deep(.preferences-body .panel) {
   padding-bottom: 18px;
 }
 @media (max-width: 1000px) {
-  .settings :deep(.preference-layout.vertical) {
-    flex-direction: column;
-  }
-  .settings :deep(.categories) {
-    width: auto;
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 12px 14px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .settings :deep(.categories button) {
-    height: 34px;
-    gap: 6px;
-  }
   .settings .preferences-body {
     overflow: visible;
   }

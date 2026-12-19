@@ -20,6 +20,7 @@ import {
   desktopInfo,
   events,
   opaqueWindow,
+  openSettings,
   overlay,
   surface,
 } from '@/layouts/desktop';
@@ -71,7 +72,7 @@ onMounted(start);
 if (main) {
   onMounted(() => {
     void checkOnStart(async () => {
-      await router.push('/settings');
+      openSettings({ tab: '基础设置' });
       focusUpdates.value = true;
     });
   });

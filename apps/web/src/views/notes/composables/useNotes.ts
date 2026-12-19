@@ -5,6 +5,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { computed, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useApp } from '@/client';
+import { isSettingsLink } from '@/layouts/desktop';
 
 import { confirm as confirmAction } from '@/services/dialog';
 
@@ -33,7 +34,7 @@ export function useNotes() {
         ))
     );
   }
-  onBeforeRouteLeave(allowDiscard);
+  onBeforeRouteLeave(to => isSettingsLink(to) || allowDiscard());
   async function cancel() {
     if (await allowDiscard())
       editing.value = undefined;

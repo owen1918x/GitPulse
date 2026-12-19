@@ -110,6 +110,7 @@ test('稍后提醒跨重载生效，到期后可定位到设置', async ({ page 
   await expect(page.getByText('发现新版本 1.1.0')).toBeInViewport();
   await page.getByRole('button', { name: '知道了' }).click();
   await page.reload();
+  await page.getByRole('button', { name: '系统设置', exact: true }).click();
   await expect(page.getByRole('button', { name: '检查更新', exact: true })).toBeVisible();
   await expect(page.getByText(/已回滚到原版本/)).toHaveCount(0);
 });

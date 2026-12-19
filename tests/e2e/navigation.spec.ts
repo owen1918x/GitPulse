@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('快捷操作支持键盘筛选、切换页面与退出', async ({ page }) => {
-  await page.goto('/settings');
-  await expect(page.getByRole('heading', { name: '系统设置' })).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: '工作台' })).toBeVisible();
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: '搜索页面与操作' });
   await expect(input).toBeFocused();

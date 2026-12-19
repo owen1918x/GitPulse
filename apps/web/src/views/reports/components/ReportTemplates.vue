@@ -2,6 +2,7 @@
 import { defaultKinds } from '@gitpulse/shared';
 import { onBeforeRouteLeave } from 'vue-router';
 import { Button, SelectField } from '@/components/ui';
+import { isSettingsLink } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
 import { useReports } from '../composables/useReports';
 import { provideReportTemplates } from '../composables/useReportTemplates';
@@ -14,7 +15,7 @@ function discard() {
   return !(dirty.value || job.value)
     || confirmAction('未保存的模板修改会丢失，正在进行的试运行也会停止。', '放弃模板修改？', '放弃修改', true);
 }
-onBeforeRouteLeave(discard);
+onBeforeRouteLeave(to => isSettingsLink(to) || discard());
 async function close() {
   if (await discard())
     closeTemplates();

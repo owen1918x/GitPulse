@@ -1,23 +1,28 @@
 <script setup lang="ts">
 import type { CommitRule } from '@gitpulse/shared';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import { Button, Checkbox, Input, SelectField, Switch } from '@/components/ui';
+import { settingsLink } from '@/layouts/desktop';
 import { usePreferences } from '../composables/usePreferences';
 
 const { state, c } = usePreferences();
 const { post, notify } = useApp();
-const route = useRoute();
-const target = ref(state.projects.find(p => !p.link && p.id === route.query.project)?.id ?? '');
-onMounted(() => {
-  const id = route.query.rule;
-  if (typeof id !== 'string' || !/^\d+$/.test(id))
-    return;
-  const row = document.getElementById(`rule-${id}`);
-  row?.focus({ preventScroll: true });
-  row?.scrollIntoView({ block: 'center' });
-});
+const target = ref(state.projects.find(p => !p.link && p.id === settingsLink.value.project)?.id ?? '');
+const linkedRule = settingsLink.value.rule;
+if (linkedRule && /^\d+$/.test(linkedRule)) {
+  // Retry when rules arrive on a cold start; the frame lets the dialog's own initial focus run first.
+  const stop = watch(() => c.value.rules.length, () => {
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`rule-${linkedRule}`);
+      if (!row)
+        return;
+      stop();
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'center' });
+    });
+  }, { immediate: true, flush: 'post' });
+}
 const projects = computed(() => state.projects.filter(p => !p.link));
 const projectOptions = computed(() => [{ label: '选择项目', value: '' }, ...projects.value.map(p => ({ value: p.id, label: p.name, description: p.path }))]);
 const teams = computed(() => [...new Set(Object.values(c.value.aliases).map(a => a.team).filter(Boolean))]);

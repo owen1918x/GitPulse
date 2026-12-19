@@ -132,6 +132,8 @@ test('短窗口置顶项目可以独立滚动，排除规则可按位置定位',
   await page.goto('/settings?tab=统计规则&rule=12');
   await expect(page.locator('#rule-12')).toBeFocused();
   await expect(page.locator('#rule-12')).toBeInViewport();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const pinned = page.locator('.pinned');
   await expect(pinned.getByText('Project 0', { exact: true })).toBeVisible();
   expect(await pinned.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
@@ -140,4 +142,9 @@ test('短窗口置顶项目可以独立滚动，排除规则可按位置定位',
   await pinned.evaluate(el => el.scrollTop = el.scrollHeight);
   await expect(pinned.getByText('Project 7', { exact: true })).toBeInViewport();
   expect(await settings.evaluate(el => el.getBoundingClientRect().y)).toBe(y);
+
+  await settings.click();
+  await page.getByRole('button', { name: '统计规则', exact: true }).click();
+  await expect(page.locator('#rule-12')).toBeAttached();
+  await expect(page.locator('#rule-12')).not.toBeFocused();
 });

@@ -81,7 +81,7 @@ onKeyStroke(['k', 'K'], (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.repeat)
     return;
   e.preventDefault();
-  if (document.querySelector('.overlay,[role=dialog],[role=alertdialog]') && !actions.value)
+  if (document.querySelector(':is(.overlay,[role=dialog],[role=alertdialog]):not([data-state=closed])') && !actions.value)
     return;
   drawer.value = false;
   actions.value = !actions.value;

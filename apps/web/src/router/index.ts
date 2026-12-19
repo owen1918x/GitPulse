@@ -1,5 +1,6 @@
 import type { RouteComponent } from 'vue-router';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router';
+import { openSettings } from '@/layouts/desktop';
 
 function route(
   path: string,
@@ -25,7 +26,15 @@ const router = createRouter({
     route('/reports', '工作报告', () => import('@/views/reports/index.vue')),
     route('/ai', 'AI 管理', () => import('@/views/ai/index.vue')),
     route('/tasks', '任务中心', () => import('@/views/tasks/index.vue')),
-    route('/settings', '系统设置', () => import('@/views/settings/index.vue')),
+    {
+      path: '/settings',
+      component: { render: () => null },
+      beforeEnter: (to, from) => {
+        const text = (key: string) => (typeof to.query[key] === 'string' ? to.query[key] : undefined);
+        openSettings({ tab: text('tab'), rule: text('rule'), project: text('project') });
+        return from === START_LOCATION ? { path: '/', replace: true } : false;
+      },
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 });

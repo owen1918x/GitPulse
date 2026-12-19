@@ -3,7 +3,6 @@ import type { HealthReport } from '@/layouts/desktop';
 import { useStorage } from '@vueuse/core';
 import { AlertCircle, ArrowDownToLine, Clock3, ExternalLink, RefreshCw } from 'lucide-vue-next';
 import { computed } from 'vue';
-import { onBeforeRouteLeave } from 'vue-router';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, Switch } from '@/components/ui';
 import { desktopInfo } from '@/layouts/desktop';
 import { active, autoCheck, availableVersion as available, clearReminder, deferred, failure, remindLater, update } from '@/layouts/updateCheck';
@@ -13,7 +12,6 @@ import VersionNotes from './VersionNotes.vue';
 
 const props = defineProps<{ data: HealthReport, dirty: boolean }>();
 const installing = computed(() => active.value === 'install');
-onBeforeRouteLeave(() => !installing.value);
 const dismissed = useStorage('gitpulse-dismissed-recovery', 0);
 function dismissRecovery() {
   if (failure.value)
