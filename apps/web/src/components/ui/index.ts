@@ -6,6 +6,7 @@ export * from './dialog';
 export * from './input';
 export * from './number-field';
 export * from './popover';
+export { default as SegmentedControl } from './SegmentedControl.vue';
 export * from './select';
 export { default as SelectField } from './select/SelectField.vue';
 export * from './sonner';

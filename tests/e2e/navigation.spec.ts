@@ -26,8 +26,8 @@ test('窄屏导航、减少动态效果和设置撤销', async ({ page }) => {
   await page.setViewportSize({ width: 700, height: 780 });
   await page.goto('/tasks');
   await page.getByTitle('展开导航栏').click();
-  await page.getByRole('link', { name: '系统设置', exact: true }).click();
-  await expect(page.getByRole('heading', { name: '系统设置' })).toBeVisible();
+  await page.getByRole('button', { name: '系统设置', exact: true }).click();
+  await expect(page.getByRole('dialog')).toContainText('系统设置');
   await expect(page.locator('.route-frame')).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.sidebar')).toBeHidden();
   const limit = page.getByRole('spinbutton', { name: '同步并发数', exact: true });

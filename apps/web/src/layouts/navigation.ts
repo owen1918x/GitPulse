@@ -2,6 +2,7 @@ import {
   Bot,
   ChartNoAxesColumn,
   Clock3,
+  FileCode2,
   Files,
   FolderGit2,
   House,
@@ -16,6 +17,7 @@ export const groups = [
     links: [
       ['/', House, '工作台'],
       ['/projects', FolderGit2, '项目管理'],
+      ['/files', FileCode2, '项目文件'],
       ['/analytics', ChartNoAxesColumn, '统计分析'],
       ['/people', Users, '人员管理'],
     ],

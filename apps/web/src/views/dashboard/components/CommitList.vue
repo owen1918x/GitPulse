@@ -13,6 +13,7 @@ import {
   Input,
   SelectField,
 } from '@/components/ui';
+import FileDiffViewer from '@/components/workspace/FileDiffViewer.vue';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import CompactActivity from './CompactActivity.vue';
 
@@ -281,7 +282,7 @@ async function keep(hash: string) {
       }
     "
   >
-    <DialogContent v-if="detail" class="commit-dialog" @close-auto-focus="restoreFocus">
+    <DialogContent v-if="detail" class="commit-dialog" :class="{ 'commit-dialog-wide': !!source }" @close-auto-focus="restoreFocus">
       <DialogTitle>{{ detail.subject }}</DialogTitle>
       <DialogDescription class="metadata">
         {{ detail.person }} · {{ detail.date }} · {{ name(detail.pid) }}
@@ -315,7 +316,9 @@ async function keep(hash: string) {
             <span class="danger">−{{ f.del }}</span>
           </template>
         </div>
-        <pre v-if="source" tabindex="0">{{ source }}</pre>
+        <div v-if="source" class="commit-diff-box" tabindex="0">
+          <FileDiffViewer :patch="source" />
+        </div>
       </div>
       <div class="commit-footer">
         <small>按 Esc 返回列表</small>
@@ -679,5 +682,18 @@ html[data-density='compact'] .commit {
 }
 .commit > svg {
   color: var(--muted);
+}
+:global(.dialog.commit-dialog-wide) {
+  width: min(1040px, calc(100vw - 32px));
+}
+.commit-diff-box {
+  margin-top: 12px;
+  border: var(--border-hairline-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  min-height: 240px;
+  max-height: 55vh;
+  display: flex;
+  flex-direction: column;
 }
 </style>

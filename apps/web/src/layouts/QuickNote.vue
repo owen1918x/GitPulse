@@ -4,7 +4,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { Activity, CornerDownLeft, FolderGit2, Tag } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useApp } from '@/client';
-import { Button, SelectField, Textarea } from '@/components/ui';
+import { Button, SelectField } from '@/components/ui';
+import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
 import { noteCategories, noteProjects } from '@/views/notes/noteOptions';
 import { closePanel, events, surface } from './desktop';
 
@@ -14,17 +15,21 @@ const category = ref('开发');
 const text = ref('');
 const busy = ref(false);
 const now = useNow({ interval: 10000 });
-const form = ref<HTMLFormElement>();
+const editorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
 const options = computed(() => noteProjects(state.projects));
+
 watch(options, (list) => {
   if (!list.some(p => p.value === project.value))
     project.value = '';
 });
+
 function focus() {
-  form.value?.querySelector('textarea')?.focus();
+  editorRef.value?.focus();
 }
+
 onMounted(focus);
 useEventListener(window, 'focus', focus);
+
 async function save() {
   if (!text.value.trim() || busy.value)
     return;
@@ -56,17 +61,10 @@ async function save() {
       await nextTick(focus);
   }
 }
-function enter(event: KeyboardEvent) {
-  if (event.isComposing || event.shiftKey || event.key !== 'Enter')
-    return;
-  event.preventDefault();
-  if (!event.repeat)
-    void save();
-}
 </script>
 
 <template>
-  <form ref="form" class="quick-note" @submit.prevent="save">
+  <form class="quick-note" @submit.prevent="save">
     <div class="toolbar title">
       <span class="pulse-logo"><Activity /></span>
       <h2>快速记录</h2>
@@ -83,15 +81,24 @@ function enter(event: KeyboardEvent) {
         Esc
       </Button>
     </div>
-    <Textarea
-      v-model="text"
-      maxlength="10000"
-      autofocus
-      aria-label="工作内容"
-      :disabled="busy"
-      placeholder="刚刚完成了什么？"
-      @keydown="enter"
-    />
+
+    <div class="editor-wrap">
+      <LiveMarkdownEditor
+        ref="editorRef"
+        v-model="text"
+        preset="compact"
+        :read-only="busy"
+        :max-length="10000"
+        :submit-on-enter="true"
+        :projects="options"
+        aria-label="工作内容"
+        placeholder="刚刚完成了什么？支持 Markdown 与 @ 选项目…"
+        @save="save"
+        @cancel="closePanel"
+        @select-project="project = $event"
+      />
+    </div>
+
     <div class="toolbar fields">
       <SelectField v-model="project" aria-label="项目" :options="options" :disabled="busy">
         <template #icon>
@@ -113,8 +120,9 @@ function enter(event: KeyboardEvent) {
         剩余 {{ 10000 - text.length }} 字
       </span>
     </div>
+
     <div class="toolbar bottom">
-      <span class="hint"><kbd class="desktop-key">Shift</kbd><kbd class="desktop-key">↵</kbd>换行</span>
+      <span class="hint"><kbd class="desktop-key">Shift</kbd><kbd class="desktop-key">↵</kbd>换行 · <kbd class="desktop-key">@</kbd>关联项目</span>
       <div class="grow" />
       <Button type="submit" :disabled="busy || !text.trim()">
         {{ busy ? '保存中…' : '保存记录' }}<CornerDownLeft />
@@ -128,32 +136,24 @@ function enter(event: KeyboardEvent) {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--raised);
-  overflow: auto;
+  background: var(--color-surface-elevated-secondary);
+  overflow: hidden;
 }
 .toolbar {
-  color: var(--sub);
-  font-size: 12px;
-  padding: 16px 20px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  padding: 12px 18px;
   gap: 8px;
+  flex-shrink: 0;
 }
 .title {
   -webkit-app-region: drag;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 18px;
+  border-bottom: var(--border-hairline-width) solid var(--color-border);
 }
 .title time {
   margin-left: 4px;
   font-variant-numeric: tabular-nums;
-}
-.title .pulse-logo {
-  width: 23px;
-  height: 23px;
-  border-radius: 6px;
-}
-.title .pulse-logo svg {
-  width: 17px;
-  height: 17px;
 }
 .title button {
   width: auto;
@@ -164,43 +164,38 @@ function enter(event: KeyboardEvent) {
   -webkit-app-region: no-drag;
 }
 .toolbar h2 {
-  color: var(--ink);
-  font-size: 14px;
+  color: var(--color-text);
+  font-size: var(--text-base);
+  margin: 0;
+}
+.editor-wrap {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 16px 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.editor-wrap :deep(.live-md-root.preset-compact) {
+  flex: 1;
+  box-shadow: none;
+  background: transparent;
+}
+.editor-wrap :deep(.live-md-host) {
+  max-height: none;
 }
 .hint {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
-.hint kbd {
-  background: var(--raised);
-  border-color: var(--edge);
-}
 .bottom {
-  background: var(--side);
-  border-top: 1px solid var(--line);
+  background: var(--color-token-bg-fog);
+  border-top: var(--border-hairline-width) solid var(--color-border);
   padding: 10px 18px;
 }
-.quick-note textarea,
-.quick-note textarea:focus {
-  resize: none;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 12px 20px;
-  flex: 1;
-  min-height: 68px;
-  font-size: 15px;
-  background: var(--raised);
-  caret-color: var(--blue);
-  outline: none;
-  line-height: 1.75;
-}
-.quick-note textarea:focus {
-  box-shadow: inset 2px 0 var(--blue);
-}
 .fields {
-  padding: 8px 18px 12px;
+  padding: 6px 18px 10px;
   gap: 6px;
 }
 .fields :deep(button[data-slot='select-trigger']) {
@@ -208,11 +203,11 @@ function enter(event: KeyboardEvent) {
   max-width: min(52%, 290px);
   min-width: 0;
   gap: 6px;
-  height: 30px;
-  min-height: 30px;
+  height: 28px;
+  min-height: 28px;
   padding-inline: 8px;
-  font-size: 12px;
-  font-weight: 400;
+  font-size: var(--text-xs);
+  font-weight: var(--font-ui-weight);
 }
 @media (max-width: 420px) {
   .fields,

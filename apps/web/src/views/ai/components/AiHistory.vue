@@ -174,7 +174,7 @@ td {
   padding: 8px 6px;
   vertical-align: top;
   text-align: left;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   overflow-wrap: anywhere;
 }
 thead th {

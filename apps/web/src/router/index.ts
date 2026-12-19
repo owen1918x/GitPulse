@@ -19,6 +19,7 @@ const router = createRouter({
     route('/', '工作台', () => import('@/views/dashboard/index.vue'), 'dashboard'),
     route('/analytics', '统计分析', () => import('@/views/analytics/index.vue'), 'analytics'),
     route('/projects', '项目管理', () => import('@/views/projects/index.vue')),
+    route('/files', '项目文件', () => import('@/views/workspace/index.vue')),
     route('/people', '人员管理', () => import('@/views/people/index.vue')),
     route('/notes', '工作记录', () => import('@/views/notes/index.vue')),
     route('/reports', '工作报告', () => import('@/views/reports/index.vue')),

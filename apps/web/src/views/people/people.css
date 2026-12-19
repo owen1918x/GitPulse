@@ -102,7 +102,7 @@ td {
   cursor: pointer;
   font-size: 13px;
   color: var(--sub);
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
 }
 td:first-child,
 th:first-child {

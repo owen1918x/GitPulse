@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { useApp } from '@/client';
 import { confirm as confirmAction } from '@/services/dialog';
 
-function buildPreferences(tabs: string[]) {
+function buildPreferences(tabs: string[], scope?: 'settings' | 'tasks') {
   const { state, post, refresh, notify } = useApp();
   const route = useRoute();
+  const isTasks = (scope ?? (route.path === '/tasks' ? 'tasks' : 'settings')) === 'tasks';
   const tab = ref(tabs.find(x => x === route.query.tab) || tabs[0]);
   const busy = ref(false);
   const c = ref(configSchema.parse(state.config));
@@ -24,7 +25,7 @@ function buildPreferences(tabs: string[]) {
   const range = ref(options.find(x => x[0] === c.value.since)?.[0] || 'date');
   const since = ref(range.value === 'date' ? c.value.since : day(Date.now(), c.value.zone));
   const props
-    = route.path === '/tasks'
+    = isTasks
       ? (['syncLimit', 'auto', 'time', 'empty', 'syncEvery', 'autoAI', 'plans'] as const)
       : ([
           'zone',
@@ -91,18 +92,18 @@ function buildPreferences(tabs: string[]) {
   function save() {
     perform(async () => {
       if (
-        route.path === '/settings'
+        !isTasks
         && range.value === 'date'
         && !z.iso.date().safeParse(since.value).success
       ) {
         throw new Error('请设置有效的索引起始日期');
       }
       const next = mergePrefs();
-      const newGrant = route.path === '/tasks' && next.plans.some((p) => {
+      const newGrant = isTasks && next.plans.some((p) => {
         const old = state.config.plans.find(x => x.id === p.id);
         return p.enabled && p.ai && (!old?.ai || !old.enabled || p.authorization !== old.authorization);
       });
-      if (route.path === '/tasks' && (next.autoAI || newGrant) && !next.providers.some(p => p.id === next.provider && p.kind !== 'Cursor'))
+      if (isTasks && (next.autoAI || newGrant) && !next.providers.some(p => p.id === next.provider && p.kind !== 'Cursor'))
         throw new Error('请先在 AI 管理中选择可调用的报告服务');
       if (
         (newGrant || (next.autoAI && !state.config.autoAI))
@@ -171,8 +172,8 @@ function buildPreferences(tabs: string[]) {
   };
 }
 const key: InjectionKey<ReturnType<typeof buildPreferences>> = Symbol('preferences');
-export function providePreferences(tabs: string[]) {
-  const context = buildPreferences(tabs);
+export function providePreferences(tabs: string[], scope?: 'settings' | 'tasks') {
+  const context = buildPreferences(tabs, scope);
   provide(key, context);
   return context;
 }

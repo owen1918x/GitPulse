@@ -52,7 +52,7 @@
 }
 .system :deep(.panel > .setting + .setting),
 .system :deep(.panel > .row) {
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
 }
 .system :deep(.panel > .setting + small) {
   margin-top: 2px;

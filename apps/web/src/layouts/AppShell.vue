@@ -1,22 +1,30 @@
 <script setup lang="ts">
-import { onKeyStroke, useMediaQuery, useStorage } from '@vueuse/core';
-import { ref, watch } from 'vue';
+import { onKeyStroke, useMediaQuery } from '@vueuse/core';
+import { spring } from 'motion-v';
+import { defineAsyncComponent, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ready, useApp } from '@/client';
 import { Toaster, TooltipProvider } from '@/components/ui';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
 import ConnectionState from './ConnectionState.vue';
-import { sidebarWidth } from './desktop';
+import { desktop, desktopInfo, fileTreeHidden, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
 import QuickActions from './QuickActions.vue';
-import StatusBar from './StatusBar.vue';
 
 defineProps<{ error: string }>();
 const emit = defineEmits<{ retry: [] }>();
-const compact = useStorage('gp-compact', false);
-const mobile = useMediaQuery('(max-width:800px)');
+const railSpring = String(spring({ keyframes: [0, 1], duration: 350, bounce: 0.1 }));
+const SettingsDialog = defineAsyncComponent(() => import('@/views/settings/SettingsDialog.vue'));
+const settingsLoaded = ref(settingsOpen.value);
+watch(settingsOpen, (open) => {
+  settingsLoaded.value ||= open;
+});
+const mobile = useMediaQuery('(max-width: 768px)');
 const actions = ref(false);
 const drawer = ref(false);
+const resizing = ref(false);
+const route = useRoute();
+
 watch(drawer, (visible) => {
   if (!mobile.value || actions.value)
     return;
@@ -25,7 +33,7 @@ watch(drawer, (visible) => {
     : document.querySelector<HTMLElement>('.nav-trigger');
   button?.focus({ preventScroll: !visible });
 }, { flush: 'post' });
-const route = useRoute();
+
 // Keep only the unmodified statistics pair. Drop both on the next navigation
 // after an interaction so local search, dialogs and selected tabs reset as before.
 const statisticsGeneration = ref(0);
@@ -43,11 +51,14 @@ watch(() => route.path, () => {
     statisticsGeneration.value++;
   interacted = false;
 });
-function toggle() {
+
+function toggleSidebar() {
   if (mobile.value)
     drawer.value = !drawer.value;
-  else compact.value = !compact.value;
+  else
+    sidebarCollapsed.value = !sidebarCollapsed.value;
 }
+
 watch(mobile, () => {
   drawer.value = false;
 });
@@ -60,6 +71,7 @@ watch(
   },
   { immediate: true },
 );
+
 onKeyStroke('Escape', (event) => {
   if (event.defaultPrevented || document.querySelector('[role=dialog],[role=alertdialog]'))
     return;
@@ -74,53 +86,72 @@ onKeyStroke(['k', 'K'], (e) => {
   drawer.value = false;
   actions.value = !actions.value;
 });
+onKeyStroke('\\', (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.repeat)
+    return;
+  e.preventDefault();
+  toggleSidebar();
+});
+onKeyStroke(['b', 'B'], (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.repeat || route.path !== '/files')
+    return;
+  e.preventDefault();
+  fileTreeHidden.value = !fileTreeHidden.value;
+});
 </script>
 
 <template>
   <div
     class="shell"
-    :style="{ '--custom-rail': `${sidebarWidth}px` }"
-    :class="{ narrow: compact && !mobile, drawer }"
+    data-app-shell-frame
+    :data-app-shell-page-surface="desktop ? 'true' : undefined"
+    :style="{ '--custom-rail': `${sidebarWidth}px`, '--rail-spring': railSpring }"
+    :class="{
+      collapsed: sidebarCollapsed && !mobile,
+      drawer,
+      resizing,
+      mac: desktopInfo?.platform === 'darwin',
+      win: !!desktop && desktopInfo?.platform !== 'darwin',
+    }"
   >
     <div v-if="drawer" class="shield scrim" @click="drawer = false" />
-    <TooltipProvider :delay-duration="260">
-      <AppSidebar :compact="compact && !mobile" :mobile="mobile" @quick="actions = true" @toggle="toggle" @navigate="drawer = false" />
-    </TooltipProvider>
-    <div class="workspace" :inert="drawer">
-      <AppTopbar :compact="compact && !mobile" @toggle="toggle" @quick="actions = true" />
-      <main
-        @pointerdown.capture="markInteraction"
-        @keydown.capture="markInteraction"
-        @input.capture="markInteraction"
-        @click.capture="markInteraction"
-      >
-        <ConnectionState v-if="error || !ready" :error="error" @retry="emit('retry')" />
-        <RouterView v-else v-slot="{ Component }">
-          <KeepAlive v-if="route.meta.statistics" :key="statisticsGeneration" :max="2">
-            <component :is="Component" :key="String(route.meta.statistics)" class="route-frame" />
-          </KeepAlive>
-          <div v-else :key="route.path" class="route-frame">
-            <component :is="Component" />
-          </div>
-        </RouterView>
-      </main>
+    <div class="shell-row" data-app-shell-workspace-row>
+      <TooltipProvider :delay-duration="260">
+        <AppSidebar
+          :collapsed="sidebarCollapsed && !mobile"
+          :mobile="mobile"
+          @quick="actions = true"
+          @toggle="toggleSidebar"
+          @navigate="drawer = false"
+          @resizing="resizing = $event"
+        />
+      </TooltipProvider>
+      <div class="workspace" data-app-shell-surface-backing :inert="drawer">
+        <AppTopbar
+          :collapsed="sidebarCollapsed && !mobile"
+          :mobile="mobile"
+          @toggle="toggleSidebar"
+          @quick="actions = true"
+        />
+        <main
+          class="workspace-main scrollbar-on-hover"
+          @pointerdown.capture="markInteraction"
+          @keydown.capture="markInteraction"
+          @input.capture="markInteraction"
+          @click.capture="markInteraction"
+        >
+          <ConnectionState v-if="error || !ready" :error="error" @retry="emit('retry')" />
+          <RouterView v-else v-slot="{ Component }">
+            <KeepAlive v-if="route.meta.statistics" :key="statisticsGeneration" :max="2">
+              <component :is="Component" :key="String(route.meta.statistics)" class="route-frame" />
+            </KeepAlive>
+            <component :is="Component" v-else class="route-frame" />
+          </RouterView>
+        </main>
+      </div>
     </div>
-    <StatusBar v-if="ready && !error" />
     <QuickActions v-model="actions" />
-    <Toaster
-      position="bottom-right"
-      :visible-toasts="3"
-      :duration="3800"
-      close-button
-      :offset="{ bottom: mobile ? 14 : 42, right: 16 }"
-      :toast-options="{ closeButtonAriaLabel: '关闭提示' }"
-      container-aria-label="操作提示"
-    />
+    <SettingsDialog v-if="settingsLoaded" />
+    <Toaster close-button />
   </div>
 </template>
-
-<style scoped>
-.scrim {
-  background: var(--veil);
-}
-</style>

@@ -1,101 +1,79 @@
-.narrow {
-  --rail: 66px;
-}
-/* Keep icon anchors and group heights stable while the rail clips labels. */
-@media (min-width: 801px) {
-  .sidebar nav {
-    overflow-x: hidden;
-  }
-  .sidebar nav a {
-    overflow: hidden;
-  }
-  .sidebar nav a svg,
-  .sidebar .avatar {
-    flex: none;
-  }
-  .sidebar .group-label {
-    white-space: nowrap;
-    line-height: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    overflow: hidden;
-  }
-  .sidebar .command-trigger {
-    max-width: none;
-    width: calc(var(--custom-rail, 216px) - 25px);
-    height: var(--control);
-    animation: appear 100ms 90ms backwards;
-  }
-  .narrow .sidebar::before {
-    content: '';
-    flex: none;
-    height: calc(var(--control) + 12px);
-  }
-  .sidebar :is(nav a span, nav i, .profile div, .account .icon, .group-label) {
-    transition:
-      opacity 110ms 85ms,
-      visibility 0s 85ms;
-  }
-  .narrow .sidebar :is(nav a span, nav i, .profile div, .account .icon, .group-label) {
-    opacity: 0;
-    visibility: hidden;
-    transition-delay: 0s, 80ms;
-    transition-duration: 80ms, 0s;
-  }
-  .narrow .sidebar .account {
-    gap: 0;
-  }
-  .narrow .sidebar .profile {
-    overflow: visible;
-  }
-  .sidebar .account {
-    padding-inline: 4px;
-  }
-  .sidebar nav a:not(.frequent) {
-    padding-inline: 12px;
-  }
-}
 @media (max-width: 1100px) {
   .shell {
-    --gutter: 20px;
+    --gutter: 18px;
   }
 }
-@media (max-width: 800px) {
+
+@media (max-width: 1000px) {
+  .desktop-page {
+    height: auto;
+  }
+
+  .detail-btn,
+  .history-btn {
+    display: none;
+  }
+
+  .shell {
+    --page-y: 16px;
+  }
+}
+
+@media (max-width: 768px) {
   .grid2 {
     grid-template-columns: 1fr;
   }
+
   .shell {
-    --gutter: 15px;
+    --gutter: 14px;
   }
-  .shell .workspace {
-    margin: 0;
-  }
-  .shell .sidebar {
-    width: 212px;
-    transform: translateX(-100%);
-    visibility: hidden;
-    transition:
-      transform 0.2s var(--ease-out),
-      visibility 0s 0.2s;
-  }
-  .shell.drawer .sidebar {
-    visibility: visible;
-    transform: none;
-    transition-delay: 0s;
-  }
-  .mobile-toggle {
-    display: inline-flex;
-  }
-  .appbar :is(.crumb, .divider, kbd, .sync span, .crumb-arrow) {
+
+  .rail-divider {
     display: none;
   }
+
+  .workspace {
+    border-radius: 0;
+  }
+
+  .workspace::after {
+    box-shadow: none;
+  }
+
+  .shell .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 260px;
+    background: var(--color-surface-elevated-secondary);
+    border-right: var(--border-hairline-width) solid var(--color-border);
+    box-shadow: var(--shadow-xl);
+    transform: translateX(-100%);
+    visibility: hidden;
+    opacity: 1;
+    pointer-events: auto;
+    transition:
+      transform 320ms var(--cubic-enter),
+      visibility 0s 320ms;
+  }
+
+  .shell.drawer .sidebar {
+    visibility: visible;
+    transform: translateX(0);
+    transition-delay: 0s;
+  }
+
   .appbar {
-    gap: 2px;
+    padding-inline: 10px;
+  }
+
+  .appbar.win-safe {
+    padding-right: 140px;
   }
 
   .panel {
-    padding: 15px;
+    padding: 14px;
   }
+
   .dialog {
     max-width: 94vw;
   }

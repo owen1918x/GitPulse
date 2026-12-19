@@ -3,7 +3,7 @@ import { useColorMode } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import { Button, Input, SelectField, Switch } from '@/components/ui';
-import { density, desktop, desktopInfo } from '@/layouts/desktop';
+import { density, desktop, desktopInfo, opaqueWindow } from '@/layouts/desktop';
 
 import SystemHealth from './SystemHealth.vue';
 
@@ -58,6 +58,13 @@ async function configure(quitOnClose: boolean, keys: string) {
         { label: '紧凑', value: 'compact' },
       ]"
     /></label>
+    <label v-if="desktop" class="setting">
+      <span>窗口透明材质<small>开启原生 Mica / Vibrancy 透明层，关闭则切为纯色不透明。</small></span>
+      <Switch
+        :model-value="!opaqueWindow"
+        @update:model-value="opaqueWindow = !$event"
+      />
+    </label>
     <template v-if="desktopInfo && desktop?.configure">
       <label class="setting">关闭主窗口时退出应用<Switch
         :disabled="busy"

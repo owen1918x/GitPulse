@@ -19,7 +19,7 @@ test('日期支持闰日、拒绝无效日期，Esc 保持原值', async ({ page
 test('保存出现可关闭提示，取消删除保留记录', async ({ page }) => {
   await page.goto('/notes?new=1');
   const text = `控件回归 ${Date.now()}`;
-  await page.getByPlaceholder(/今天完成了什么/).fill(text);
+  await page.getByRole('textbox', { name: '记录内容' }).fill(text);
   await page.getByRole('button', { name: '保存记录' }).click();
   const toast = page.locator('[data-sonner-toast]').filter({ hasText: '已保存工作记录' });
   await expect(toast).toBeVisible();

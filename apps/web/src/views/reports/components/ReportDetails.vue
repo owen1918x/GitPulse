@@ -226,7 +226,7 @@ h2 span {
 }
 .delivery {
   padding-top: 10px;
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
 }
 .delivery svg {
   vertical-align: -2px;

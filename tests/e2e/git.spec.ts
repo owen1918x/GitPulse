@@ -127,7 +127,7 @@ test('扫描临时仓库，排除目录，验证作者、统计明细与图表',
     await expect(dialog.locator('pre')).toHaveCount(0);
     await dialog.getByRole('button', { name: '从本地读取代码差异' }).click();
     await expect(page.getByRole('dialog')).toHaveAccessibleName('feat: dashboard activity');
-    await expect(page.locator('.dialog pre')).toContainText('+export const count = 15');
+    await expect(page.locator('.dialog .diff-viewer-root')).toContainText('export const count = 15');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.getByRole('checkbox', { name: '分项目' }).uncheck();

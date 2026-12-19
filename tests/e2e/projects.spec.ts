@@ -135,7 +135,7 @@ test('短窗口置顶项目可以独立滚动，排除规则可按位置定位',
   const pinned = page.locator('.pinned');
   await expect(pinned.getByText('Project 0', { exact: true })).toBeVisible();
   expect(await pinned.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
-  const settings = page.getByRole('link', { name: '系统设置', exact: true });
+  const settings = page.getByRole('button', { name: '系统设置', exact: true });
   const y = await settings.evaluate(el => el.getBoundingClientRect().y);
   await pinned.evaluate(el => el.scrollTop = el.scrollHeight);
   await expect(pinned.getByText('Project 7', { exact: true })).toBeInViewport();

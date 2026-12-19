@@ -159,3 +159,9 @@ it('发送必须逐次审核，目标变动令审核失效，重复提交只发�
   expect(store.get<Report>('report', id)?.delivery).toBe('已发送');
   expect(JSON.stringify(store.reports)).not.toContain(slack.url);
 });
+
+it('多行工作记录在报告中缩进续行', () => {
+  store.put('note', 'n1', { id: 'n1', date: '2026-12-14', time: '10:30', category: '开发', pid: '', text: '完成编辑器集成\n- 支持实时预览\n- 支持 @ 选项目' });
+  const report = createReport(store, stats, filter, '日报', '提交');
+  expect(report.body).toContain('- 10:30 · 开发 · 完成编辑器集成\n  - 支持实时预览\n  - 支持 @ 选项目');
+});

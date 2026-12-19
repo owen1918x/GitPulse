@@ -185,7 +185,7 @@ defineExpose({ open });
   justify-content: space-between;
   gap: 16px;
   padding: 9px 0;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
 }
 .identities li:first-child {
   padding-top: 0;

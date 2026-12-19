@@ -156,7 +156,7 @@ function navigate(e: KeyboardEvent) {
   align-items: stretch;
   height: 36px;
   padding-inline: 16px;
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
   transition: background 0.12s;
 }
 html[data-density='compact'] .activity .line {

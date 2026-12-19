@@ -37,6 +37,7 @@ async function fixture(extra, verify) {
       'web/index.html': '<link href="/assets/app.css"><script src="/assets/app.js"></script>',
       'web/mark.svg': '<svg/>',
       'web/shadcn-vue-LICENSE.txt': 'test',
+      'web/HarmonyOS-Sans-LICENSE.txt': 'test',
       'web/assets/app.css': 'body{}',
       'web/assets/app.js': 'void 0',
       ...extra,
@@ -53,12 +54,15 @@ async function fixture(extra, verify) {
   }
 }
 
-it('离线检查完整的应用归档，无需执行桌面入口', () => fixture({}, check => expect(check()).toBe(9)));
+it('离线检查完整的应用归档，无需执行桌面入口', () => fixture({}, check => expect(check()).toBe(10)));
+
+it('允许内置字体随前端资源打包', () =>
+  fixture({ 'web/assets/sans.woff2': 'font', 'web/assets/math.woff': 'font', 'web/assets/math.ttf': 'font' }, check => expect(check()).toBe(13)));
 
 it('拒绝首页引用缺失的产物', () =>
   fixture({ 'web/assets/app.js': null }, check => expect(check).toThrow('首页入口资源不完整')));
 
-it.each(['web/.env.local', 'web/assets/data.sqlite', 'credentials.json'])(
+it.each(['web/.env.local', 'web/assets/data.sqlite', 'web/assets/font.otf', 'credentials.json'])(
   '拒绝意外打入归档的 %s',
   name => fixture({ [name]: 'fixture' }, check => expect(check).toThrow('发布清单之外')),
 );

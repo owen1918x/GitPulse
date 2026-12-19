@@ -308,7 +308,7 @@ function move(e: KeyboardEvent, index: number) {
   width: 10px;
   height: 10px;
   border-radius: 2px;
-  background: var(--hover);
+  background: var(--color-chart-empty);
 }
 .legend i:first-child {
   margin-left: 3px;
@@ -324,7 +324,7 @@ function move(e: KeyboardEvent, index: number) {
   aspect-ratio: 1;
   min-height: 0;
   border-radius: 3px;
-  background: var(--hover);
+  background: var(--color-chart-empty);
   padding: 0;
   opacity: 1;
 }
@@ -336,15 +336,15 @@ function move(e: KeyboardEvent, index: number) {
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 :is(.heat, .legend) .level1 {
-  background: color-mix(in srgb, var(--blue) 20%, var(--soft));
+  background: var(--color-chart-seq-1);
 }
 :is(.heat, .legend) .level2 {
-  background: color-mix(in srgb, var(--blue) 40%, var(--soft));
+  background: var(--color-chart-seq-2);
 }
 :is(.heat, .legend) .level3 {
-  background: color-mix(in srgb, var(--blue) 65%, var(--soft));
+  background: var(--color-chart-seq-3);
 }
 :is(.heat, .legend) .level4 {
-  background: var(--blue);
+  background: var(--color-chart-seq-4);
 }
 </style>

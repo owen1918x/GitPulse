@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onKeyStroke, useColorMode, useEventListener } from '@vueuse/core';
-import { onMounted, onUnmounted, ref, watchEffect } from 'vue';
+import { onKeyStroke, useColorMode, useEventListener, usePreferredDark } from '@vueuse/core';
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watchEffect } from 'vue';
 import { useRouter } from 'vue-router';
 import { connect, ready, useApp } from '@/client';
 import {
@@ -19,25 +19,40 @@ import {
   desktop,
   desktopInfo,
   events,
+  opaqueWindow,
   overlay,
   surface,
 } from '@/layouts/desktop';
-import QuickNote from '@/layouts/QuickNote.vue';
 import TrayPanel from '@/layouts/TrayPanel.vue';
 import { checkOnStart, focusUpdates } from '@/layouts/updateCheck';
 import { useDiscovery } from '@/stores/discovery';
 
+const QuickNote = defineAsyncComponent(() => import('@/layouts/QuickNote.vue'));
 const { refresh, notify } = useApp();
 const router = useRouter();
 const discovery = useDiscovery();
 const error = ref('');
 const main = surface === 'main';
-useColorMode();
+const colorMode = useColorMode({ emitAuto: true });
+const prefersDark = usePreferredDark();
+const resolvedDark = computed(() =>
+  colorMode.value === 'dark' || (colorMode.value === 'auto' && prefersDark.value),
+);
+
 watchEffect(() => {
-  document.documentElement.dataset.density = density.value;
+  const root = document.documentElement;
+  root.dataset.density = density.value;
+  root.dataset.theme = resolvedDark.value ? 'dark' : 'light';
+  root.classList.toggle('electron-opaque', opaqueWindow.value);
+  if (main && desktop?.setTheme) {
+    const mode = colorMode.value === 'auto' ? 'system' : colorMode.value;
+    void desktop.setTheme({ mode, opaque: opaqueWindow.value }).catch(() => {});
+  }
 });
+
 if (!main)
   document.documentElement.classList.add('floating');
+
 async function start() {
   try {
     error.value = '';
@@ -52,23 +67,29 @@ async function start() {
   }
 }
 onMounted(start);
+
 if (main) {
   onMounted(() => {
     void checkOnStart(async () => {
-      if (router.currentRoute.value.path !== '/settings' && await router.push('/settings'))
-        return;
+      await router.push('/settings');
       focusUpdates.value = true;
     });
   });
 }
+
 if (desktop) {
   void desktop
     .getAppInfo()
-    .then(v => (desktopInfo.value = v))
+    .then((v) => {
+      desktopInfo.value = v;
+      document.documentElement.dataset.os = v.platform;
+    })
     .catch(e => notify(String(e), 'error'));
 }
+
 const off = desktop?.onNavigate?.(path => router.push(path));
 onUnmounted(() => off?.());
+
 if (!main) {
   useEventListener(window, 'focus', () => {
     if (ready.value)
@@ -79,6 +100,7 @@ if (!main) {
       void closePanel();
   });
 }
+
 useEventListener(events, 'message', (e) => {
   if (e instanceof MessageEvent && e.data === 'note') {
     void refresh();
@@ -124,19 +146,20 @@ useEventListener(events, 'message', (e) => {
   background: transparent;
 }
 .floating-panel {
-  border-radius: 18px;
-  background: var(--paper);
-  border: 1px solid var(--line);
+  border-radius: var(--radius-3xl);
+  background: var(--color-surface-elevated-secondary);
+  border: var(--border-hairline-width) solid var(--color-border);
+  box-shadow: var(--shadow-dialog);
   height: 100dvh;
   overflow: hidden;
-  animation: pop 0.19s var(--ease-out);
+  animation: pop 220ms var(--cubic-enter);
 }
 .floating-panel.native-tray {
   animation: none;
 }
 .dialog.floating-panel {
   width: min(650px, 96vw);
-  height: 320px;
+  height: 340px;
   padding: 0;
   display: block;
 }

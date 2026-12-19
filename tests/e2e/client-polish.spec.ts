@@ -57,11 +57,10 @@ test('重复打开项目通知可重新定位，切换报告前保护编辑内�
   await expect(project('Alpha')).toHaveAttribute('aria-pressed', 'true');
   await notice('二号日报');
   await expect(page.locator('.reports article')).toContainText('二号日报');
-  await page.getByRole('button', { name: '编辑', exact: true }).click();
   await page.locator('#report-body').fill('尚未保存的编辑');
   await notice('一号日报');
   await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
-  await expect(page.locator('#report-body')).toHaveValue('尚未保存的编辑');
+  await expect(page.locator('#report-body')).toContainText('尚未保存的编辑');
 });
 
 test('启动重试、窄屏导航、快捷新建与托盘日报', async ({ page }) => {

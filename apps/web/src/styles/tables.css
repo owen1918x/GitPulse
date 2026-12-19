@@ -1,33 +1,40 @@
 .scroll {
   overflow: auto;
 }
+
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--text-sm);
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
+
 td,
 th {
   padding: 9px 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
   text-align: left;
 }
+
 th {
-  font-size: 12px;
-  color: var(--muted);
-  background: var(--hover);
-  font-weight: 500;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
 }
+
 tr:last-child td {
   border-bottom: none;
 }
+
 tbody tr:hover {
-  background: var(--hover);
+  background: var(--color-background-secondary-soft);
 }
+
 pre,
 code {
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

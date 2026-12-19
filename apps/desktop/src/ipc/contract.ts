@@ -1,5 +1,32 @@
 export const desktopChannel = 'gitpulse:desktop';
+export const themeChannel = 'gitpulse:theme';
 export type WindowCommand = 'minimize' | 'toggleMaximize' | 'close';
+export type ThemeMode = 'system' | 'light' | 'dark';
+
+export interface WindowThemePayload {
+  mode: ThemeMode
+  opaque?: boolean
+  zoom?: number
+}
+
+export function parseThemePayload(value: unknown): Required<WindowThemePayload> {
+  if (
+    !value
+    || typeof value !== 'object'
+    || Object.keys(value).some(key => key !== 'mode' && key !== 'opaque' && key !== 'zoom')
+    || !('mode' in value)
+    || (value.mode !== 'system' && value.mode !== 'light' && value.mode !== 'dark')
+    || ('opaque' in value && typeof value.opaque !== 'boolean')
+    || ('zoom' in value && (typeof value.zoom !== 'number' || !(value.zoom >= 0.5 && value.zoom <= 2.5)))
+  ) {
+    throw new Error('无效主题参数');
+  }
+  return {
+    mode: value.mode,
+    opaque: 'opaque' in value && value.opaque === true,
+    zoom: 'zoom' in value && typeof value.zoom === 'number' ? value.zoom : 1,
+  };
+}
 
 export interface AppInfo {
   version: string

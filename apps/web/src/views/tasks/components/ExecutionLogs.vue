@@ -157,7 +157,7 @@ th,
 td {
   padding: 8px 6px;
   vertical-align: top;
-  border-bottom-color: var(--hairline);
+  border-bottom-color: var(--color-border-subtle);
   white-space: normal;
 }
 th {

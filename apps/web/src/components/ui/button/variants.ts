@@ -10,6 +10,7 @@ export const buttonVariants = cva(
         outline: 'btn',
         secondary: 'btn bg-[var(--hover)]!',
         ghost: 'icon',
+        quiet: 'icon quiet',
         link: 'link',
         destructive: 'btn text-[var(--danger)]!',
       },

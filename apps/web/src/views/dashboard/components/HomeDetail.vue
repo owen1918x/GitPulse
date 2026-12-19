@@ -4,6 +4,7 @@ import { Plus } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
+import { stripMarkdownToPlain } from '@/components/workspace/codemirror/frontmatter';
 import { openQuick } from '@/layouts/desktop';
 import { useDiscovery } from '@/stores/discovery';
 import { awaitingReview, syncFailed } from '@/utils/pending';
@@ -127,7 +128,7 @@ function short(date: string) {
         <Plus />
       </Button>
     </div>
-    <RouterLink v-for="note in notes" :key="note.id" class="note" to="/notes"><small>{{ note.time }}</small><span>{{ note.text }}</span></RouterLink>
+    <RouterLink v-for="note in notes" :key="note.id" class="note" to="/notes"><small>{{ note.time }}</small><span>{{ stripMarkdownToPlain(note.text) }}</span></RouterLink>
     <p v-if="!notes.length">
       今天还没有工作记录
     </p>

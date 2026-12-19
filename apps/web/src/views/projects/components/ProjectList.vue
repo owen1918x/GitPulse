@@ -114,7 +114,7 @@ function move(event: KeyboardEvent, direction: number) {
 article {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
 }
 .batch article {
   padding-left: 10px;

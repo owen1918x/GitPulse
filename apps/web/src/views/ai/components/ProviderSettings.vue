@@ -264,7 +264,7 @@ div.sources > button {
   gap: 14px;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   border-radius: 0;
   box-shadow: none;
   padding: 10px 8px;

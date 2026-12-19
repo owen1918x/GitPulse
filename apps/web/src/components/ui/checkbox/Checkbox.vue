@@ -26,26 +26,29 @@ const checked = defineModel<boolean | 'indeterminate'>();
 
 <style scoped>
 [data-slot='checkbox'] {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   min-height: 0;
   padding: 0;
-  border-radius: 4px;
-  border-color: color-mix(in srgb, var(--sub) 64%, var(--edge));
+  border-radius: var(--radius-xs);
+  border: 1px solid light-dark(var(--gray-fixed-200), var(--gray-fixed-500));
+  background: transparent;
+  transition:
+    background-color var(--transition-duration-basic) ease,
+    border-color var(--transition-duration-basic) ease;
 }
 [data-slot='checkbox']:not(:disabled):hover {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 10%, transparent);
+  border-color: var(--color-text-secondary);
 }
 [data-slot='checkbox']:is([data-state='checked'], [data-state='indeterminate']) {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: var(--surface);
+  background: var(--gray-900);
+  border-color: var(--gray-900);
+  color: var(--color-text-inverse);
 }
 [data-slot='checkbox'] svg {
   width: 13px;
   height: 13px;
-  stroke-width: 3;
+  stroke-width: 2.75;
 }
 [data-state='indeterminate'] .checked,
 [data-state='checked'] .partial {

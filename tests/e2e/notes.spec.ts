@@ -43,13 +43,13 @@ test('工作记录按日期分组，跨月搜索与编辑后保持键盘位置',
   await edit.first().press('ArrowDown');
   await expect(edit.nth(1)).toBeFocused();
   await edit.last().click();
-  const body = page.getByLabel('记录内容');
+  const body = page.getByRole('textbox', { name: '记录内容' });
   await expect(body).toBeFocused();
   await expect(body).toBeInViewport();
   await body.fill('补齐历史任务');
   await body.press('Escape');
   await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
-  await expect(body).toHaveValue('补齐历史任务');
+  await expect(body).toHaveText('补齐历史任务');
   await body.press('Control+Enter');
   await expect(page.getByText('补齐历史任务', { exact: true })).toBeVisible();
   await expect(edit.last()).toBeFocused();

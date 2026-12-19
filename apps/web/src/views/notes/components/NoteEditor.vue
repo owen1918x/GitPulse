@@ -2,9 +2,10 @@
 import type { Note } from '@gitpulse/shared';
 import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
-import { Button, SelectField, Textarea } from '@/components/ui';
+import { Button, SelectField } from '@/components/ui';
 import SuggestionInput from '@/components/ui/SuggestionInput.vue';
 import TimePicker from '@/components/ui/time-picker/TimePicker.vue';
+import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
 import WorkspaceDate from '@/components/WorkspaceDate.vue';
 import { noteCategories, noteProjects } from '@/views/notes/noteOptions';
 
@@ -13,6 +14,7 @@ const emit = defineEmits<{ save: [note: Note], cancel: [] }>();
 const { state } = useApp();
 const editing = defineModel<Note>();
 const form = ref<HTMLFormElement>();
+const editorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
 const valid = computed(() => !!editing.value?.text.trim() && !!editing.value.category.trim());
 const projects = computed(() => noteProjects(state.projects));
 
@@ -20,25 +22,12 @@ watch(form, (el) => {
   if (!el)
     return;
   el.scrollIntoView({ block: 'nearest' });
-  el.querySelector('textarea')?.focus({ preventScroll: true });
+  editorRef.value?.focus();
 }, { flush: 'post' });
 
 function submit() {
   if (!props.busy && editing.value && valid.value)
     emit('save', editing.value);
-}
-function shortcut(event: KeyboardEvent) {
-  if (event.isComposing || event.repeat || props.busy)
-    return;
-  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-    event.preventDefault();
-    form.value?.requestSubmit();
-  }
-  else if (event.key === 'Escape') {
-    event.preventDefault();
-    event.stopPropagation();
-    emit('cancel');
-  }
 }
 </script>
 
@@ -48,14 +37,18 @@ function shortcut(event: KeyboardEvent) {
       <h2>{{ editing.id ? '编辑记录' : '新建记录' }}</h2>
       <small v-if="editing.text.length >= 9000">{{ editing.text.length.toLocaleString('en-US') }} / 10,000</small>
     </header>
-    <Textarea
+    <LiveMarkdownEditor
+      ref="editorRef"
       v-model="editing.text"
+      preset="compact"
+      :read-only="busy"
+      :max-length="10000"
+      :projects="projects"
       aria-label="记录内容"
-      rows="3"
-      required
-      maxlength="10000"
-      placeholder="今天完成了什么？"
-      @keydown="shortcut"
+      placeholder="今天完成了什么？支持 Markdown 与 @ 选项目…"
+      @save="submit"
+      @cancel="emit('cancel')"
+      @select-project="editing && (editing.pid = $event)"
     />
     <div class="fields">
       <div>日期<WorkspaceDate v-model="editing.date" label="记录日期" required /></div>
@@ -76,7 +69,7 @@ function shortcut(event: KeyboardEvent) {
       /></label>
     </div>
     <footer>
-      <small>Ctrl / ⌘ + Enter 保存</small>
+      <small>Ctrl / ⌘ + Enter 保存 · @ 快速关联项目</small>
       <Button variant="outline" type="button" :disabled="busy" @click="emit('cancel')">
         取消
       </Button>
@@ -95,9 +88,9 @@ function shortcut(event: KeyboardEvent) {
   gap: 12px;
   margin-bottom: 20px;
   padding: 16px;
-  background: var(--side);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--color-token-bg-fog);
+  border: var(--border-hairline-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
   scroll-margin-block: 16px;
 }
 header,
@@ -108,20 +101,13 @@ footer {
 }
 h2 {
   flex: 1;
-  font-size: 14px;
+  font-size: var(--text-base);
+  margin: 0;
 }
 small {
-  color: var(--sub);
-  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
   margin-right: auto;
-}
-.editor textarea {
-  padding: 10px 12px;
-  font-size: 14px;
-  line-height: 1.75;
-  min-height: 80px;
-  max-height: max(120px, 35vh);
-  background: var(--paper);
 }
 .fields {
   display: grid;
@@ -133,13 +119,13 @@ small {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 5px;
-  font-size: 12px;
-  color: var(--sub);
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
 }
 .fields :deep([role='combobox']) {
   min-width: 0;
   width: 100%;
-  color: var(--ink);
+  color: var(--color-text);
 }
 footer {
   justify-content: flex-end;
@@ -160,24 +146,9 @@ footer {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-height: 710px) {
-  .editor {
-    padding: 12px;
-    gap: 9px;
-  }
-  .editor textarea {
-    height: 80px;
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .editor {
-    animation: reveal 0.16s ease-out;
-  }
-  @keyframes reveal {
-    from {
-      opacity: 0;
-      transform: translateY(-4px);
-    }
+    animation: rise 160ms var(--cubic-enter);
   }
 }
 </style>

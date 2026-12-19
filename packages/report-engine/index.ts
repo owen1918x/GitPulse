@@ -139,7 +139,7 @@ export function createReport(
       notes
         .map(
           n =>
-            `- ${from !== to ? `${n.date} ` : ''}${n.time} · ${n.pid ? `${name(n.pid)} · ` : ''}${n.category} · ${n.text}`,
+            `- ${from !== to ? `${n.date} ` : ''}${n.time} · ${n.pid ? `${name(n.pid)} · ` : ''}${n.category} · ${n.text.replace(/\r?\n/g, '\n  ')}`,
         )
         .join('\n'),
     );

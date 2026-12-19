@@ -148,7 +148,7 @@ async function authorize(p: Project, change: Pick<Project, 'ai' | 'deep'>) {
   gap: 18px;
   min-height: 44px;
   padding: 4px 8px;
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
   font-size: 13px;
 }
 .projects li:first-child {

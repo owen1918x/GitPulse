@@ -3,133 +3,187 @@ button,
 input,
 select,
 textarea {
-  border: 1px solid var(--edge);
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: var(--control-radius);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: var(--radius-md);
   min-height: var(--control);
-  padding: 5px 11px;
+  padding: 4px 10px;
   font: inherit;
   font-variant-numeric: tabular-nums;
-  font-size: 13px;
+  font-size: var(--text-sm);
   max-width: 100%;
 }
+
 input,
 select,
 textarea {
   min-width: 0;
   outline: none;
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
 }
+
 input:not(:disabled, :focus, [type='checkbox'], [type='radio']):hover,
 textarea:not(:disabled, :focus):hover {
-  border-color: color-mix(in srgb, var(--edge) 60%, var(--sub));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 26%, transparent);
 }
+
+/* Suppress Chromium autofill yellow/blue background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--color-text);
+  transition: background-color 0s 50000s !important;
+}
+
 :is(input, textarea)[aria-invalid='true'] {
-  border-color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--color-text-danger);
 }
+
 input::placeholder,
 textarea::placeholder {
-  color: var(--sub);
+  color: var(--color-text-tertiary);
   opacity: 1;
 }
+
 textarea {
   width: 100%;
   min-height: 95px;
   resize: vertical;
+  padding: 8px 11px;
 }
+
 input:focus,
 select:focus,
-textarea:focus,
-button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
+textarea:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 50%, transparent);
 }
+
+button:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
 input:is([type='checkbox'], [type='radio']) {
   min-height: 0;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   padding: 0;
-  accent-color: var(--blue);
+  box-shadow: none;
+  accent-color: var(--color-background-primary-solid);
   vertical-align: middle;
   flex-shrink: 0;
 }
+
 select,
 button,
 .btn {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
 }
+
 button,
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  transition:
-    background 0.11s,
-    color 0.11s,
-    border-color 0.11s,
-    transform 110ms var(--ease-out);
-  font-weight: 500;
+  gap: 6px;
+  border-color: var(--color-border-strong);
+  font-weight: var(--font-weight-medium);
   vertical-align: middle;
+  transition:
+    background-color var(--transition-duration-basic) var(--cubic-enter),
+    color var(--transition-duration-basic) var(--cubic-enter),
+    border-color var(--transition-duration-basic) var(--cubic-enter),
+    transform 100ms var(--cubic-enter);
 }
+
 button svg,
 .btn svg {
   width: 16px;
   height: 16px;
 }
+
 button:not(:disabled):hover,
 .btn:hover {
-  background: var(--hover);
-  border-color: color-mix(in srgb, var(--line) 60%, var(--muted));
+  background: var(--color-background-secondary-ghost-hover);
+  border-color: var(--color-border-strong);
 }
+
 button:disabled,
 .disabled {
-  opacity: 0.58;
+  opacity: 0.48;
   cursor: not-allowed;
 }
+
+/* ChatGPT subtle press scale without vertical layout jump */
 button:not(:disabled):active {
-  transform: translateY(1px);
-  transition-duration: 90ms;
+  transform: scale(0.985);
+  transition-duration: 80ms;
 }
+
+/* High-contrast monochrome primary button (Light #1a1c1f / Dark #dfdfdf) */
 .primary,
 .primary:not(:disabled):hover {
-  background: var(--brand);
-  border-color: #494fb3;
-  color: white;
-  box-shadow: 0 1px 2px #0f172a14;
+  background: var(--color-background-primary-solid);
+  border-color: transparent;
+  color: var(--color-text-primary-solid);
+  box-shadow: var(--shadow-sm);
 }
+
 .primary:not(:disabled):hover {
-  background: #484eb3;
+  background: var(--color-background-primary-solid-hover);
 }
+
+.primary:not(:disabled):active {
+  background: var(--color-background-primary-solid-active);
+}
+
 .icon,
 .link {
   border-color: transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--color-text-secondary);
   padding: 5px;
   position: relative;
 }
+
 .icon {
   width: var(--control);
   min-height: var(--control);
 }
+
+.icon.quiet {
+  width: auto;
+  padding-inline: 8px;
+  gap: 4px;
+}
+
 .icon svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
 }
+
 .link {
-  color: var(--blue);
+  color: var(--color-text-info);
+  cursor: pointer;
 }
+
 button.icon:hover,
 button.link:hover {
   border-color: transparent;
 }
+
 .danger {
-  color: var(--danger);
+  color: var(--color-text-danger);
 }
+
 label {
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
+
 label:has(> input[type='checkbox']) {
   display: inline-flex;
   align-items: center;

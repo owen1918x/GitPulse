@@ -14,7 +14,7 @@ async function until(win: BrowserWindow, expression: string, failure: string) {
 
 // Only invoked by --smoke-test in an isolated fixture profile. All scripts are constants.
 export async function verifyWindows(windows: ReturnType<typeof createWindows>) {
-  const selectors = { main: 'main h1', quick: '.quick-note textarea', tray: '.tray-panel' };
+  const selectors = { main: 'main h1', quick: '.quick-note .cm-content', tray: '.tray-panel' };
   for (const role of ['main', 'quick', 'tray'] as const) {
     const win = await windows.open(role, false);
     if (win.isVisible())
@@ -54,9 +54,9 @@ export async function verifyWindows(windows: ReturnType<typeof createWindows>) {
   const tray = await windows.open('tray', false);
   const closed = new Promise<void>(resolve => quick.once('close', () => resolve()));
   await quick.webContents.executeJavaScript(`(()=>{
-  const field=document.querySelector('.quick-note textarea')
-  field.value='GitPulse smoke note'
-  field.dispatchEvent(new Event('input',{bubbles:true}))
+  const field=document.querySelector('.quick-note .cm-content')
+  field.focus()
+  document.execCommand('insertText',false,'GitPulse smoke note')
  })()`);
   await until(
     quick,
@@ -64,7 +64,7 @@ export async function verifyWindows(windows: ReturnType<typeof createWindows>) {
     '快速记录未响应输入',
   );
   await quick.webContents.executeJavaScript(`(()=>{
-  const field=document.querySelector('.quick-note textarea')
+  const field=document.querySelector('.quick-note .cm-content')
   field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))
  })()`);
   await until(

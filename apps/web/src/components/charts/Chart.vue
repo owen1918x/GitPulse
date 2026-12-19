@@ -89,12 +89,12 @@ const { draw } = useChart(host, (Chart, container) => {
     y: { title: false, labelFill: ink, gridStroke: token('--line'), gridLineDash: [3, 4] },
   };
   const colors = [
-    getComputedStyle(document.documentElement).getPropertyValue('--blue').trim(),
-    '#6689da',
-    '#eab45c',
-    '#a08ada',
-    '#e18478',
-    '#47aec0',
+    token('--data-color-series-1') || '#0285ff',
+    token('--data-color-series-2') || '#924ff7',
+    token('--data-color-series-3') || '#00a240',
+    token('--data-color-series-4') || '#ffc300',
+    token('--data-color-series-5') || '#fb6a22',
+    token('--blue-200') || '#66b5ff',
   ];
   if (props.prior?.length && (props.type === 'bar' || props.type === 'line')) {
     const mark = props.prior.length === 1 ? chart.point() : chart.line();
@@ -145,7 +145,7 @@ const { draw } = useChart(host, (Chart, container) => {
       .data(data)
       .encode('x', 'key')
       .encode('y', 'value')
-      .style('fill', 'l(90) 0:rgba(75,96,219,0.24) 1:rgba(75,96,219,0.01)');
+      .style('fill', 'l(90) 0:rgba(2,133,255,0.22) 1:rgba(2,133,255,0.01)');
     chart
       .line()
       .tooltip(tooltip)

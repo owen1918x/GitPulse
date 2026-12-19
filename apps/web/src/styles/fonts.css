@@ -1,0 +1,91 @@
+/* Static faces cover weight ranges so the 430 UI weight resolves to Regular instead of rounding up to Medium. */
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../assets/fonts/OpenAISans-Regular.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 1 449;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../assets/fonts/OpenAISans-Medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 450 549;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans';
+  src: url('../assets/fonts/OpenAISans-Semibold.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 550 1000;
+  font-display: swap;
+}
+
+/* HarmonyOS Sans License: files must stay unmodified (no subsetting or re-encoding). */
+@font-face {
+  font-family: 'HarmonyOS Sans SC';
+  src: url('../assets/fonts/HarmonyOS_Sans_SC_Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 1 449;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'HarmonyOS Sans SC';
+  src: url('../assets/fonts/HarmonyOS_Sans_SC_Medium.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 450 549;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'HarmonyOS Sans SC';
+  src: url('../assets/fonts/HarmonyOS_Sans_SC_Bold.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 550 1000;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans Fallback';
+  src: local('Arial');
+  size-adjust: 103.185%;
+  ascent-override: 92.2614%;
+  descent-override: 23.3561%;
+  line-gap-override: 0%;
+  font-style: normal;
+  font-weight: 1 449;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF,
+    U+25A0-25FF, U+FB00-FB06, U+FE00-FE0F, U+FFFD;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans Fallback';
+  src: local('Arial');
+  size-adjust: 103.634%;
+  ascent-override: 91.862%;
+  descent-override: 23.255%;
+  line-gap-override: 0%;
+  font-style: normal;
+  font-weight: 450 549;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF,
+    U+25A0-25FF, U+FB00-FB06, U+FE00-FE0F, U+FFFD;
+}
+
+@font-face {
+  font-family: 'OpenAI Sans Fallback';
+  src: local('Arial Bold');
+  size-adjust: 97.2956%;
+  ascent-override: 97.8461%;
+  descent-override: 24.7699%;
+  line-gap-override: 0%;
+  font-style: normal;
+  font-weight: 550 1000;
+  unicode-range:
+    U+0000-036F, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-214F, U+2190-21FF, U+2200-22FF,
+    U+25A0-25FF, U+FB00-FB06, U+FE00-FE0F, U+FFFD;
+}

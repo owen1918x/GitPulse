@@ -26,7 +26,7 @@ test('AI 缺少项目授权时状态栏提示需处理并直达授权', async ({
     await route.fulfill({ response, json: { ...state, projects, config: { ...state.config, providers: [service], provider: service.id, onboard: true } } });
   });
   await page.goto('/notes');
-  const status = page.locator('footer.status').getByRole('link', { name: 'AI 需处理' });
+  const status = page.locator('.sidebar-status-capsule').getByRole('link', { name: 'AI 需处理' });
   await status.click();
   await expect(page.getByRole('button', { name: '数据与隐私', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('还差 1 步就能用 AI 生成报告')).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createDesktopBridge, desktopChannel } from '../../apps/desktop/src/ipc/contract';
+import { createDesktopBridge, desktopChannel, parseThemePayload } from '../../apps/desktop/src/ipc/contract';
 import { createDesktopHandler } from '../../apps/desktop/src/ipc/handler';
 
 const entry = 'file:///GitPulse/index.html';
@@ -57,4 +57,11 @@ it('拒绝未授权命令、多余参数和无效响应', async () => {
   expect(() => handle(event, 'close', 1)).toThrow();
   expect(target.close).not.toHaveBeenCalled();
   await expect(createDesktopBridge(async () => null).getAppInfo()).rejects.toThrow();
+});
+
+it('主题同步只接受已知字段与合法取值', () => {
+  expect(parseThemePayload({ mode: 'dark' })).toEqual({ mode: 'dark', opaque: false, zoom: 1 });
+  expect(parseThemePayload({ mode: 'system', opaque: true, zoom: 1.25 })).toEqual({ mode: 'system', opaque: true, zoom: 1.25 });
+  for (const value of [null, 'dark', {}, { mode: 'blue' }, { mode: 'light', opaque: 'yes' }, { mode: 'light', zoom: 9 }, { mode: 'light', zoom: Number.NaN }, { mode: 'light', extra: 1 }])
+    expect(() => parseThemePayload(value)).toThrow('无效主题参数');
 });

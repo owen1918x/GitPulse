@@ -1,0 +1,1063 @@
+<script setup lang="ts">
+import type {
+  BinaryFileMetadata,
+  BlameResponse,
+  DiffComparisonTarget,
+  DiffRefsResponse,
+  DiffSummaryResponse,
+  FileDiffResponse,
+  TextFilePayload,
+} from '@gitpulse/shared';
+import type { FileViewMode } from '@/stores/workspaceEditor';
+import { onKeyStroke, useWindowSize } from '@vueuse/core';
+import {
+  Copy,
+  FileWarning,
+  FolderOpen,
+  GitCompareArrows,
+  History,
+  Lock,
+  PanelRight,
+  RefreshCw,
+  Save,
+} from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import {
+  fetchDiffRefs,
+  fetchDiffSummary,
+  fetchFileBlame,
+  fetchFileContent,
+  fetchFileDiff,
+  rawFileUrl,
+  SaveFileConflictError,
+  saveFileContent,
+} from '@/api/workspace';
+import { useApp } from '@/client';
+import {
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  SegmentedControl,
+} from '@/components/ui';
+import CodeFileEditor from '@/components/workspace/CodeFileEditor.vue';
+import ConflictReviewBanner from '@/components/workspace/ConflictReviewBanner.vue';
+import DiffComparisonBar from '@/components/workspace/DiffComparisonBar.vue';
+import EditorTabBar from '@/components/workspace/EditorTabBar.vue';
+import FileDiffViewer from '@/components/workspace/FileDiffViewer.vue';
+import GitBlameOverlay from '@/components/workspace/GitBlameOverlay.vue';
+import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
+import MarkdownReadonlyView from '@/components/workspace/MarkdownReadonlyView.vue';
+import ProjectFileTree from '@/components/workspace/ProjectFileTree.vue';
+import { fileTreeHidden, sidebarCollapsed } from '@/layouts/desktop';
+import { confirm as confirmAction } from '@/services/dialog';
+import { notify } from '@/services/notify';
+import {
+
+  isImagePath,
+  isMarkdownPath,
+  useWorkspaceEditorStore,
+} from '@/stores/workspaceEditor';
+
+const { state } = useApp();
+const route = useRoute();
+const router = useRouter();
+const store = useWorkspaceEditorStore();
+const { width: viewportWidth } = useWindowSize();
+
+const mdEditorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
+const codeEditorRef = ref<InstanceType<typeof CodeFileEditor>>();
+
+const activeProjects = computed(() => state.projects);
+
+const currentProjectId = computed<string>({
+  get() {
+    if (store.activeProjectId && activeProjects.value.some(p => p.id === store.activeProjectId))
+      return store.activeProjectId;
+    return activeProjects.value[0]?.id ?? '';
+  },
+  set(id: string) {
+    if (id)
+      store.setActiveProject(id);
+  },
+});
+
+const currentProject = computed(() =>
+  activeProjects.value.find(p => p.id === currentProjectId.value) ?? null,
+);
+
+const treeState = computed(() =>
+  currentProjectId.value ? store.ensureTreeState(currentProjectId.value) : null,
+);
+
+const activeTab = computed(() => store.activeTab);
+const projectTabs = computed(() =>
+  store.tabs.filter(t => t.projectId === currentProjectId.value),
+);
+
+// Per-tab ephemeral runtime state (loading, errors, binary metadata, save conflict)
+const loadingTabs = reactive<Record<string, boolean>>({});
+const errorTabs = reactive<Record<string, string | null>>({});
+const binaryTabs = reactive<Record<string, BinaryFileMetadata | null>>({});
+const conflicts = reactive<Record<string, TextFilePayload | null>>({});
+const saving = ref(false);
+
+// Project-level Git diff refs & summary
+const diffRefs = ref<DiffRefsResponse | null>(null);
+const diffSummary = ref<DiffSummaryResponse | null>(null);
+const diffSummaryLoading = ref(false);
+
+// Active tab diff & blame state
+const activeDiff = ref<FileDiffResponse | null>(null);
+const activeDiffLoading = ref(false);
+const activeDiffError = ref<string | null>(null);
+
+const blameOpen = ref(false);
+const blameData = ref<BlameResponse | null>(null);
+const blameLoading = ref(false);
+const blameError = ref<string | null>(null);
+
+// Dirty-tab close confirmation dialog
+const pendingCloseTabId = ref<string | null>(null);
+const pendingCloseTab = computed(() =>
+  pendingCloseTabId.value ? store.tabs.find(t => t.tabId === pendingCloseTabId.value) ?? null : null,
+);
+
+const markdownModes: { label: string, value: FileViewMode }[] = [
+  { label: '预览', value: 'preview' },
+  { label: '源码', value: 'source' },
+  { label: '分屏', value: 'split' },
+];
+
+const activeMarkdownMode = computed<FileViewMode>({
+  get: () => activeTab.value?.fileMode ?? 'preview',
+  set(mode) {
+    if (activeTab.value)
+      store.setFileMode(activeTab.value.tabId, mode);
+  },
+});
+
+const activeDraft = computed<string>({
+  get: () => activeTab.value?.draftContent ?? '',
+  set(val) {
+    if (activeTab.value)
+      store.updateDraft(activeTab.value.tabId, val);
+  },
+});
+
+const activeBinary = computed(() =>
+  activeTab.value ? binaryTabs[activeTab.value.tabId] ?? null : null,
+);
+
+const activeConflict = computed(() =>
+  activeTab.value ? conflicts[activeTab.value.tabId] ?? null : null,
+);
+
+const breadcrumbs = computed(() =>
+  activeTab.value ? activeTab.value.path.split('/').filter(Boolean) : [],
+);
+
+// Abort controllers for race-free loading
+let contentCtrl: AbortController | null = null;
+let diffCtrl: AbortController | null = null;
+let summaryCtrl: AbortController | null = null;
+let blameCtrl: AbortController | null = null;
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024)
+    return `${bytes} B`;
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+async function loadProjectGitState(projectId: string) {
+  if (!projectId) {
+    diffRefs.value = null;
+    diffSummary.value = null;
+    return;
+  }
+  summaryCtrl?.abort();
+  const ctrl = new AbortController();
+  summaryCtrl = ctrl;
+  diffSummaryLoading.value = true;
+  const ts = store.ensureTreeState(projectId);
+
+  try {
+    const [refs, summary] = await Promise.all([
+      fetchDiffRefs(projectId, ctrl.signal).catch(() => null),
+      fetchDiffSummary(projectId, ts.diffTarget, ctrl.signal).catch(() => null),
+    ]);
+    if (ctrl.signal.aborted)
+      return;
+    diffRefs.value = refs;
+    diffSummary.value = summary;
+  }
+  finally {
+    if (!ctrl.signal.aborted)
+      diffSummaryLoading.value = false;
+  }
+}
+
+async function refreshDiffSummaryOnly(projectId: string) {
+  if (!projectId)
+    return;
+  summaryCtrl?.abort();
+  const ctrl = new AbortController();
+  summaryCtrl = ctrl;
+  diffSummaryLoading.value = true;
+  const ts = store.ensureTreeState(projectId);
+  try {
+    const summary = await fetchDiffSummary(projectId, ts.diffTarget, ctrl.signal);
+    if (!ctrl.signal.aborted)
+      diffSummary.value = summary;
+  }
+  catch {}
+  finally {
+    if (!ctrl.signal.aborted)
+      diffSummaryLoading.value = false;
+  }
+}
+
+async function loadTabFile(tabId: string, forceReload = false) {
+  const tab = store.tabs.find(t => t.tabId === tabId);
+  if (!tab)
+    return;
+  if (!forceReload && (tab.baseContent !== null || binaryTabs[tabId]))
+    return;
+
+  contentCtrl?.abort();
+  const ctrl = new AbortController();
+  contentCtrl = ctrl;
+  loadingTabs[tabId] = true;
+  errorTabs[tabId] = null;
+
+  try {
+    const res = await fetchFileContent(tab.projectId, tab.path, ctrl.signal);
+    if (ctrl.signal.aborted)
+      return;
+    if (res.isBinary) {
+      binaryTabs[tabId] = res;
+    }
+    else {
+      binaryTabs[tabId] = null;
+      store.hydrateLoadedFile(tabId, res, forceReload);
+    }
+  }
+  catch (err) {
+    if (ctrl.signal.aborted)
+      return;
+    errorTabs[tabId] = err instanceof Error ? err.message : '读取文件失败';
+  }
+  finally {
+    if (!ctrl.signal.aborted)
+      loadingTabs[tabId] = false;
+  }
+}
+
+async function loadActiveFileDiff() {
+  const tab = activeTab.value;
+  const ts = treeState.value;
+  if (!tab || !ts || !tab.showChanges) {
+    activeDiff.value = null;
+    activeDiffError.value = null;
+    return;
+  }
+  diffCtrl?.abort();
+  const ctrl = new AbortController();
+  diffCtrl = ctrl;
+  activeDiffLoading.value = true;
+  activeDiffError.value = null;
+
+  try {
+    const res = await fetchFileDiff(tab.projectId, tab.path, ts.diffTarget, ctrl.signal);
+    if (!ctrl.signal.aborted)
+      activeDiff.value = res;
+  }
+  catch (err) {
+    if (!ctrl.signal.aborted)
+      activeDiffError.value = err instanceof Error ? err.message : '获取文件差异失败';
+  }
+  finally {
+    if (!ctrl.signal.aborted)
+      activeDiffLoading.value = false;
+  }
+}
+
+async function loadActiveBlame() {
+  const tab = activeTab.value;
+  if (!tab || !blameOpen.value) {
+    blameData.value = null;
+    blameError.value = null;
+    return;
+  }
+  blameCtrl?.abort();
+  const ctrl = new AbortController();
+  blameCtrl = ctrl;
+  blameLoading.value = true;
+  blameError.value = null;
+
+  try {
+    const res = await fetchFileBlame(tab.projectId, tab.path, ctrl.signal);
+    if (!ctrl.signal.aborted)
+      blameData.value = res;
+  }
+  catch (err) {
+    if (!ctrl.signal.aborted)
+      blameError.value = err instanceof Error ? err.message : '读取 Git Blame 失败';
+  }
+  finally {
+    if (!ctrl.signal.aborted)
+      blameLoading.value = false;
+  }
+}
+
+async function saveActiveTab(force = false) {
+  const tab = activeTab.value;
+  if (saving.value || !tab || tab.readonly || activeBinary.value || tab.draftContent === null)
+    return;
+  if (!tab.isDirty && !force)
+    return;
+
+  saving.value = true;
+  try {
+    const res = await saveFileContent(tab.projectId, {
+      path: tab.path,
+      content: tab.draftContent,
+      expectedMtimeMs: force ? undefined : (tab.baseMtimeMs ?? undefined),
+      eol: tab.eol,
+      hasUtf8Bom: tab.hasUtf8Bom,
+      force,
+    });
+    conflicts[tab.tabId] = null;
+    store.markSaved(tab.tabId, tab.draftContent, res.mtimeMs);
+    notify(`已保存 ${tab.path}`);
+    void refreshDiffSummaryOnly(tab.projectId);
+    if (tab.showChanges)
+      void loadActiveFileDiff();
+  }
+  catch (err) {
+    if (err instanceof SaveFileConflictError) {
+      if (err.diskSnapshot)
+        conflicts[tab.tabId] = err.diskSnapshot;
+      notify('文件已被外部修改，请先核对冲突差异', 'error');
+    }
+    else {
+      notify(err instanceof Error ? err.message : '保存失败', 'error');
+    }
+  }
+  finally {
+    saving.value = false;
+  }
+}
+
+async function adoptDiskConflict() {
+  const tab = activeTab.value;
+  const snap = tab ? conflicts[tab.tabId] : null;
+  if (!tab || !snap)
+    return;
+  if (!(await confirmAction('本地未保存的修改将被丢弃，改为显示磁盘上的最新内容。', '采用磁盘版本？', '丢弃本地修改', true)))
+    return;
+  store.hydrateLoadedFile(tab.tabId, snap, true);
+  conflicts[tab.tabId] = null;
+  notify('已采用磁盘最新版本');
+}
+
+function handleOpenFile(payload: { path: string, isPreview: boolean, showChanges?: boolean }) {
+  if (!currentProjectId.value)
+    return;
+  const tab = store.openFile(currentProjectId.value, payload.path, {
+    isPreview: payload.isPreview,
+    showChanges: payload.showChanges,
+  });
+  void loadTabFile(tab.tabId);
+}
+
+function resolveRelativeLink(href: string): string | null {
+  const tab = activeTab.value;
+  if (!tab)
+    return null;
+  const cleanHref = href.split('#')[0].split('?')[0].trim();
+  if (!cleanHref)
+    return null;
+  const dir = tab.path.includes('/') ? tab.path.slice(0, tab.path.lastIndexOf('/')) : '';
+  const combined = cleanHref.startsWith('/') ? cleanHref.slice(1) : (dir ? `${dir}/${cleanHref}` : cleanHref);
+  const parts: string[] = [];
+  for (const seg of combined.split('/')) {
+    if (!seg || seg === '.')
+      continue;
+    if (seg === '..') {
+      if (!parts.length)
+        return null;
+      parts.pop();
+    }
+    else {
+      parts.push(seg);
+    }
+  }
+  return parts.length ? parts.join('/') : null;
+}
+
+function onOpenFileLink(href: string) {
+  const target = resolveRelativeLink(href);
+  if (!target || !currentProjectId.value)
+    return;
+  handleOpenFile({ path: target, isPreview: true });
+}
+
+function requestCloseTab(tabId: string) {
+  const tab = store.tabs.find(t => t.tabId === tabId);
+  if (!tab)
+    return;
+  if (tab.isDirty) {
+    pendingCloseTabId.value = tabId;
+    return;
+  }
+  finalizeCloseTab(tabId);
+}
+
+function finalizeCloseTab(tabId: string) {
+  delete loadingTabs[tabId];
+  delete errorTabs[tabId];
+  delete binaryTabs[tabId];
+  delete conflicts[tabId];
+  store.closeTab(tabId);
+  pendingCloseTabId.value = null;
+}
+
+async function saveAndClosePending() {
+  const id = pendingCloseTabId.value;
+  if (!id)
+    return;
+  store.activeTabId = id;
+  await saveActiveTab(false);
+  const tab = store.tabs.find(t => t.tabId === id);
+  if (tab && !tab.isDirty)
+    finalizeCloseTab(id);
+}
+
+function toggleShowChanges() {
+  if (!activeTab.value)
+    return;
+  activeTab.value.showChanges = !activeTab.value.showChanges;
+}
+
+function updateDiffTarget(next: DiffComparisonTarget) {
+  if (!treeState.value || !currentProjectId.value)
+    return;
+  treeState.value.diffTarget = next;
+  void refreshDiffSummaryOnly(currentProjectId.value);
+  if (activeTab.value?.showChanges)
+    void loadActiveFileDiff();
+}
+
+async function revealLine(line: number) {
+  const tab = activeTab.value;
+  if (!tab)
+    return;
+  const markdownPreview = isMarkdownPath(tab.path) && tab.fileMode === 'preview';
+  if (!markdownPreview) {
+    tab.lineToReveal = line;
+    tab.showChanges = false;
+    return;
+  }
+  if (tab.showChanges) {
+    tab.showChanges = false;
+    await nextTick();
+  }
+  mdEditorRef.value?.revealLine(line);
+}
+
+async function copyActivePath() {
+  if (!activeTab.value)
+    return;
+  try {
+    await navigator.clipboard.writeText(activeTab.value.path);
+    notify('相对路径已复制');
+  }
+  catch {
+    notify('复制失败', 'error');
+  }
+}
+
+// Route query sync (?project=...&file=...&diff=1)
+watch(
+  [() => route.query, activeProjects],
+  ([query, list]) => {
+    if (!list.length)
+      return;
+    const qProject = typeof query.project === 'string' ? query.project : '';
+    if (qProject && list.some(p => p.id === qProject)) {
+      if (store.activeProjectId !== qProject)
+        store.setActiveProject(qProject);
+    }
+    else if (!store.activeProjectId || !list.some(p => p.id === store.activeProjectId)) {
+      store.setActiveProject(list[0].id);
+    }
+    const qFile = typeof query.file === 'string' ? query.file : '';
+    if (qFile && currentProjectId.value) {
+      const tab = store.openFile(currentProjectId.value, qFile, {
+        isPreview: false,
+        showChanges: query.diff === '1',
+      });
+      void loadTabFile(tab.tabId);
+      // Consume one-shot query params cleanly
+      void router.replace({ path: '/files', query: { project: currentProjectId.value } });
+    }
+  },
+  { immediate: true },
+);
+
+watch(currentProjectId, (id) => {
+  void loadProjectGitState(id);
+}, { immediate: true });
+
+watch(
+  () => activeTab.value?.tabId,
+  (tabId) => {
+    if (tabId)
+      void loadTabFile(tabId);
+    if (activeTab.value?.showChanges)
+      void loadActiveFileDiff();
+    else
+      activeDiff.value = null;
+    if (blameOpen.value)
+      void loadActiveBlame();
+  },
+  { immediate: true },
+);
+
+watch(
+  () => activeTab.value?.showChanges,
+  (show) => {
+    if (show) {
+      void loadActiveFileDiff();
+      if (viewportWidth.value < 1440 && !sidebarCollapsed.value)
+        sidebarCollapsed.value = true;
+    }
+    else {
+      activeDiff.value = null;
+    }
+  },
+);
+
+watch(
+  () => activeTab.value?.fileMode,
+  (mode) => {
+    if (mode === 'split' && viewportWidth.value < 1440 && !sidebarCollapsed.value)
+      sidebarCollapsed.value = true;
+  },
+);
+
+watch(blameOpen, (open) => {
+  if (open)
+    void loadActiveBlame();
+  else
+    blameData.value = null;
+});
+
+// Page-level Ctrl/Cmd+S & Ctrl/Cmd+W shortcuts
+onKeyStroke(['s', 'S'], (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented)
+    return;
+  if (!activeTab.value)
+    return;
+  e.preventDefault();
+  void saveActiveTab(false);
+});
+
+onKeyStroke(['w', 'W'], (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey)
+    return;
+  if (!activeTab.value)
+    return;
+  e.preventDefault();
+  requestCloseTab(activeTab.value.tabId);
+});
+
+onBeforeUnmount(() => {
+  contentCtrl?.abort();
+  diffCtrl?.abort();
+  summaryCtrl?.abort();
+  blameCtrl?.abort();
+});
+</script>
+
+<template>
+  <section class="desktop-page workspace-page" aria-label="项目文件">
+    <!-- Empty state when no active projects exist -->
+    <div v-if="!activeProjects.length" class="workspace-empty">
+      <FolderOpen :size="36" class="empty-icon" />
+      <h2>尚未添加本地项目仓库</h2>
+      <p class="muted">
+        请先在「项目管理」中导入本地 Git 仓库，随后即可在此浏览文件树、在线编辑代码与 Markdown 文档并对比 Git 差异。
+      </p>
+      <Button variant="default" @click="router.push('/projects')">
+        前往项目管理
+      </Button>
+    </div>
+
+    <div v-else class="workspace-body">
+      <!-- Center Content Area (Tabs + Toolbar + Editor/Markdown/Diff) -->
+      <div class="editor-column">
+        <EditorTabBar
+          :tabs="projectTabs"
+          :active-tab-id="activeTab?.tabId ?? null"
+          @select="store.activeTabId = $event"
+          @pin="store.pinTab($event)"
+          @close="requestCloseTab($event)"
+        />
+
+        <!-- Active File Breadcrumb & Action Bar -->
+        <div v-if="activeTab" class="editor-action-bar">
+          <div class="breadcrumbs" :title="activeTab.path">
+            <template v-for="(seg, idx) in breadcrumbs" :key="`${seg}-${idx}`">
+              <span v-if="idx > 0" class="crumb-sep">/</span>
+              <span :class="{ 'crumb-leaf': idx === breadcrumbs.length - 1 }">{{ seg }}</span>
+            </template>
+            <span v-if="activeTab.readonly" class="meta-pill">
+              <Lock :size="11" />只读
+            </span>
+            <span v-if="!activeBinary && activeTab.baseContent !== null" class="meta-pill">
+              {{ activeTab.eol.toUpperCase() }}{{ activeTab.hasUtf8Bom ? ' · BOM' : '' }}
+            </span>
+          </div>
+
+          <div class="bar-controls">
+            <SegmentedControl
+              v-if="isMarkdownPath(activeTab.path) && !activeTab.showChanges && !activeBinary"
+              v-model="activeMarkdownMode"
+              :options="markdownModes"
+              aria-label="Markdown 视图模式"
+            />
+
+            <Button
+              variant="quiet"
+              size="sm"
+              :aria-pressed="activeTab.showChanges"
+              title="切换 Git 差异视图"
+              @click="toggleShowChanges"
+            >
+              <GitCompareArrows :size="14" />显示变更
+            </Button>
+
+            <Button
+              v-if="!activeBinary"
+              variant="quiet"
+              size="sm"
+              :aria-pressed="blameOpen"
+              title="查看 Git Blame 归属"
+              @click="blameOpen = !blameOpen"
+            >
+              <History :size="14" />Blame
+            </Button>
+
+            <Button
+              v-if="!activeBinary && !activeTab.readonly"
+              :variant="activeTab.isDirty ? 'default' : 'outline'"
+              size="sm"
+              :disabled="!activeTab.isDirty || saving"
+              title="保存更改 (Ctrl/Cmd+S)"
+              @click="saveActiveTab(false)"
+            >
+              <Save :size="13" />{{ saving ? '保存中…' : '保存' }}
+            </Button>
+
+            <Button variant="ghost" size="sm" title="复制相对路径" @click="copyActivePath">
+              <Copy :size="13" />
+            </Button>
+
+            <Button
+              v-if="fileTreeHidden"
+              variant="ghost"
+              size="sm"
+              title="展开右侧文件树 (Ctrl/Cmd+B)"
+              @click="fileTreeHidden = false"
+            >
+              <PanelRight :size="14" />
+            </Button>
+          </div>
+        </div>
+
+        <!-- Conflict Review Banner on 409 External Modification -->
+        <ConflictReviewBanner
+          v-if="activeTab && activeConflict && activeTab.draftContent !== null"
+          :filename="activeTab.path"
+          :local-content="activeTab.draftContent"
+          :disk-snapshot="activeConflict"
+          :saving="saving"
+          @adopt-disk="adoptDiskConflict"
+          @overwrite-disk="saveActiveTab(true)"
+          @dismiss="conflicts[activeTab.tabId] = null"
+        />
+
+        <!-- Diff Comparison Target Bar -->
+        <DiffComparisonBar
+          v-if="activeTab?.showChanges && treeState"
+          :target="treeState.diffTarget"
+          :refs-data="diffRefs"
+          :loading="activeDiffLoading"
+          @update:target="updateDiffTarget"
+          @refresh="loadActiveFileDiff"
+        />
+
+        <!-- Main Viewer / Editor Surface -->
+        <div class="editor-stage">
+          <!-- No file selected -->
+          <div v-if="!activeTab" class="workspace-empty">
+            <FolderOpen :size="32" class="empty-icon" />
+            <h3>{{ currentProject?.name || '项目文件' }}</h3>
+            <p class="muted">
+              从右侧文件树中选择文件即可查看、编辑或对比 Git 变更；按 <code>Ctrl/Cmd+B</code> 可随时折叠或展开文件树。
+            </p>
+            <Button v-if="fileTreeHidden" variant="outline" size="sm" @click="fileTreeHidden = false">
+              <PanelRight :size="14" />展开右侧文件树
+            </Button>
+          </div>
+
+          <!-- Loading -->
+          <div v-else-if="loadingTabs[activeTab.tabId]" class="workspace-empty">
+            <RefreshCw :size="20" class="spin muted" />
+            <p class="muted">
+              正在读取 {{ activeTab.path }}…
+            </p>
+          </div>
+
+          <!-- Load Error -->
+          <div v-else-if="errorTabs[activeTab.tabId]" class="workspace-empty">
+            <FileWarning :size="28" class="empty-icon" />
+            <p>{{ errorTabs[activeTab.tabId] }}</p>
+            <Button variant="outline" size="sm" @click="loadTabFile(activeTab.tabId, true)">
+              重新加载
+            </Button>
+          </div>
+
+          <!-- Git Diff View -->
+          <template v-else-if="activeTab.showChanges">
+            <div v-if="activeDiffLoading" class="workspace-empty">
+              <RefreshCw :size="20" class="spin muted" />
+              <p class="muted">
+                正在计算 Git 差异…
+              </p>
+            </div>
+            <div v-else-if="activeDiffError" class="workspace-empty">
+              <p>{{ activeDiffError }}</p>
+              <Button variant="outline" size="sm" @click="loadActiveFileDiff">
+                重试
+              </Button>
+            </div>
+            <div v-else-if="activeDiff?.isBinary" class="workspace-empty">
+              <FileWarning :size="28" class="empty-icon" />
+              <p class="muted">
+                二进制文件暂不支持文本差异对比。
+              </p>
+            </div>
+            <div v-else-if="activeDiff?.diffTooLarge" class="workspace-empty">
+              <FileWarning :size="28" class="empty-icon" />
+              <p class="muted">
+                该文件差异超过体积上限，已跳过逐行对比。
+              </p>
+            </div>
+            <div v-else-if="!activeDiff || activeDiff.changeKind === 'unchanged'" class="workspace-empty">
+              <p class="muted">
+                当前对比范围内，{{ activeTab.path }} 没有文本差异。
+              </p>
+              <Button variant="outline" size="sm" @click="activeTab.showChanges = false">
+                返回文件视图
+              </Button>
+            </div>
+            <FileDiffViewer
+              v-else
+              :old-content="activeDiff.oldContent"
+              :new-content="activeDiff.newContent"
+              :filename="activeTab.path"
+              disable-file-header
+            />
+          </template>
+
+          <!-- Binary / Image View -->
+          <div v-else-if="activeBinary" class="binary-stage">
+            <div v-if="isImagePath(activeTab.path)" class="image-preview-card">
+              <img
+                :src="rawFileUrl(activeTab.projectId, activeTab.path)"
+                :alt="activeTab.path"
+                class="image-preview-img"
+              >
+              <p class="muted binary-meta">
+                {{ activeBinary.mimeType }} · {{ formatBytes(activeBinary.sizeBytes) }}
+              </p>
+            </div>
+            <div v-else class="workspace-empty">
+              <FileWarning :size="30" class="empty-icon" />
+              <h3>二进制文件</h3>
+              <p class="muted">
+                {{ activeBinary.mimeType }} · {{ formatBytes(activeBinary.sizeBytes) }}
+              </p>
+              <p class="muted">
+                不支持在文本编辑器中打开二进制内容。
+              </p>
+            </div>
+          </div>
+
+          <!-- Markdown View (Preview / Source / Split) -->
+          <template v-else-if="isMarkdownPath(activeTab.path)">
+            <LiveMarkdownEditor
+              v-if="activeTab.fileMode === 'preview'"
+              ref="mdEditorRef"
+              v-model="activeDraft"
+              preset="full"
+              :read-only="activeTab.readonly"
+              :project-id="activeTab.projectId"
+              :current-file-path="activeTab.path"
+              :aria-label="`编辑 ${activeTab.path}`"
+              @save="saveActiveTab(false)"
+              @open-file-link="onOpenFileLink"
+            />
+            <CodeFileEditor
+              v-else-if="activeTab.fileMode === 'source'"
+              ref="codeEditorRef"
+              v-model:content="activeDraft"
+              :filename="activeTab.path"
+              :readonly="activeTab.readonly"
+              :line-to-reveal="activeTab.lineToReveal"
+              @save="saveActiveTab(false)"
+              @line-revealed="activeTab.lineToReveal = null"
+            />
+            <div v-else class="md-split-stage">
+              <div class="md-split-pane md-split-left">
+                <CodeFileEditor
+                  ref="codeEditorRef"
+                  v-model:content="activeDraft"
+                  :filename="activeTab.path"
+                  :readonly="activeTab.readonly"
+                  :line-to-reveal="activeTab.lineToReveal"
+                  @save="saveActiveTab(false)"
+                  @line-revealed="activeTab.lineToReveal = null"
+                />
+              </div>
+              <div class="md-split-pane md-split-right scrollbar-on-hover">
+                <MarkdownReadonlyView
+                  :content="activeDraft"
+                  variant="full"
+                  :project-id="activeTab.projectId"
+                  :current-file-path="activeTab.path"
+                  @open-file-link="onOpenFileLink"
+                />
+              </div>
+            </div>
+          </template>
+
+          <!-- Standard Code / Text File View -->
+          <CodeFileEditor
+            v-else
+            ref="codeEditorRef"
+            v-model:content="activeDraft"
+            :filename="activeTab.path"
+            :readonly="activeTab.readonly"
+            :line-to-reveal="activeTab.lineToReveal"
+            @save="saveActiveTab(false)"
+            @line-revealed="activeTab.lineToReveal = null"
+          />
+        </div>
+
+        <!-- Optional Git Blame Strip -->
+        <GitBlameOverlay
+          v-if="blameOpen && activeTab && !activeBinary"
+          :data="blameData"
+          :loading="blameLoading"
+          :error="blameError"
+          @reveal-line="revealLine"
+          @retry="loadActiveBlame"
+          @close="blameOpen = false"
+        />
+      </div>
+
+      <!-- Right-side Project File Tree (per confirmed Q6 layout) -->
+      <ProjectFileTree
+        v-if="!fileTreeHidden && treeState"
+        v-model:project-id="currentProjectId"
+        v-model:show-changed-section="treeState.showChangedSection"
+        v-model:hide-generated-files="treeState.hideGeneratedFiles"
+        :projects="activeProjects"
+        :active-path="activeTab?.path ?? null"
+        :diff-summary="diffSummary"
+        :diff-loading="diffSummaryLoading"
+        @open-file="handleOpenFile"
+        @refresh="loadProjectGitState(currentProjectId)"
+      />
+    </div>
+
+    <!-- Unsaved changes confirmation dialog when closing a dirty tab -->
+    <Dialog :open="!!pendingCloseTab" @update:open="val => { if (!val) pendingCloseTabId = null }">
+      <DialogContent class="sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle>尚未保存更改</DialogTitle>
+          <DialogDescription>
+            文件「{{ pendingCloseTab?.path }}」有未保存的编辑内容。关闭标签页前是否保存？
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant="quiet" @click="pendingCloseTabId = null">
+            取消
+          </Button>
+          <Button variant="outline" @click="pendingCloseTab && finalizeCloseTab(pendingCloseTab.tabId)">
+            不保存并关闭
+          </Button>
+          <Button variant="default" :disabled="saving" @click="saveAndClosePending">
+            保存并关闭
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  </section>
+</template>
+
+<style scoped>
+.workspace-page {
+  min-width: 0;
+  overflow: hidden;
+}
+.workspace-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.editor-column {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-surface);
+}
+.editor-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  background: var(--color-surface);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+.crumb-sep {
+  color: var(--color-text-tertiary);
+}
+.crumb-leaf {
+  color: var(--color-text);
+  font-weight: 500;
+}
+.meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  background: var(--color-surface-tertiary);
+  border-radius: var(--radius-xs);
+}
+.bar-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.editor-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.md-split-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.md-split-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.md-split-left {
+  border-right: var(--border-hairline-width) solid var(--color-border);
+}
+.binary-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+}
+.image-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+}
+.image-preview-img {
+  max-width: min(100%, 880px);
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: var(--radius-lg);
+  border: var(--border-hairline-width) solid var(--color-border);
+  background: repeating-conic-gradient(
+      var(--color-surface-tertiary) 0% 25%,
+      var(--color-surface) 0% 50%
+    )
+    50% / 16px 16px;
+}
+.binary-meta {
+  font-size: var(--text-xs);
+}
+.workspace-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  padding: 36px 24px;
+  text-align: center;
+  max-width: 480px;
+  margin-inline: auto;
+}
+.empty-icon {
+  color: var(--color-text-tertiary);
+}
+.spin {
+  animation: ws-spin 0.9s linear infinite;
+}
+@keyframes ws-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

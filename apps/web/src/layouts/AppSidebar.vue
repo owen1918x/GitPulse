@@ -1,28 +1,53 @@
 <script setup lang="ts">
-import { useResizeObserver } from '@vueuse/core';
-import { Search } from 'lucide-vue-next';
-import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuSeparator, ContextMenuTrigger } from 'reka-ui';
-import { computed, onMounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import {
+  Activity,
+  PanelLeft,
+  RefreshCw,
+  Search,
+  Settings,
+} from 'lucide-vue-next';
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuPortal,
+  ContextMenuRoot,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from 'reka-ui';
+import { computed, onBeforeUnmount, ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui';
+import { useAiReadiness } from '@/services/aiReadiness';
+import { useDiscovery } from '@/stores/discovery';
 import { useLifecycle } from '@/views/projects/composables/useLifecycle';
 import { useProjects } from '@/views/projects/composables/useProjects';
-import { density, sidebarWidth } from './desktop';
+import { desktopInfo, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
 import { groups } from './navigation';
+import { useSyncStatus } from './useSyncStatus';
 
-const props = defineProps<{ compact: boolean, mobile: boolean }>();
-defineEmits<{ toggle: [], navigate: [], quick: [] }>();
+defineProps<{ collapsed: boolean, mobile: boolean }>();
+const emit = defineEmits<{
+  toggle: []
+  navigate: []
+  quick: []
+  resizing: [value: boolean]
+}>();
+
 const shortcut = navigator.platform.includes('Mac') ? '⌘ K' : 'Ctrl K';
-const nav = ref<HTMLElement>();
-const cursor = ref<number>();
-const route = useRoute();
 const { state, post, notify } = useApp();
-const resizing = ref(false);
+const readiness = useAiReadiness();
+const discovery = useDiscovery();
+const { failed, syncing, syncStatus, sync, enabled: syncEnabled } = useSyncStatus('status');
 const { pinned: frequent, reorder, pin, busy } = useLifecycle();
-const { sync } = useProjects();
+const { sync: syncOne } = useProjects();
 const router = useRouter();
 const drag = ref('');
+const resizing = ref(false);
+const handleReady = ref(false);
+let hoverTimer: number | undefined;
+
+const errors = computed(() => state.projects.some(p => p.enabled && p.error));
+
 async function directory(id: string) {
   try {
     await post('/projects/directory', { id });
@@ -31,37 +56,87 @@ async function directory(id: string) {
     notify(error instanceof Error ? error.message : '无法打开本地目录', 'error');
   }
 }
+
+async function synchronizeAll() {
+  if (await sync(() => void discovery.check()))
+    notify('已提交同步请求，可在任务中心查看');
+}
+
 function resize(x: number) {
-  sidebarWidth.value = Math.min(295, Math.max(176, x));
+  const max = Math.min(520, Math.max(240, window.innerWidth - 240));
+  if (x < 120) {
+    sidebarCollapsed.value = true;
+    resizing.value = false;
+    emit('resizing', false);
+    return;
+  }
+  sidebarWidth.value = Math.min(max, Math.max(240, Math.round(x)));
 }
-const errors = computed(() => state.projects.some(p => p.enabled && p.error));
-function position() {
-  cursor.value = nav.value?.querySelector<HTMLElement>('[aria-current=page]')?.offsetTop;
+
+function onDividerEnter(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') {
+    handleReady.value = true;
+    return;
+  }
+  window.clearTimeout(hoverTimer);
+  hoverTimer = window.setTimeout(() => {
+    handleReady.value = true;
+  }, 150);
 }
-onMounted(position);
-useResizeObserver(nav, position);
-watch([() => route.path, frequent, density, () => props.compact], position, { flush: 'post' });
+
+function onDividerLeave() {
+  window.clearTimeout(hoverTimer);
+  handleReady.value = false;
+}
+
+function openSettings() {
+  emit('navigate');
+  settingsOpen.value = true;
+}
+
+onBeforeUnmount(() => {
+  window.clearTimeout(hoverTimer);
+});
 </script>
 
 <template>
-  <aside class="sidebar">
+  <aside
+    class="sidebar app-shell-left-panel"
+    :class="{ mac: desktopInfo?.platform === 'darwin' }"
+    :aria-hidden="collapsed || undefined"
+    :inert="collapsed"
+  >
+    <div class="sidebar-head">
+      <RouterLink to="/" class="brand" @click="$emit('navigate')">
+        <span class="pulse-logo"><Activity /></span>
+        <span class="brand-name">GitPulse</span>
+      </RouterLink>
+      <button
+        type="button"
+        class="sidebar-collapse-btn"
+        title="切换导航栏"
+        aria-label="切换导航栏"
+        @click="$emit('toggle')"
+      >
+        <PanelLeft :size="16" />
+      </button>
+    </div>
+
     <button
-      v-if="!compact && !mobile"
+      type="button"
       class="command-trigger"
       title="快捷操作"
       @click="$emit('quick')"
     >
-      <Search />搜索命令<kbd class="desktop-key">{{ shortcut }}</kbd>
+      <Search :size="15" />
+      <span>搜索命令</span>
+      <kbd class="desktop-key">{{ shortcut }}</kbd>
     </button>
-    <nav ref="nav" aria-label="主要导航">
-      <div
-        v-if="cursor !== undefined"
-        class="nav-cursor"
-        :style="{ transform: `translateY(${cursor}px)` }"
-      />
+
+    <nav aria-label="主要导航" class="scrollbar-on-hover">
       <template v-for="group in groups" :key="group.label">
         <template v-if="!group.label">
-          <template v-if="frequent.length && !compact">
+          <template v-if="frequent.length">
             <div class="group-label">
               置顶项目
             </div>
@@ -69,17 +144,26 @@ watch([() => route.path, frequent, density, () => props.compact], position, { fl
               <ContextMenuRoot v-for="p in frequent" :key="p.id">
                 <ContextMenuTrigger as-child>
                   <RouterLink
-                    :title="p.path" draggable="true" :to="{ path: '/projects', query: { id: p.id } }" class="frequent" aria-current-value="false" @dragstart="drag = p.id"
+                    :title="p.path"
+                    draggable="true"
+                    :to="{ path: '/projects', query: { id: p.id } }"
+                    class="frequent"
+                    aria-current-value="false"
+                    @dragstart="drag = p.id"
                     @dragend="drag = ''"
                     @dragover.prevent
-                    @drop.prevent="reorder(drag, p.id);drag = ''"
+                    @drop.prevent="reorder(drag, p.id); drag = ''"
                     @click="$emit('navigate')"
-                  ><b :style="{ background: p.color }" /><span class="ellipsis">{{
-                    p.name
-                  }}</span></RouterLink>
+                  >
+                    <b :style="{ background: p.color }" />
+                    <span class="ellipsis">{{ p.name }}</span>
+                  </RouterLink>
                 </ContextMenuTrigger>
                 <ContextMenuPortal>
-                  <ContextMenuContent class="project-menu">
+                  <ContextMenuContent class="codex-menu project-menu">
+                    <ContextMenuItem @select="router.push({ path: '/files', query: { project: p.id } })">
+                      查看项目文件
+                    </ContextMenuItem>
                     <ContextMenuItem @select="router.push({ path: '/projects', query: { id: p.id } })">
                       查看项目详情
                     </ContextMenuItem>
@@ -92,11 +176,11 @@ watch([() => route.path, frequent, density, () => props.compact], position, { fl
                     <ContextMenuItem :disabled="!p.enabled" @select="router.push({ path: '/reports', query: { project: p.id, new: '1' } })">
                       生成项目报告
                     </ContextMenuItem>
-                    <ContextMenuSeparator class="line" />
+                    <ContextMenuSeparator class="menu-sep" />
                     <ContextMenuItem v-if="state.desktop" @select="directory(p.id)">
                       打开项目目录
                     </ContextMenuItem>
-                    <ContextMenuItem :disabled="!p.enabled" @select="sync(p.id)">
+                    <ContextMenuItem :disabled="!p.enabled" @select="syncOne(p.id)">
                       同步此项目
                     </ContextMenuItem>
                     <ContextMenuItem :disabled="busy" @select="pin(p)">
@@ -107,61 +191,106 @@ watch([() => route.path, frequent, density, () => props.compact], position, { fl
               </ContextMenuRoot>
             </div>
           </template>
-          <div class="grow" />
         </template>
-        <div v-else class="group-label">
-          {{ group.label }}
-        </div>
-        <Tooltip v-for="[path, icon, title] in group.links" :key="path" :disabled="!compact">
-          <TooltipTrigger as-child>
-            <RouterLink :to="path" :aria-label="title" @click="$emit('navigate')">
-              <component :is="icon" :size="17" /><span>{{ title }}</span>
-              <i v-if="path === '/projects' && errors" title="项目同步异常" />
-              <i v-if="path === '/tasks' && state.tasks.length" title="有进行中的任务" />
-            </RouterLink>
-          </TooltipTrigger><TooltipContent side="right" :side-offset="14">
-            {{ title }}
-          </TooltipContent>
-        </Tooltip>
+        <template v-else>
+          <div class="group-label">
+            {{ group.label }}
+          </div>
+          <RouterLink
+            v-for="[path, icon, title] in group.links"
+            :key="path"
+            :to="path"
+            :aria-label="title"
+            @click="$emit('navigate')"
+          >
+            <component :is="icon" :size="16" />
+            <span>{{ title }}</span>
+            <i v-if="path === '/projects' && errors" title="项目同步异常" />
+            <i v-if="path === '/tasks' && state.tasks.length" title="有进行中的任务" />
+          </RouterLink>
+        </template>
       </template>
     </nav>
+
+    <div class="sidebar-status-capsule" aria-label="系统运行状态">
+      <button
+        type="button"
+        class="capsule-item"
+        title="同步 Git 数据"
+        :class="{ danger: failed && !syncing }"
+        :disabled="syncing || !syncEnabled.length"
+        @click="synchronizeAll"
+      >
+        <span class="status-dot" :class="{ syncing, failed: failed && !syncing }" />
+        <RefreshCw :size="13" :class="{ spin: syncing }" />
+        <span class="ellipsis">{{ syncStatus }}</span>
+      </button>
+      <RouterLink
+        v-if="state.tasks.length"
+        to="/tasks"
+        class="capsule-pill"
+        @click="$emit('navigate')"
+      >
+        {{ state.tasks.length }} 项任务
+      </RouterLink>
+      <RouterLink
+        v-if="readiness.configured"
+        :to="readiness.missing?.to ?? '/ai'"
+        class="capsule-pill"
+        :class="{ warning: !readiness.ready }"
+        :title="readiness.missing ? `${readiness.missing.label}：${readiness.missing.detail}` : undefined"
+        @click="$emit('navigate')"
+      >
+        {{ readiness.ready ? 'AI 可用' : 'AI 需处理' }}
+      </RouterLink>
+    </div>
+
     <div class="account">
       <RouterLink to="/people" class="profile" title="个人身份" @click="$emit('navigate')">
         <span class="avatar">{{ state.config.me.slice(0, 2).toUpperCase() || '我' }}</span>
         <div class="ellipsis">
-          <strong>{{ state.config.me || '未设置身份' }}</strong><small>个人工作区</small>
+          <strong>{{ state.config.me || '未设置身份' }}</strong>
+          <small>{{ state.projects.length }} 个项目</small>
         </div>
       </RouterLink>
-      <RouterLink class="icon" title="系统偏好" to="/settings" @click="$emit('navigate')"><svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
+      <button
+        type="button"
+        class="account-settings-btn"
+        title="系统设置"
+        aria-label="系统设置"
+        @click="openSettings"
       >
-        <path d="m7 9 5-5 5 5M7 15l5 5 5-5" /></svg></RouterLink>
+        <Settings :size="16" />
+      </button>
     </div>
   </aside>
+
   <div
-    v-if="!compact"
+    v-if="!collapsed && !mobile"
     class="rail-divider"
+    :class="{ ready: handleReady || resizing }"
     role="separator"
     aria-label="导航栏宽度"
     :aria-valuenow="sidebarWidth"
-    :aria-valuemin="176"
-    :aria-valuemax="295"
-    title="拖动调整导航栏宽度，双击或按 Home 重置"
+    :aria-valuemin="240"
+    :aria-valuemax="520"
+    title="拖动调整导航栏宽度，拖至最左自动收起，双击或按 Home 重置"
     aria-orientation="vertical"
     tabindex="0"
+    @pointerenter="onDividerEnter"
+    @pointerleave="onDividerLeave"
     @pointerdown="
       resizing = true;
+      emit('resizing', true);
       ($event.currentTarget as HTMLElement).setPointerCapture($event.pointerId);
     "
     @pointermove="resizing && resize($event.clientX)"
-    @lostpointercapture="resizing = false"
-    @dblclick="sidebarWidth = 216"
-    @keydown.home.prevent="sidebarWidth = 216"
+    @lostpointercapture="
+      resizing = false;
+      emit('resizing', false);
+    "
+    @dblclick="sidebarWidth = 260"
+    @keydown.home.prevent="sidebarWidth = 260"
     @keydown.left.prevent="resize(sidebarWidth - 16)"
     @keydown.right.prevent="resize(sidebarWidth + 16)"
   />
@@ -169,38 +298,14 @@ watch([() => route.path, frequent, density, () => props.compact], position, { fl
 
 <style scoped>
 .pinned {
-  min-height: var(--nav-height);
-  max-height: 26vh;
+  max-height: 24vh;
   overflow: auto;
   scrollbar-width: thin;
 }
-.project-menu {
-  background: var(--raised);
-  padding: 5px;
-  min-width: 156px;
-  border: 1px solid var(--edge);
-  border-radius: 8px;
-  box-shadow: var(--floating-shadow);
-  z-index: 100;
-  color: var(--ink);
-  font-size: 13px;
-}
-.project-menu :deep([role='menuitem']) {
-  border-radius: 4px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-.project-menu :deep([data-highlighted]) {
-  background: var(--accent);
-  outline: none;
-}
-.project-menu :deep([data-disabled]) {
-  opacity: 0.5;
-  cursor: default;
-}
-.line {
-  border-top: 1px solid var(--line);
-  margin: 4px;
+.menu-sep {
+  height: var(--border-hairline-width);
+  background: var(--color-border);
+  margin: 4px 6px;
 }
 @media (max-height: 670px) {
   .pinned {

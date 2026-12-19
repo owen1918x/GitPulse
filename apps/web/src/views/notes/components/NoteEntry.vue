@@ -3,6 +3,7 @@ import type { Note } from '@gitpulse/shared';
 import { FolderGit2, Pencil, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui';
+import MarkdownReadonlyView from '@/components/workspace/MarkdownReadonlyView.vue';
 
 const props = defineProps<{ note: Note, project: string, disabled: boolean, active: boolean }>();
 defineEmits<{ edit: [], remove: [] }>();
@@ -19,7 +20,10 @@ const preview = computed(() => {
   <article :class="{ active }">
     <time :datetime="`${note.date}T${note.time}`">{{ note.time }}</time>
     <div class="body">
-      <p>{{ expanded || preview === note.text ? note.text : `${preview}…` }}</p>
+      <MarkdownReadonlyView
+        variant="compact"
+        :content="expanded || preview === note.text ? note.text : `${preview}…`"
+      />
       <div class="meta">
         <span class="category ellipsis" :title="note.category">{{ note.category }}</span>
         <span v-if="project" class="project" :title="project">
@@ -48,7 +52,7 @@ article {
   align-items: start;
   gap: 14px;
   padding: 16px 0;
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
 }
 time {
   color: var(--sub);

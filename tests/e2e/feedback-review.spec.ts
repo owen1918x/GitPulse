@@ -31,21 +31,17 @@ test('通知直接展开对应的异常计划，切换标签后仍可再次定�
   }
 });
 
-test('侧栏切换保留导航图标位置及自定义宽度，浅深色均无水平滚动', async ({ page }) => {
+test('侧栏切换可完全收起并恢复自定义宽度，浅深色均无水平滚动', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gp-sidebar-width', '262'));
   await page.goto('/analytics');
   const sidebar = page.locator('.sidebar');
-  const icon = sidebar.locator('a[href="/analytics"] svg');
   await expect(sidebar).toHaveCSS('width', '262px');
-  const initial = await icon.boundingBox();
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
     await page.getByTitle('切换导航栏').click();
-    await expect(sidebar).toHaveCSS('width', '66px');
-    expect(await icon.boundingBox()).toEqual(initial);
+    await expect(sidebar).toHaveCSS('width', '0px');
     await page.getByTitle('展开导航栏').click();
     await expect(sidebar).toHaveCSS('width', '262px');
-    expect(await icon.boundingBox()).toEqual(initial);
     expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
 });

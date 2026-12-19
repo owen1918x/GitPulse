@@ -2,11 +2,13 @@
 import type { Project } from '@gitpulse/shared';
 import { day } from '@gitpulse/shared';
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
 import ProjectDialog from './ProjectDialog.vue';
 
 const { state, post, refresh, notify } = useApp();
+const router = useRouter();
 const work = ref<Project>();
 const content = ref('');
 async function inspect(p: Project) {
@@ -45,8 +47,15 @@ defineExpose({ inspect });
     @close="work = undefined"
   >
     <pre>{{ content || '工作区干净' }}</pre>
-    <template v-if="content" #footer>
-      <Button variant="default" @click="toNote">
+    <template #footer>
+      <Button
+        v-if="work"
+        variant="outline"
+        @click="router.push({ path: '/files', query: { project: work.id } }); work = undefined"
+      >
+        在项目文件中查看
+      </Button>
+      <Button v-if="content" variant="default" @click="toNote">
         加入工作记录
       </Button>
     </template>

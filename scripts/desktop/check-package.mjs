@@ -6,7 +6,7 @@ import { archivePath, asar } from './archive.mjs';
 
 class CheckError extends Error {}
 const allowed
-  = /^(?:package\.json|main\.mjs|git-worker\.mjs|service-worker\.mjs|preload\.cjs|web(?:\/(?:index\.html|mark\.svg|shadcn-vue-LICENSE\.txt|assets(?:\/[\w-][\w.-]*\.(?:css|js))?))?)$/;
+  = /^(?:package\.json|main\.mjs|git-worker\.mjs|service-worker\.mjs|preload\.cjs|web(?:\/(?:index\.html|mark\.svg|shadcn-vue-LICENSE\.txt|HarmonyOS-Sans-LICENSE\.txt|assets(?:\/[\w-][\w.-]*\.(?:css|js|woff2?|ttf))?))?)$/;
 
 export function checkArchive(archive) {
   const files = new Set();
@@ -35,6 +35,7 @@ export function checkArchive(archive) {
       'web/index.html',
       'web/mark.svg',
       'web/shadcn-vue-LICENSE.txt',
+      'web/HarmonyOS-Sans-LICENSE.txt',
     ]) {
       if (!files.has(name))
         throw new CheckError('应用归档缺少必需文件');

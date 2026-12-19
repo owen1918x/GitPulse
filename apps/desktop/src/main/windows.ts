@@ -1,9 +1,9 @@
 import type { IpcMainInvokeEvent, Point, Rectangle, Session, Tray } from 'electron';
-import type { Destination, HealthReport } from '../ipc/contract';
+import type { Destination, HealthReport, WindowThemePayload } from '../ipc/contract';
 import { join } from 'node:path';
 import process from 'node:process';
-import { app, BrowserWindow, globalShortcut, ipcMain, screen } from 'electron';
-import { desktopChannel, progressChannel, systemChannel } from '../ipc/contract';
+import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme, screen } from 'electron';
+import { desktopChannel, parseThemePayload, progressChannel, systemChannel, themeChannel } from '../ipc/contract';
 import { createDesktopHandler } from '../ipc/handler';
 import { lastUpdate } from './handoff';
 import { history } from './health';
@@ -19,6 +19,7 @@ type Role = 'quick' | 'tray' | 'main';
 const paths = [
   '/',
   '/projects',
+  '/files',
   '/notes',
   '/analytics',
   '/people',
@@ -37,19 +38,75 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
   });
   const profile = { version: app.getVersion(), platform: process.platform };
   let lastBlur = 0;
+  let themeState: Required<WindowThemePayload> = { mode: 'system', opaque: false, zoom: 1 };
+  function chrome() {
+    const dark = themeState.mode === 'dark' || (themeState.mode === 'system' && nativeTheme.shouldUseDarkColors);
+    const mac = process.platform === 'darwin';
+    // Linux has no system material, so it always paints an opaque background.
+    const translucent = !themeState.opaque && (mac || process.platform === 'win32');
+    return {
+      backgroundColor: translucent ? '#00000000' : dark ? '#000000' : '#f9f9f9',
+      material: process.platform === 'win32' ? (translucent ? 'mica' as const : 'none' as const) : undefined,
+      vibrancy: mac ? (translucent ? 'menu' as const : null) : undefined,
+      overlay: mac
+        ? undefined
+        : { color: '#00000000', symbolColor: dark ? '#ffffff' : '#1f1f1f', height: Math.round(36 * themeState.zoom) },
+    };
+  }
+  function applyMainChrome(win: BrowserWindow) {
+    if (win.isDestroyed())
+      return;
+    const { backgroundColor, material, vibrancy, overlay } = chrome();
+    const updates = [
+      material && (() => win.setBackgroundMaterial(material)),
+      vibrancy !== undefined && (() => win.setVibrancy(vibrancy)),
+      overlay && (() => win.setTitleBarOverlay(overlay)),
+    ];
+    // Older Windows builds and some Linux window managers reject material and overlay updates.
+    for (const update of updates) {
+      try {
+        if (update)
+          update();
+      }
+      catch {}
+    }
+    win.setBackgroundColor(backgroundColor);
+  }
+  const onNativeThemeUpdated = () => {
+    const mainWin = windows.get('main');
+    if (mainWin && themeState.mode === 'system')
+      applyMainChrome(mainWin);
+  };
+  nativeTheme.on('updated', onNativeThemeUpdated);
   function create(role: Role) {
     const main = role === 'main';
     const quick = role === 'quick';
+    const look = chrome();
     const win = new BrowserWindow({
       show: false,
       width: main ? 1440 : quick ? 650 : 360,
       height: main ? 900 : quick ? 320 : 430,
       ...(main ? layout.options : {}),
-      frame: main && process.platform === 'darwin',
-      ...(main && process.platform === 'darwin'
-        ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 16, y: 17 } }
-        : {}),
-      transparent: !main,
+      ...(main
+        ? process.platform === 'darwin'
+          ? {
+              titleBarStyle: 'hiddenInset' as const,
+              trafficLightPosition: { x: 16, y: 15 },
+              vibrancy: look.vibrancy ?? undefined,
+              backgroundColor: look.backgroundColor,
+              acceptFirstMouse: true,
+            }
+          : {
+              titleBarStyle: 'hidden' as const,
+              titleBarOverlay: look.overlay,
+              backgroundMaterial: look.material,
+              backgroundColor: look.backgroundColor,
+              autoHideMenuBar: true,
+            }
+        : {
+            frame: false,
+            transparent: true,
+          }),
       resizable: main,
       minimizable: main,
       maximizable: main,
@@ -222,6 +279,14 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
       throw new Error('仅可在主窗口修改设置');
     prefs.configure(args[0]);
   });
+  ipcMain.handle(themeChannel, (event, ...args) => {
+    const { role, win } = trusted(event, args);
+    if (role !== 'main')
+      throw new Error('仅主窗口可同步主题');
+    themeState = parseThemePayload(args[0]);
+    nativeTheme.themeSource = themeState.mode;
+    applyMainChrome(win);
+  });
   ipcMain.handle('gitpulse:open', async (event, ...args) => {
     const { role, win } = trusted(event, args);
     const dest = args[0] as Destination;
@@ -232,6 +297,7 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
     await open(dest);
   });
   function dispose() {
+    nativeTheme.off('updated', onNativeThemeUpdated);
     const main = windows.get('main');
     if (main && !main.isDestroyed())
       layout.save(main);
@@ -240,6 +306,7 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
     for (const channel of [
       desktopChannel,
       systemChannel,
+      themeChannel,
       'gitpulse:configure',
       'gitpulse:open',
     ])

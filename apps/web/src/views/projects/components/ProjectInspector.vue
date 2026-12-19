@@ -65,6 +65,9 @@ const clock = computed(
 function analyze() {
   router.push({ path: '/analytics', query: { project: main.value.id } });
 }
+function openFiles() {
+  router.push({ path: '/files', query: { project: props.project.id } });
+}
 </script>
 
 <template>
@@ -202,6 +205,9 @@ function analyze() {
       </TabsContent>
     </Tabs>
     <footer>
+      <Button variant="link" @click="openFiles">
+        项目文件<ArrowUpRight :size="14" />
+      </Button>
       <Button variant="link" :disabled="!enabled" @click="analyze">
         查看分析<ArrowUpRight :size="14" />
       </Button>
@@ -326,7 +332,7 @@ footer {
   padding-block: 6px;
 }
 .snapshot + .snapshot {
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
 }
 .snapshot small {
   display: flex;

@@ -7,7 +7,7 @@ test('工作记录到本地日报，编辑、对比、确认并导出 Markdown',
   const item = `确认销售流程 ${randomUUID()}`;
   const extra = `对接交付 ${randomUUID()}`;
   await page.goto('/notes?new=1');
-  await page.getByPlaceholder(/今天完成了什么/).fill(item);
+  await page.getByRole('textbox', { name: '记录内容' }).fill(item);
   await button('保存记录').click();
   await expect(page.getByText(item, { exact: true })).toBeVisible();
   await button('时间线').click();
@@ -16,13 +16,13 @@ test('工作记录到本地日报，编辑、对比、确认并导出 Markdown',
   await page.goto('/reports?new=1');
   await button('同步并生成').click();
   await expect(page.locator('.reports article')).toContainText(item, { timeout: 30000 });
-  await button('编辑').click();
-  await page.getByPlaceholder('补充其他工作或说明').fill(extra);
+  await page.getByRole('button', { name: /手动补充/ }).click();
+  await page.getByRole('textbox', { name: '手动补充' }).fill(extra);
   await button('保存为新版本').click();
-  await expect(page.locator('.reports article')).toContainText(extra);
-  await button('版本对比').click();
-  await expect(page.locator('.reports pre')).toContainText(extra);
-  await button('预览').click();
+  await expect(page.locator('.reports')).toContainText(extra);
+  await page.getByRole('button', { name: '版本对比', exact: true }).click();
+  await expect(page.locator('.report-diff-box')).toContainText(extra);
+  await page.getByRole('button', { name: '正文', exact: true }).click();
   await button('确认报告').click();
   await expect(page.getByRole('combobox', { name: '历史版本' })).toContainText('已确认');
   const downloaded = page.waitForEvent('download');

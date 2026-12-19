@@ -203,7 +203,7 @@ textarea.resolved {
 .node {
   padding: 8px 12px;
   gap: 9px;
-  border-color: var(--hairline);
+  border-color: var(--color-border-subtle);
 }
 .node.folder {
   background: var(--side);

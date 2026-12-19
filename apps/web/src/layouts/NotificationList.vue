@@ -146,7 +146,7 @@ p {
   text-align: center;
 }
 section + section {
-  border-top: 1px solid var(--hairline);
+  border-top: var(--hairline) solid var(--color-border-subtle);
   margin-top: 5px;
 }
 h3 {
