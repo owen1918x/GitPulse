@@ -147,10 +147,17 @@ test('统计分析页提示疑似副本，确认保持独立后不再提示', as
 test('关联为副本的链接预填合法的主项目，不合法时只打开设置', async ({ page }) => {
   await mockState(page);
   const linked = page.getByRole('combobox', { name: '关联主项目' });
+  await page.route('**/api/projects/own-commits', route => route.fulfill({ json: { own: 3, total: 5 } }));
   await page.goto('/projects?id=h5-copy&link=h5');
   await expect(page.getByRole('dialog', { name: '项目设置' })).toBeVisible();
   await expect(linked).toContainText('H5');
   await expect(page).not.toHaveURL(/link=/);
+  const warning = page.getByRole('status').filter({ hasText: '有 3 条提交不在 H5 中' });
+  await expect(warning).toContainText('它不能再在报告和统计中单独选择');
+  await warning.getByRole('button', { name: '改为把 H5 设为上游项目' }).click();
+  await expect(linked).toContainText('独立统计');
+  await expect(page.getByRole('combobox', { name: '上游项目' })).toContainText('H5');
+  await expect(warning).toHaveCount(0);
   await page.getByRole('button', { name: '取消' }).click();
   await page.goto('/projects?id=h5-copy&link=h5-copy');
   await expect(page.getByRole('dialog', { name: '项目设置' })).toBeVisible();

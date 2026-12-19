@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '@gitpulse/database';
-import { sharedHistory, stats } from '@gitpulse/git-engine';
+import { ownCommits, sharedHistory, stats } from '@gitpulse/git-engine';
 import { bucketFormatter } from '@gitpulse/git-engine/time-bucket';
 import { projectSchema } from '@gitpulse/shared';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -229,6 +229,21 @@ it('派生项目中 cherry-pick 自上游的提交按补丁标识排除，冲突
   expect(result.rows.find(r => r.pid === 'fork' && r.hash === commit(11).hash)?.reason).toBe('同步自上游 base');
   expect(query({ summary: true }).metrics).toEqual(result.metrics);
   expect(sharedHistory(store, filter)).toEqual([{ a: 'base', b: 'fork', count: 1 }]);
+});
+
+it('统计关联候选的独有提交：副本为零，二次开发的项目计入自己的提交', () => {
+  index('h5', [commit(1), commit(2)]);
+  index('h5-copy', [commit(3)], 'h5');
+  index('clone', [commit(1), commit(2), commit(3)]);
+  index('svip', [commit(1), commit(20, { patch: commit(2).patch }), commit(21), commit(22, { merge: true })]);
+  expect(ownCommits(store, 'clone', 'h5')).toEqual({ own: 0, total: 3 });
+  expect(ownCommits(store, 'svip', 'h5')).toEqual({ own: 1, total: 3 });
+  expect(ownCommits(store, 'h5-copy', 'h5')).toEqual({ own: 1, total: 1 });
+
+  store.put('project', 'h5', { ...store.get<object>('project', 'h5'), start: Date.UTC(2026, 5, 1, 13) / 1000 });
+  expect(ownCommits(store, 'svip', 'h5')).toEqual({ own: 0, total: 0 });
+  store.put('project', 'h5', { ...store.get<object>('project', 'h5'), signature: '' });
+  expect(ownCommits(store, 'svip', 'h5')).toBeUndefined();
 });
 
 function upstream(id: string, base: string) {

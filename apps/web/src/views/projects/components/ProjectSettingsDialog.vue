@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Project } from '@gitpulse/shared';
 import { upstreamCycle } from '@gitpulse/shared';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import { Button, Checkbox, Input, SelectField, Textarea } from '@/components/ui';
 import Disclosure from '@/components/ui/Disclosure.vue';
@@ -37,11 +37,37 @@ const upstreamOptions = computed(() => {
   }
   return [{ label: '无', value: '', description: '' }, ...options];
 });
+const nameOf = (id: string) => projects.value.find(p => p.id === id)?.name ?? id;
+// Saved copies (e.g. worktrees with local branches) are not re-checked; only a newly chosen main project is.
+const divergence = ref<{ id: string, main: string, own?: number, failed?: boolean }>();
+const linkCheck = computed(() => {
+  const e = editing.value;
+  const info = divergence.value;
+  return e?.link && info?.id === e.id && info.main === e.link ? info : undefined;
+});
+const canDerive = computed(() => !!editing.value?.link && !upstreamCycle(projects.value, editing.value.id, editing.value.link));
+watch(() => [editing.value?.id, editing.value?.link] as const, async ([id, main]) => {
+  if (!id || !main || main === old(editing.value!)?.link || (divergence.value?.id === id && divergence.value.main === main))
+    return;
+  divergence.value = { id, main };
+  const result = await post<{ own: number } | { unknown: true }>('/projects/own-commits', { id, main }).catch(() => undefined);
+  if (editing.value?.id !== id || editing.value.link !== main)
+    return;
+  divergence.value = !result ? { id, main, failed: true } : 'own' in result ? { id, main, own: result.own } : { id, main };
+});
+function useUpstream() {
+  const e = editing.value;
+  if (!e?.link || !canDerive.value)
+    return;
+  e.upstream = e.link;
+  e.link = '';
+}
 const saving = ref(false);
 const verifying = ref(false);
 const newLocation = ref('');
 function edit(p: Project, proposal: Partial<Pick<Project, 'link' | 'upstream'>> = {}) {
   newLocation.value = '';
+  divergence.value = undefined;
   editing.value = { ...p, ...proposal, selected: p.selected.slice() };
 }
 async function relocate() {
@@ -166,7 +192,14 @@ defineExpose({ edit });
           :options="linkOptions"
           :disabled="projects.some(p => p.link === editing?.id)"
         /></label>
-        <small class="muted">关联后合并到主项目，按提交哈希去重，使用主项目过滤规则。</small>
+        <small class="muted">仅用于同一仓库的多份本地副本，例如 worktree 或重复克隆。关联后并入主项目统计，按提交哈希去重，使用主项目过滤规则，不再单独出现在项目选择中。</small>
+        <div v-if="linkCheck?.own" class="warning diverged" role="status">
+          <p>有 {{ linkCheck.own }} 条提交不在 {{ nameOf(editing.link) }} 中，这个仓库可能是基于它的二次开发。关联为副本后，它不能再在报告和统计中单独选择，这些提交会算在 {{ nameOf(editing.link) }} 名下。如果只是本地还没推送的分支，可以忽略。</p>
+          <Button v-if="canDerive" variant="outline" size="sm" @click="useUpstream">
+            改为把 {{ nameOf(editing.link) }} 设为上游项目
+          </Button>
+        </div>
+        <small v-else-if="linkCheck?.failed" class="muted" role="status">暂时无法检查这个仓库是否有独立的提交。</small>
       </div>
       <div class="association">
         <label>上游项目<SelectField
@@ -270,6 +303,9 @@ legend {
 }
 .association :deep([data-slot='select-trigger']) {
   width: 100%;
+}
+.diverged p {
+  margin: 0 0 6px;
 }
 .settings-body :deep(textarea) {
   min-height: 66px;

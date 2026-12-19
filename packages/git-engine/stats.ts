@@ -115,6 +115,51 @@ export function sharedHistory(store: Store, filter: Filter) {
   return [...pairs.values()];
 }
 
+/**
+ * Hashes and patch ids of the enabled repositories of one logical project in `[from, until)`.
+ * Merged or rebased commits keep their hash elsewhere; cherry-picked ones keep only their patch id.
+ */
+function projectHistory(store: Store, all: Project[], main: string, from: number, until: number, except = '') {
+  const read = store.db.prepare('select hash, patch from commits where repo=? and active=1 and ts>=? and ts<?');
+  read.setReturnArrays(true);
+  const hashes = new Set<string>();
+  const patches = new Set<string>();
+  for (const repo of all) {
+    if (repo.enabled && repo.id !== except && names(repo) === main) {
+      for (const [hash, patch] of read.iterate(repo.id, from, until) as Iterable<unknown[]>) {
+        hashes.add(String(hash));
+        if (patch)
+          patches.add(String(patch));
+      }
+    }
+  }
+  return (hash: string, patch: string) => hashes.has(hash) || (!!patch && patches.has(patch));
+}
+
+/**
+ * Non-merge commits of `id` that `main` (with its copies) has under neither the same hash nor the
+ * same patch id, compared only over the time both have indexed. Undefined when either side is not indexed.
+ */
+export function ownCommits(store: Store, id: string, main: string) {
+  const all = store.projects;
+  const project = all.find(p => p.id === id);
+  const group = all.filter(p => p.enabled && p.id !== id && names(p) === main);
+  if (!project?.signature || project.error || !group.length || group.some(p => !p.signature || p.error))
+    return undefined;
+  const from = Math.max(project.start, ...group.map(p => p.start));
+  const known = projectHistory(store, all, main, from, Number.MAX_SAFE_INTEGER, id);
+  const read = store.db.prepare('select hash, patch from commits where repo=? and active=1 and mer=0 and ts>=?');
+  read.setReturnArrays(true);
+  let total = 0;
+  let own = 0;
+  for (const [hash, patch] of read.iterate(id, from) as Iterable<unknown[]>) {
+    total++;
+    if (!known(String(hash), patch ? String(patch) : ''))
+      own++;
+  }
+  return { own, total };
+}
+
 export function stats(store: Store, filter: Filter, summary = false, cutoffTime?: string): Stats {
   validateCutoff(cutoffTime);
   if (!summary || store.db.isTransaction)
@@ -242,10 +287,8 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
   const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
   const sources: Iterable<Row>[] = [];
-  const upstreams = new Map<string, { hashes: Set<string>, patches: Set<string> }>();
+  const upstreams = new Map<string, ReturnType<typeof projectHistory>>();
   const warned = new Set<string>();
-  const upstreamCommits = store.db.prepare('select hash, patch from commits where repo=? and active=1 and ts>=? and ts<?');
-  upstreamCommits.setReturnArrays(true);
   // Use the primary copy as source if a commit is present in multiple worktrees.
   for (const p of all.sort((a, b) => Number(!!a.link) - Number(!!b.link))) {
     const pid = names(p);
@@ -308,23 +351,12 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
         reason: `作为 ${primary.name} 的上游，索引不完整，同步到 ${primary.name} 的提交可能重复计入`,
       });
     }
-    let known = upstreams.get(base.id);
-    if (!known) {
-      known = { hashes: new Set(), patches: new Set() };
-      for (const repo of all) {
-        if (repo.enabled && names(repo) === base.id) {
-          for (const [hash, patch] of upstreamCommits.iterate(repo.id, from, until) as Iterable<unknown[]>) {
-            known.hashes.add(String(hash));
-            if (patch)
-              known.patches.add(String(patch));
-          }
-        }
-      }
-      upstreams.set(base.id, known);
+    let synced = upstreams.get(base.id);
+    if (!synced) {
+      synced = projectHistory(store, all, base.id, from, until);
+      upstreams.set(base.id, synced);
     }
-    const { hashes, patches } = known;
-    // Merged or rebased commits keep their hash; cherry-picked ones keep only their patch id.
-    return { reason: `同步自上游 ${base.name}`, synced: (hash: string, patch: string) => hashes.has(hash) || (!!patch && patches.has(patch)) };
+    return { reason: `同步自上游 ${base.name}`, synced };
   }
   function* readRows(p: Project, pid: string, rules: string) {
     const custom = commitRules.filter(({ rule }) => !rule.projects.length || rule.projects.includes(pid));

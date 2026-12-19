@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Context } from '../../config/context';
 import { randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
-import { diff, scan, workspace } from '@gitpulse/git-engine';
+import { diff, ownCommits, scan, workspace } from '@gitpulse/git-engine';
 import { projectSchema } from '@gitpulse/shared';
 import { z } from 'zod';
 import { lifecycleSchema, pathKey, saveProjects, updateLifecycle } from './projects.service';
@@ -30,6 +30,15 @@ export function registerProjects(app: FastifyInstance, { store, jobs, desktop }:
       throw new Error('请等当前任务完成后再调整项目');
     updateLifecycle(store, op);
     return { ok: true };
+  });
+  app.post('/api/projects/own-commits', async (req) => {
+    const { id, main } = z.object({ id: z.string().min(1), main: z.string().min(1) })
+      .refine(body => body.id !== body.main, '项目不能关联到自身')
+      .parse(req.body);
+    const target = store.get<Project>('project', main);
+    if (!store.get('project', id) || !target || target.link)
+      throw new Error('项目或主项目不存在');
+    return ownCommits(store, id, main) ?? { unknown: true };
   });
   app.post('/api/projects/directory', async (req) => {
     const { id } = z.object({ id: z.string().min(1) }).parse(req.body);
