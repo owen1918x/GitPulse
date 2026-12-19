@@ -50,6 +50,13 @@ test('下拉层打开时只做入场位移，结束后不再跳动', async ({ pa
   const tops = await sampling;
   expect(tops.at(-1)! - Math.min(...tops)).toBeLessThanOrEqual(2.01);
 });
+test('贡献日历与 GitHub 一致，默认按提交次数着色', async ({ page }) => {
+  await page.goto('/analytics');
+  const metric = page.getByRole('combobox', { name: '日历着色指标' });
+  await expect(metric).toHaveText('提交次数');
+  await metric.click();
+  await expect(page.getByRole('option').first()).toHaveText('提交次数');
+});
 test('工作记录分类既能选择，也能保留自定义输入', async ({ page }) => {
   await page.goto('/notes?new=1');
   const field = page.getByRole('combobox', { name: '分类' });

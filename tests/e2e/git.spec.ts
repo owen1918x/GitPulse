@@ -101,18 +101,22 @@ test('扫描临时仓库，排除目录，验证作者、统计明细与图表',
     await page.getByRole('button', { name: '增删图表' }).click();
     await expect(page.locator('.dash')).toContainText('原始提交 1');
     await page.getByRole('checkbox', { name: '分项目' }).check();
-    await page.getByRole('button', { name: '加载全年热力图' }).click();
+    const squareCells = () => page.locator('.calendar .board').evaluate(board => board.scrollWidth <= board.clientWidth && Array.from(board.querySelectorAll('.heat')).every((panel) => {
+      const cells = Array.from(panel.querySelectorAll('button:not(:disabled)'));
+      return cells.every(cell => cell.clientWidth === cell.clientHeight && cell.clientWidth > 0 && cell.clientWidth <= 16);
+    }));
+    await expect(page.locator('.calendar .toolbar')).toContainText('最近一年');
+    await expect(page.locator('.heat button')).toHaveCount(53 * 7);
+    await expect.poll(squareCells).toBe(true);
+    await page.getByRole('button', { name: '按年份查看' }).click();
     await expect(page.locator('.heat button.level4')).toHaveCount(1);
     await expect(page.locator('.dash canvas')).toHaveCount(3);
-    await expect.poll(() => page.locator('.heat').evaluateAll(panels => panels.every((panel) => {
-      const cells = Array.from(panel.querySelectorAll('button:not(:disabled)'));
-      return panel.scrollWidth <= panel.clientWidth && cells.every(cell => cell.clientWidth === cell.clientHeight && cell.clientWidth > 0 && cell.clientWidth <= 16);
-    }))).toBe(true);
-    const collapse = page.getByRole('button', { name: '收起全年' });
+    await expect.poll(squareCells).toBe(true);
+    const collapse = page.getByRole('button', { name: '返回最近一年' });
     await expect(collapse).toBeFocused();
     await page.getByLabel('年份', { exact: true }).fill('');
     await collapse.press('Enter');
-    await expect(page.getByRole('button', { name: '加载全年热力图' })).toBeFocused();
+    await expect(page.getByRole('button', { name: '按年份查看' })).toBeFocused();
     await expect(page.locator('.heat button.level4')).toHaveCount(1);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(550);
@@ -153,8 +157,8 @@ test('扫描临时仓库，排除目录，验证作者、统计明细与图表',
     await expect(page.locator('.commit')).toHaveCount(1);
     await page.goBack();
     await expect(page.getByRole('combobox', { name: '日期范围' })).toContainText('今日');
-    await expect.poll(() => page.locator('.heat').first().evaluate((el) => {
-      const cell = el.querySelector('button.level4');
+    await expect.poll(() => page.locator('.calendar .board').evaluate((el) => {
+      const cell = el.querySelector('.heat button.level4');
       return cell && cell.clientWidth === cell.clientHeight && cell.clientWidth > 0 && el.scrollWidth <= el.clientWidth;
     })).toBe(true);
   }

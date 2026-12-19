@@ -30,6 +30,7 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
     const stats = await response.json();
     stats.status = '完整';
     stats.daily = { '2026-01-07': 1 };
+    stats.dailyMetrics = { '2026-01-07': { count: 1, add: 1, del: 0, active: 1 } };
     if (!body.summary && body.limit !== 1) {
       stats.total = body.search === '分页' ? 51 : 1;
       stats.rows = [{
