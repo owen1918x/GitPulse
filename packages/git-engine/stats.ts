@@ -95,9 +95,10 @@ export function sharedHistory(store: Store, filter: Filter) {
     return [];
   const [from, until] = bounds(filter.from, filter.to, store.config.zone);
   const repos = [...owner.keys()];
+  // Cherry-picked commits differ in hash but keep their patch id.
   const query = store.db.prepare(`select group_concat(repo, char(10)) from commits
     where active=1 and ts>=? and ts<? and repo in (${repos.map(() => '?').join(',')})
-    group by hash having count(*) > 1`);
+    group by case when patch <> '' then patch else hash end having count(*) > 1`);
   query.setReturnArrays(true);
   const pairs = new Map<string, { a: string, b: string, count: number }>();
   for (const [list] of query.iterate(from, until, ...repos) as Iterable<unknown[]>) {
@@ -235,14 +236,16 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   const smart = config.smart || Object.values(config.overrides).some(x => x.smart);
   const dailyMetrics: NonNullable<Stats['dailyMetrics']> = {};
   const activeDays = new Set<string>();
-  const compact = summary && !smart && !commitRules.length;
+  // Matching synced commits by patch id needs the patch column even for summaries.
+  const derived = all.some(p => p.enabled && p.upstream);
+  const compact = summary && !smart && !commitRules.length && !derived;
   const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
   const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
   const sources: Iterable<Row>[] = [];
-  const upstreams = new Map<string, Set<string>>();
+  const upstreams = new Map<string, { hashes: Set<string>, patches: Set<string> }>();
   const warned = new Set<string>();
-  const upstreamHashes = store.db.prepare('select hash from commits where repo=? and active=1 and ts>=? and ts<?');
-  upstreamHashes.setReturnArrays(true);
+  const upstreamCommits = store.db.prepare('select hash, patch from commits where repo=? and active=1 and ts>=? and ts<?');
+  upstreamCommits.setReturnArrays(true);
   // Use the primary copy as source if a commit is present in multiple worktrees.
   for (const p of all.sort((a, b) => Number(!!a.link) - Number(!!b.link))) {
     const pid = names(p);
@@ -305,18 +308,23 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
         reason: `作为 ${primary.name} 的上游，索引不完整，同步到 ${primary.name} 的提交可能重复计入`,
       });
     }
-    let hashes = upstreams.get(base.id);
-    if (!hashes) {
-      hashes = new Set();
+    let known = upstreams.get(base.id);
+    if (!known) {
+      known = { hashes: new Set(), patches: new Set() };
       for (const repo of all) {
         if (repo.enabled && names(repo) === base.id) {
-          for (const [hash] of upstreamHashes.iterate(repo.id, from, until) as Iterable<unknown[]>)
-            hashes.add(String(hash));
+          for (const [hash, patch] of upstreamCommits.iterate(repo.id, from, until) as Iterable<unknown[]>) {
+            known.hashes.add(String(hash));
+            if (patch)
+              known.patches.add(String(patch));
+          }
         }
       }
-      upstreams.set(base.id, hashes);
+      upstreams.set(base.id, known);
     }
-    return { reason: `同步自上游 ${base.name}`, hashes };
+    const { hashes, patches } = known;
+    // Merged or rebased commits keep their hash; cherry-picked ones keep only their patch id.
+    return { reason: `同步自上游 ${base.name}`, synced: (hash: string, patch: string) => hashes.has(hash) || (!!patch && patches.has(patch)) };
   }
   function* readRows(p: Project, pid: string, rules: string) {
     const custom = commitRules.filter(({ rule }) => !rule.projects.length || rule.projects.includes(pid));
@@ -379,7 +387,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
         reasons.push('合并提交');
       if (!files.length)
         reasons.push('无有效文件');
-      if (upstream?.hashes.has(hash))
+      if (upstream?.synced(hash, patch ? String(patch) : ''))
         reasons.push(upstream.reason);
       let matchedRules: number[] | undefined;
       for (const { rule, test, index } of custom) {

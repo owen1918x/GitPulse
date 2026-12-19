@@ -220,6 +220,17 @@ it('派生项目从上游同步的提交只计入上游，自己的提交照常�
   expect(stats(store, filter).metrics.count).toBe(7);
 });
 
+it('派生项目中 cherry-pick 自上游的提交按补丁标识排除，冲突改写后的提交仍计入', () => {
+  index('base', [commit(1), commit(2)]);
+  index('fork', [commit(11, { patch: commit(1).patch }), commit(12, { patch: 'resolved-conflict' }), commit(13)]);
+  upstream('fork', 'base');
+  const result = stats(store, filter);
+  expect(result.projects.fork.count).toBe(2);
+  expect(result.rows.find(r => r.pid === 'fork' && r.hash === commit(11).hash)?.reason).toBe('同步自上游 base');
+  expect(query({ summary: true }).metrics).toEqual(result.metrics);
+  expect(sharedHistory(store, filter)).toEqual([{ a: 'base', b: 'fork', count: 1 }]);
+});
+
 function upstream(id: string, base: string) {
   store.put('project', id, { ...store.get<object>('project', id), upstream: base });
 }
