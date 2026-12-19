@@ -18,7 +18,7 @@
 
 ## 工程组织（Q50）
 
-pnpm workspace 下，apps/web 和 apps/server 分别承载界面与本地服务。packages 下分为 shared、git-engine、ai-provider、report-engine 和 database。仓库根目录设置 docs、scripts 和 tests。
+pnpm workspace 下，apps/web 和 apps/server 分别承载界面与本地服务。packages 下分为 shared、git-engine、ai-provider、report-engine、database 和 workspace-fs。workspace-fs 负责项目文件的路径校验、读写与搜索。仓库根目录设置 docs、scripts 和 tests。
 
 - [AntV G2](https://g2.antv.antgroup.com/) 渲染图表。服务端使用 Fastify、Zod、Pino、Drizzle ORM、node-cron 和 execa，分别负责 HTTP、校验、日志、数据访问与迁移、调度和子进程调用。
 - 前后端统一使用 Vitest。用 [Lefthook 与 commitlint](https://lefthook.dev/examples/commitlint/) 管理本项目提交检查，不向被统计的仓库安装钩子。

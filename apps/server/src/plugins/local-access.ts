@@ -1,5 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 
+// <img>, <video> and EventSource cannot send custom headers.
+const headerless = /^\/api\/(?:events$|projects\/[^/?]+\/workspace\/files\/raw\?)/;
+
 export function localOnly(app: FastifyInstance, port: number, desktop: boolean) {
   const host = `127.0.0.1:${port}`;
   app.addHook('onRequest', async (req, reply) => {
@@ -16,7 +19,7 @@ export function localOnly(app: FastifyInstance, port: number, desktop: boolean) 
       reply.header('cache-control', 'no-store');
       if (
         req.headers['x-gitpulse'] !== '1'
-        && !(req.url === '/api/events' && req.headers['sec-fetch-site'] === 'same-origin')
+        && !(req.method === 'GET' && headerless.test(req.url) && req.headers['sec-fetch-site'] === 'same-origin')
       ) {
         return reply.code(403).send({ message: '缺少本地请求标识' });
       }

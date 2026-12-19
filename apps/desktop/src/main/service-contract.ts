@@ -4,7 +4,7 @@ import { z } from 'zod';
 type Service = Awaited<ReturnType<typeof start>>;
 export type Job = Service['jobs']['tasks'] extends Map<string, infer T> ? T : never;
 export interface RequestData {
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PUT'
   url: string
   headers: Record<string, string | undefined>
   payload?: Uint8Array
@@ -24,6 +24,7 @@ export interface Business {
 }
 export interface Platform {
   directory: [string, void]
+  reveal: [string, void]
   pick: [undefined, string]
   startup: [boolean, void]
   isEnabled: [undefined, boolean]
@@ -44,7 +45,7 @@ type Checks<T extends Calls<T>> = { [K in keyof T]: [z.ZodType<T[K][0]>, z.ZodTy
 export const business: Checks<Business> = {
   ready: [empty, z.int().positive()],
   request: [z.strictObject({
-    method: z.enum(['GET', 'POST']),
+    method: z.enum(['GET', 'POST', 'PUT']),
     url: z.string().regex(/^\/(?!\/)[^\r\n]*$/),
     headers: z.record(z.string(), header.optional()),
     payload: bytes.optional(),
@@ -60,6 +61,7 @@ export const business: Checks<Business> = {
 };
 export const platform: Checks<Platform> = {
   directory: [z.string().min(1), empty],
+  reveal: [z.string().min(1), empty],
   pick: [empty, z.string()],
   startup: [z.boolean(), empty],
   isEnabled: [empty, z.boolean()],

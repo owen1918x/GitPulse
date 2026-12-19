@@ -12,6 +12,7 @@ import { registerSettings } from './modules/settings/settings.route';
 import { registerStatistics } from './modules/statistics/statistics.route';
 import { Jobs } from './modules/tasks/jobs';
 import { registerTasks } from './modules/tasks/tasks.route';
+import { registerWorkspace } from './modules/workspace/workspace.route';
 import { registerErrors } from './plugins/errors';
 import { localOnly } from './plugins/local-access';
 import { registerDocs } from './plugins/openapi';
@@ -35,6 +36,7 @@ export async function buildApplication(
   registerSettings(app, context);
   registerTasks(app, context);
   registerProjects(app, context);
+  registerWorkspace(app, context);
   registerStatistics(app, context);
   registerAI(app, store, vault);
   registerNotes(app, store);

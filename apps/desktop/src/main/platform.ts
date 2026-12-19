@@ -22,6 +22,12 @@ export const desktop = {
     if (!isAbsolute(path) || !(await stat(path)).isDirectory() || await shell.openPath(path))
       throw new Error('无法打开项目目录');
   },
+  async reveal(path: string) {
+    if (!isAbsolute(path))
+      throw new Error('无法在资源管理器中显示');
+    await stat(path);
+    shell.showItemInFolder(path);
+  },
   pick: async () =>
     (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0] || '',
   codec: safeStorage,

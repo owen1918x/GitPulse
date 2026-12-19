@@ -1,0 +1,6 @@
+{
+  "extends": "@gitpulse/tsconfig/node",
+  "include": [
+    "**/*.ts"
+  ]
+}

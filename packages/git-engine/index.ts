@@ -4,8 +4,10 @@ import { bounds, day, iso } from '@gitpulse/shared';
 import { parseISO, subDays } from 'date-fns';
 import { digest, ensureRepo, fetchAll, git, lines, readBatch, readRefs } from './git';
 
+export { getFileBlame } from './blame';
 export { diff, gitVersion, scan, workspace } from './git';
 export { ownCommits, sharedHistory, statisticScope, stats, visitStats } from './stats';
+export { getDiffRefs, getDiffSummary, getFileDiff } from './workspace-diff';
 
 function cutoff(c: Config) {
   if (c.since === '0')

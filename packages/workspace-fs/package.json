@@ -1,0 +1,22 @@
+{
+  "name": "@gitpulse/workspace-fs",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./index.ts",
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gitpulse/shared": "workspace:*",
+    "execa": "catalog:",
+    "minimatch": "catalog:"
+  },
+  "devDependencies": {
+    "@gitpulse/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

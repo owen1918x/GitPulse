@@ -14,6 +14,7 @@
     "@gitpulse/git-engine": "workspace:*",
     "@gitpulse/report-engine": "workspace:*",
     "@gitpulse/shared": "workspace:*",
+    "@gitpulse/workspace-fs": "workspace:*",
     "date-fns-tz": "catalog:",
     "execa": "catalog:",
     "fastify": "catalog:",

@@ -60,6 +60,7 @@ function startWorker(port: number, onCrash: () => void, jobs: { tasks: Map<strin
   }
   const rpc = channel<Business, Platform>(business, platform, msg => worker.postMessage(msg), {
     directory: desktop.directory,
+    reveal: desktop.reveal,
     pick: desktop.pick,
     isEnabled: desktop.isEnabled,
     startup(enabled) {

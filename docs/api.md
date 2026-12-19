@@ -1,6 +1,6 @@
 # 本地接口
 
-桌面程序使用内部协议 gitpulse://client，不监听 HTTP。以下命令适用于 `pnpm dev:web`，开发 API 默认端口 43128。`pnpm start:web` 默认端口 43127。普通请求必须携带 `x-gitpulse: 1`，浏览器仅支持同源请求。POST 使用 JSON。返回失败时读取 `message`。此标记用于限制网页跨站调用，不提供本机进程间鉴权。
+桌面程序使用内部协议 gitpulse://client，不监听 HTTP。以下命令适用于 `pnpm dev:web`，开发 API 默认端口 43128。`pnpm start:web` 默认端口 43127。普通请求必须携带 `x-gitpulse: 1`，浏览器仅支持同源请求。POST 和 PUT 使用 JSON。返回失败时读取 `message`。此标记用于限制网页跨站调用，不提供本机进程间鉴权。
 
 `GET /api/openapi` 由已注册的路由生成 OpenAPI 3.1 路径清单，参数的详细校验定义见各模块 Zod schema。可用以下 PowerShell 命令读取。
 
@@ -22,6 +22,12 @@ Invoke-RestMethod -Uri http://127.0.0.1:43128/api/openapi -Headers @{'x-gitpulse
 | AI 服务和输入 | POST /api/ai/detect、/api/ai/secret、/api/ai/models、/api/ai/preview |
 | 试运行、调用和进度 | POST /api/ai/trial、/api/ai/run、/api/ai/status |
 | 维护与登录启动 | POST /api/maintenance、/api/startup |
+| 项目文件：目录、搜索、读取、媒体、Blame | GET /api/projects/:projectId/workspace/files/tree、/files/search、/files/content、/files/raw、/files/blame，参数在查询串中 |
+| 项目文件：保存已有文本文件 | PUT /api/projects/:projectId/workspace/files/content，JSON 中必须带读取时的 expectedMtimeMs，force 为 true 时除外。磁盘已变更返回 409 和磁盘快照 |
+| 项目文件：工作区差异 | GET /api/projects/:projectId/workspace/diff/refs、/diff/summary、/diff/file，source 为 unstaged、staged、uncommitted、branch 或 commit |
+| 项目文件：在资源管理器中显示 | POST /api/projects/:projectId/workspace/files/reveal，仅桌面端可用 |
+
+项目文件的路径一律为项目内相对路径，经 realpath 校验后不得越出项目根目录，也不得进入任何 .git 目录。仅 UTF-8 文本可保存，超过 10 MB、无写入权限或编码不符的文件只读。/files/raw 供图片等媒体标签直接引用，允许不带 x-gitpulse 请求头的同源 GET。
 
 ## 查询示例
 

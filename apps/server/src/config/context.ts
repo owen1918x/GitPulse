@@ -4,6 +4,7 @@ import type { Vault } from '../services/vault';
 
 export interface Desktop {
   directory?: (path: string) => Promise<void>
+  reveal?: (path: string) => Promise<void>
   pick: () => Promise<string>
   startup: (enabled: boolean) => void | Promise<void>
   isEnabled: () => boolean | Promise<boolean>

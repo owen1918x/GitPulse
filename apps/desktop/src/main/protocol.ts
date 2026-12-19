@@ -8,7 +8,7 @@ import { app } from 'electron';
 import { resource } from './dev-resources';
 import { webAsset } from './web-asset';
 
-const policy = 'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; connect-src \'self\'; frame-ancestors \'none\'; object-src \'none\'; base-uri \'none\'';
+const policy = 'default-src \'self\'; script-src \'self\' \'wasm-unsafe-eval\'; worker-src \'self\' blob:; style-src \'self\' \'unsafe-inline\'; font-src \'self\' data:; img-src \'self\' data: blob:; connect-src \'self\'; frame-ancestors \'none\'; object-src \'none\'; base-uri \'none\'';
 export const origin = 'gitpulse://client';
 
 // Use the same application handlers without binding a network socket.
@@ -29,7 +29,7 @@ export function registerResources(session: Session, service: Service, port: numb
       url.host !== 'client'
       || url.username
       || url.password
-      || !(method === 'GET' || method === 'POST')
+      || !(method === 'GET' || method === 'POST' || method === 'PUT')
     ) {
       return new Response(null, { status: 403 });
     }
@@ -87,9 +87,11 @@ export function registerResources(session: Session, service: Service, port: numb
       headers: {
         'host': `127.0.0.1:${port}`,
         'x-gitpulse': request.headers.get('x-gitpulse') || '',
+        // The scheme is only registered on the app session and only serves its own windows.
+        'sec-fetch-site': 'same-origin',
         'content-type': request.headers.get('content-type') || undefined,
       },
-      payload: method === 'POST' ? Buffer.from(await request.arrayBuffer()) : undefined,
+      payload: method === 'POST' || method === 'PUT' ? Buffer.from(await request.arrayBuffer()) : undefined,
     });
     const headers = new Headers();
     for (const name of [
@@ -102,7 +104,8 @@ export function registerResources(session: Session, service: Service, port: numb
       if (value)
         headers.set(name, String(value));
     }
-    headers.set('Content-Security-Policy', policy);
+    const own = response.headers['content-security-policy'];
+    headers.set('Content-Security-Policy', own ? `${policy}; ${own}` : policy);
     return new Response(response.statusCode === 204 ? null : new Uint8Array(response.rawPayload), {
       headers,
       status: response.statusCode,

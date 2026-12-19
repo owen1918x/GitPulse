@@ -31,6 +31,7 @@ it('异常后台消息无法触发系统操作或传入任务列表', async () =
   const sent: unknown[] = [];
   const client = channel(business, platform, msg => sent.push(msg), {
     directory: () => {},
+    reveal: () => {},
     pick: () => '',
     isEnabled: () => true,
     startup: () => {},

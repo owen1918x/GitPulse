@@ -6,6 +6,7 @@ export * from './project';
 export * from './state';
 export * from './statistics';
 export * from './templates';
+export * from './workspace-files';
 
 export function redactWebhooks(text: string) {
   return text.replace(/https:\/\/hooks\.slack\.com\/services\/[\w/-]+/gi, '[Webhook 已隐藏]');

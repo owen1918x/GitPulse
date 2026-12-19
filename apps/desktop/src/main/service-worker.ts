@@ -56,6 +56,7 @@ service = start(
   join(dirname(fileURLToPath(import.meta.url)), 'web'),
   {
     directory: path => rpc.call('directory', path),
+    reveal: path => rpc.call('reveal', path),
     pick: () => rpc.call('pick', undefined),
     startup: enabled => rpc.call('startup', enabled),
     isEnabled: () => rpc.call('isEnabled', undefined),

@@ -61,6 +61,7 @@
     "@gitpulse/report-engine": "workspace:*",
     "@gitpulse/shared": "workspace:*",
     "@gitpulse/tsconfig": "workspace:*",
+    "@gitpulse/workspace-fs": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "concurrently": "catalog:",
