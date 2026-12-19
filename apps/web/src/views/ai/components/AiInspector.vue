@@ -43,7 +43,7 @@ async function edit(id: string) {
     <dl>
       <dt>报告生成</dt>
       <dd>{{ name(saved.provider) }}</dd>
-      <dt>提示词与风格</dt>
+      <dt>模板与风格</dt>
       <dd>
         {{
           saved.promptProvider
@@ -62,15 +62,14 @@ async function edit(id: string) {
     <div class="toolbar">
       <ShieldCheck />
       <h2>项目授权</h2>
-      <span class="grow" /><small>{{ authorized.length }} / {{ projects.length }}</small>
-    </div>
-    <div class="meter">
-      <i :style="{ width: `${(authorized.length / Math.max(1, projects.length)) * 100}%` }" />
+      <span class="grow" /><small>{{ authorized.length }} / {{ projects.length }} 个项目已授权</small>
     </div>
     <p class="muted">
-      {{ saved.aiMode }}模式 · 仅发送已授权项目的数据。
+      输入范围：{{ saved.aiMode }} · 仅发送已授权项目的数据。
     </p>
-    <RouterLink class="toolbar" to="/projects">管理项目权限<ArrowUpRight /></RouterLink>
+    <RouterLink v-if="tab !== tabs[1]" class="toolbar" to="/ai?tab=数据与隐私">管理项目授权<ArrowUpRight /></RouterLink>
+    <hr>
+    <RouterLink class="toolbar" to="/reports?templates=1">报告模板与写作偏好<ArrowUpRight /></RouterLink>
   </div>
 </template>
 
@@ -113,14 +112,8 @@ a,
 svg {
   color: var(--blue);
 }
-.meter {
-  background: var(--soft);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.meter i {
-  display: block;
-  height: 3px;
-  background: var(--blue);
+p {
+  margin: 0;
+  text-wrap: pretty;
 }
 </style>

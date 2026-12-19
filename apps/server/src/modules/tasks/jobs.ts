@@ -7,7 +7,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { summarize } from '@gitpulse/ai-provider';
 import { statisticScope, stats, sync } from '@gitpulse/git-engine';
 import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
-import { day, personId } from '@gitpulse/shared';
+import { day, personId, templateFor } from '@gitpulse/shared';
 import { formatInTimeZone } from 'date-fns-tz';
 import { canRunAI, planFilter, planScope } from './plan';
 
@@ -179,7 +179,7 @@ export class Jobs {
     return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} 个项目` : names.join('、');
   }
 
-  async generate(filter: Filter, kind: string, mode: string, scheduled: boolean | Plan = false) {
+  async generate(filter: Filter, kind: string, mode: string, scheduled: boolean | Plan = false, template?: string) {
     const plan = typeof scheduled === 'object' ? scheduled : undefined;
     const scope = statisticScope(this.store, filter);
     const target = plan?.name ?? (scope?.projects.length ? this.describe(scope.projects) : '');
@@ -256,6 +256,7 @@ export class Jobs {
         }
       }
       let text = '';
+      const calls = randomUUID();
       if (mode === 'AI' && (data.metrics.count || notes.length)) {
         try {
           const covered = confirmedDays(this.store, filter, kind, data);
@@ -265,7 +266,7 @@ export class Jobs {
             text = await summarize(this.store, this.vault, input, filter, remaining, signal, (s) => {
               if (!signal.aborted)
                 void update(s).catch(() => {});
-            }, plan?.template);
+            }, plan?.template ?? template ?? templateFor(this.store.config, kind), calls);
           }
         }
         catch (e) {
@@ -287,6 +288,7 @@ export class Jobs {
         report.title = `${plan.name} · ${filter.from}`;
       this.store.transaction(() => {
         this.store.put('report', report.id, report);
+        this.store.linkCalls(calls, report.id);
         if (scheduled)
           this.store.put('clock', plan ? `plan:${plan.id}` : 'daily', filter.from);
       });

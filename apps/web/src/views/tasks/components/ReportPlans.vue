@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defaultPeople } from '@gitpulse/shared';
+import { defaultPeople, templateFor } from '@gitpulse/shared';
 import { nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { Button, Input, SelectField, Switch } from '@/components/ui';
@@ -29,7 +29,7 @@ const authorize = () => crypto.randomUUID();
 function add() {
   const id = crypto.randomUUID();
   const needsIdentity = c.value.defaultScope === 'me' && !c.value.meId;
-  c.value.plans.push({ id, name: `工作日报 ${c.value.plans.length + 1}`, enabled: !needsIdentity, time: '18:30', weekdays: true, people: needsIdentity ? ['scope:following'] : defaultPeople(c.value), ids: [], team: '', group: '', tag: '', template: c.value.template, ai: false, issue: '' });
+  c.value.plans.push({ id, name: `工作日报 ${c.value.plans.length + 1}`, enabled: !needsIdentity, time: '18:30', weekdays: true, people: needsIdentity ? ['scope:following'] : defaultPeople(c.value), ids: [], team: '', group: '', tag: '', template: templateFor(c.value, '日报'), ai: false, issue: '' });
   active.value = id;
 }
 </script>

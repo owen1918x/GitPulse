@@ -43,7 +43,7 @@ export function useTransfer() {
       const data = bundle.parse({
         version: 1,
         projects: kind === '项目' ? state.projects : [],
-        templates: kind === '提示词' ? state.config.templates : [],
+        templates: kind === '报告模板' ? state.config.templates : [],
       });
       const el = document.createElement('a');
       el.href = URL.createObjectURL(

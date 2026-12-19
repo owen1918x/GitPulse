@@ -15,17 +15,17 @@ const { state } = usePreferences();
           数据保存在本机。保留提交元数据、文件统计、报告和授权摘要，完整代码差异按需读取。
         </p>
       </div>
-      <RouterLink class="setting-link" to="/projects">项目授权 <ArrowUpRight :size="14" /></RouterLink>
+      <RouterLink class="setting-link" to="/ai?tab=数据与隐私">项目授权 <ArrowUpRight :size="14" /></RouterLink>
     </div>
     <div class="row">
       <div class="grow">
         <strong>AI 服务与授权</strong>
         <p class="muted">
-          当前输入模式为{{ state.config.aiMode }}。本地 Agent
+          当前输入范围为{{ state.config.aiMode }}。本地 Agent
           也可能请求远程模型，请核对服务及可用数据范围。
         </p>
       </div>
-      <RouterLink class="setting-link" to="/ai?tab=输入与授权">管理 AI <ArrowUpRight :size="14" /></RouterLink>
+      <RouterLink class="setting-link" to="/ai?tab=数据与隐私">管理 AI <ArrowUpRight :size="14" /></RouterLink>
     </div>
     <div class="row">
       <div class="grow">

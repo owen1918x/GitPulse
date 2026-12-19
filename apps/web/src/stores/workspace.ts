@@ -21,6 +21,7 @@ const state = reactive<State & { startup?: boolean }>({
   notes: [],
   reports: [],
   logs: [],
+  aiCalls: [],
   tasks: [],
   git: '',
   agents: [],

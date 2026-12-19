@@ -22,6 +22,7 @@ export function registerSettings(app: FastifyInstance, { jobs, store, desktop, v
       notes: store.notes,
       reports: store.reportSummaries(),
       logs: store.logs,
+      aiCalls: store.aiCalls,
       tasks: [...jobs.tasks.values()],
       desktop: !!desktop,
       startup: await desktop?.isEnabled(),

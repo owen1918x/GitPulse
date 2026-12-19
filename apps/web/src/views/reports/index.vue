@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
-import { FileText, History, Plus, Settings2 } from 'lucide-vue-next';
+import { FileText, History, LayoutTemplate, Plus, Settings2 } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
 import EmptyState from '@/components/ui/EmptyState.vue';
@@ -11,11 +11,12 @@ import ReportDetails from './components/ReportDetails.vue';
 import ReportEditor from './components/ReportEditor.vue';
 import ReportExport from './components/ReportExport.vue';
 import ReportHistory from './components/ReportHistory.vue';
+import ReportTemplates from './components/ReportTemplates.vue';
 import SlackReview from './components/SlackReview.vue';
 import SlackSettings from './components/SlackSettings.vue';
 import { provideReports } from './composables/useReports';
 
-const { slack, busy, generate, panel, review, current } = provideReports();
+const { slack, busy, generate, panel, review, current, openTemplates } = provideReports();
 const workspace = ref<HTMLElement>();
 const { width } = useElementSize(workspace);
 const compact = computed(() => width.value < 720);
@@ -62,6 +63,16 @@ watch(panel, async (active, previous) => {
       <template v-if="!panel">
         <Button
           variant="ghost"
+          data-report-action="templates"
+          title="报告模板"
+          aria-label="报告模板"
+          :disabled="busy"
+          @click="openTemplates"
+        >
+          <LayoutTemplate :size="15" /> 模板
+        </Button>
+        <Button
+          variant="ghost"
           data-report-action="slack"
           title="Slack 设置"
           aria-label="Slack 设置"
@@ -79,6 +90,7 @@ watch(panel, async (active, previous) => {
     <div v-if="panel" :key="panel" class="forms">
       <GenerateForm v-if="panel === 'generate'" />
       <SlackSettings v-else-if="panel === 'slack'" />
+      <ReportTemplates v-else-if="panel === 'templates'" />
       <SlackReview v-else-if="panel === 'review' && review && current" />
     </div>
     <DetailSplit v-else-if="current">
@@ -123,7 +135,7 @@ watch(panel, async (active, previous) => {
   border-right: 1px solid var(--line);
   height: calc(100vh - var(--title) - var(--status) - var(--head));
 }
-.page-head button[data-report-action='slack'] {
+.page-head button:is([data-report-action='slack'], [data-report-action='templates']) {
   width: auto;
 }
 .history-pop {

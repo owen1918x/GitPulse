@@ -3,19 +3,18 @@ import { TextCursorInput } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
+import { useAiReadiness } from '@/services/aiReadiness';
 import { useReports } from '../composables/useReports';
 
 const { post, notify } = useApp();
-const { busy, state, changed, body, id, tab } = useReports();
-const reason = computed(() =>
-  changed.value
-    ? '请先保存当前修改。'
-    : !state.config.providers.some(p => p.id === state.config.provider)
-        ? '请在 AI 管理中选择报告生成服务。'
-        : !state.projects.some(p => p.ai && p.enabled)
-            ? '请先在项目管理中开启 AI 授权。'
-            : '',
-);
+const { busy, changed, body, id, tab } = useReports();
+const readiness = useAiReadiness();
+const reason = computed(() => {
+  if (changed.value)
+    return '请先保存当前修改。';
+  const missing = readiness.value.missing;
+  return missing ? `AI 暂不可用：${missing.label}，${missing.detail}。` : '';
+});
 const review = ref<{ text: string, target: string, token: string }>();
 const action = ref('');
 const open = ref(false);

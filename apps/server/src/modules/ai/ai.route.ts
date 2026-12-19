@@ -2,6 +2,7 @@ import type { Store } from '@gitpulse/database';
 import type { SecretStore as Vault } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
 import { agents, endpoint, headers, provider } from '@gitpulse/ai-provider';
+import { providerDraft } from '@gitpulse/shared';
 import { z } from 'zod';
 import { createAssistant } from './ai.service';
 
@@ -23,12 +24,12 @@ export function registerAI(app: FastifyInstance, store: Store, vault: Vault) {
     return { ok: true };
   });
   app.post('/api/ai/models', async (req) => {
-    const p = provider(store, id.parse(req.body).id);
+    const { provider: p, secret } = providerDraft(req.body);
     if (p.kind !== 'API')
       throw new Error('Agent 请手动输入模型名称');
     const url = endpoint(p);
     const res = await fetch(`${url}/models`, {
-      headers: await headers(store, vault, p),
+      headers: await headers(store, vault, p, secret),
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
     }).catch(() => {

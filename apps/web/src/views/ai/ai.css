@@ -65,6 +65,7 @@
 }
 .ai :deep(p) {
   line-height: 1.7;
+  text-wrap: pretty;
 }
 .ai :deep(button:not([role='combobox'])) {
   justify-self: start;

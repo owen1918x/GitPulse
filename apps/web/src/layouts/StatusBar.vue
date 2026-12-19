@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { FolderGit2, HardDrive, Keyboard, RefreshCw } from 'lucide-vue-next';
 import { useApp } from '@/client';
+import { useAiReadiness } from '@/services/aiReadiness';
 import { useDiscovery } from '@/stores/discovery';
 import { desktopInfo, openQuick } from './desktop';
 
 import { useSyncStatus } from './useSyncStatus';
 
 const { state, notify } = useApp();
+const readiness = useAiReadiness();
 const discovery = useDiscovery();
 const { failed, syncing, syncStatus, sync, enabled } = useSyncStatus('status');
 async function synchronize() {
@@ -28,7 +30,14 @@ async function synchronize() {
     </button>
     <RouterLink v-if="state.tasks.length" to="/tasks">{{ state.tasks.length }} 项任务</RouterLink>
     <div class="grow" />
-    <RouterLink v-if="state.config.provider" to="/ai">AI 已配置</RouterLink>
+    <RouterLink
+      v-if="readiness.configured"
+      :to="readiness.missing?.to ?? '/ai'"
+      :class="{ warning: !readiness.ready }"
+      :title="readiness.missing ? `${readiness.missing.label}：${readiness.missing.detail}` : undefined"
+    >
+      {{ readiness.ready ? 'AI 可用' : 'AI 需处理' }}
+    </RouterLink>
     <button class="record" @click="openQuick">
       <Keyboard />快速记录
       <kbd v-if="desktopInfo?.shortcut">{{
@@ -74,6 +83,9 @@ async function synchronize() {
 }
 .status .danger {
   color: var(--danger);
+}
+.status .warning {
+  color: var(--caution);
 }
 .status :is(button, a) {
   height: 100%;

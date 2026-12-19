@@ -93,7 +93,10 @@ export function registerPolish(
       return value;
     };
     const { text, service } = verify();
-    const answer = await new Session(store, vault, undefined, verify).call(service, text);
+    const calls = randomUUID();
+    const answer = await new Session(store, vault, undefined, verify, { purpose: 'AI 润色', job: calls })
+      .call(service, text)
+      .finally(() => store.linkCalls(calls, input.id));
     verify();
     return { text: clean(answer) };
   });

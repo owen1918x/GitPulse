@@ -18,9 +18,7 @@ export function useProviders(tab: Ref<string>) {
   ] as const;
   const sections: Record<string, readonly (keyof Config)[]> = {
     模型服务: serviceFields,
-    输入与授权: ['aiMode', 'aiIgnore', 'maxDiff', 'groupBy'],
-    写作偏好: ['style'],
-    提示词: ['template', 'templates'],
+    数据与隐私: ['aiMode', 'aiIgnore', 'maxDiff'],
   };
   const dirty = computed(() =>
     Object.values(sections)
@@ -31,6 +29,8 @@ export function useProviders(tab: Ref<string>) {
     const patch = Object.fromEntries(fields.map(k => [k, c.value[k]]));
     await post('/config', { ...state.config, ...patch });
     await refresh(true);
+    const saved = configSchema.parse(state.config);
+    Object.assign(c.value, Object.fromEntries(fields.map(k => [k, saved[k]])));
   }
   const key = ref('');
   const current = ref(c.value.provider || c.value.providers[0]?.id || '');
@@ -87,15 +87,29 @@ export function useProviders(tab: Ref<string>) {
       c.value.provider = id;
   }
   async function saveSettings() {
-    await commit(sections[tab.value]);
+    await commit(sections[tab.value] ?? []);
     notify('已保存 AI 设置');
+  }
+  const assignmentFields = ['provider', 'promptProvider', 'fallback', 'aiLimit', 'budget'] as const;
+  const assignmentsDirty = computed(() => assignmentFields.some(
+    field => JSON.stringify(c.value[field]) !== JSON.stringify(state.config[field]),
+  ));
+  async function saveAssignments() {
+    await commit(assignmentFields);
+    notify('已保存任务分配');
+  }
+  /** The first usable service becomes the report service, so a fresh setup works without a second save. */
+  function serviceCommit() {
+    return !state.config.provider && c.value.provider === p.value?.id
+      ? (['providers', 'provider'] as const)
+      : (['providers'] as const);
   }
   async function persist() {
     const secret = key.value.trim();
     if (secret && p.value) {
       const id = p.value.id;
       const url = p.value.url;
-      await commit(serviceFields);
+      await commit(serviceCommit());
       if (
         current.value !== id
         || key.value.trim() !== secret
@@ -110,9 +124,9 @@ export function useProviders(tab: Ref<string>) {
       await refresh();
     }
     else {
-      await commit(serviceFields);
+      await commit(serviceCommit());
     }
-    notify('已保存 AI 设置');
+    notify('已保存服务');
   }
   async function remove() {
     const item = p.value;
@@ -140,10 +154,7 @@ export function useProviders(tab: Ref<string>) {
   }
   async function loadModels() {
     const id = p.value.id;
-    await persist();
-    if (current.value !== id)
-      return;
-    const loaded = await post<string[]>('/ai/models', { id });
+    const loaded = await post<string[]>('/ai/models', { provider: p.value, secret: key.value });
     if (current.value !== id)
       return;
     models.value = loaded;
@@ -163,6 +174,8 @@ export function useProviders(tab: Ref<string>) {
     detecting,
     saveSettings,
     persist,
+    saveAssignments,
+    assignmentsDirty,
     remove,
     loadModels,
   };

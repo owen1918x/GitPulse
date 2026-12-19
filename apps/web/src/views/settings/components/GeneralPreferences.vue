@@ -19,17 +19,17 @@ const development = import.meta.env.DEV;
         <RouterLink class="setting-link" to="/tasks">设置定时任务 <ArrowUpRight :size="14" /></RouterLink>
       </div>
       <label class="setting">统计时区<SelectField v-model="c.zone" aria-label="统计时区" :options="zones" /></label>
-      <label class="setting"><span>工作报告组织方式<small>按业务归纳需使用 AI 总结。</small></span><SelectField
-        v-model="c.groupBy"
-        aria-label="工作报告组织方式"
-        :options="['项目', '分组', '业务']"
-      /></label>
+      <div class="setting">
+        <span>报告按什么组织<small>按{{ state.config.groupBy }}组织。按业务归纳需使用 AI 总结。</small></span>
+        <RouterLink class="setting-link" to="/reports?templates=1">在报告模板中修改 <ArrowUpRight :size="14" /></RouterLink>
+      </div>
 
       <div class="setting">
         同步并发数<CountField v-model="c.syncLimit" label="同步并发数" :min="1" :max="10" />
       </div>
       <div class="setting">
-        AI 并发数<CountField v-model="c.aiLimit" label="AI 并发数" :min="1" :max="5" />
+        <span>AI 并发请求上限<small>当前 {{ state.config.aiLimit }} 个。</small></span>
+        <RouterLink class="setting-link" to="/ai?tab=模型服务">在 AI 管理中修改 <ArrowUpRight :size="14" /></RouterLink>
       </div>
     </section>
     <section class="panel stack">

@@ -38,8 +38,8 @@ export async function buildApplication(
   registerStatistics(app, context);
   registerAI(app, store, vault);
   registerNotes(app, store);
-  registerReports(app, store, vault, async (f, k, m) => {
-    const report = await jobs.generate(f, k, m);
+  registerReports(app, store, vault, async (f, k, m, t) => {
+    const report = await jobs.generate(f, k, m, false, t);
     if (!report)
       throw new Error('未生成报告');
     return report;

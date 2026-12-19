@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { includeWorkNotes } from '@gitpulse/shared';
+import { includeWorkNotes, templateFor } from '@gitpulse/shared';
 import { computed, ref } from 'vue';
 import { Button, Checkbox, SelectField } from '@/components/ui';
 import WorkspaceDate from '@/components/WorkspaceDate.vue';
 import ScopeFields from '@/views/dashboard/components/ScopeFields.vue';
 import { useReports } from '../composables/useReports';
+import PromptBlocks from './PromptBlocks.vue';
 
 const {
   kind,
@@ -15,10 +16,14 @@ const {
   busy,
   sample,
   aiSample,
+  aiSections,
   canInherit,
   inherit,
   panel,
   create,
+  template,
+  pickTemplate,
+  openTemplates,
 } = useReports();
 
 const includeNotes = computed({
@@ -92,17 +97,50 @@ async function submit() {
           <Button variant="outline" type="button" :disabled="busy" @click="sample">
             {{ busy && !generating ? '正在读取…' : '预览 AI 输入' }}
           </Button>
-          <RouterLink to="/ai">查看 AI 配置</RouterLink>
+          <RouterLink to="/ai">AI 设置</RouterLink>
         </template>
         <span v-else-if="mode === '数据'">仅列出统计数据，省略提交说明和工作记录</span>
         <span v-else-if="kind === '周报' || kind === '月报'">优先采用已确认的日报，其余日期用提交和工作记录补充</span>
         <span v-else>按{{ state.config.groupBy === '分组' ? '分组' : '项目' }}整理提交说明，附上同期工作记录</span>
       </div>
       <template v-if="mode === 'AI'">
-        <p>将按「{{ state.config.aiMode }}」模式调用 AI 服务，使用提示词「{{ state.config.template }}」。</p>
+        <div class="field template">
+          报告模板
+          <SelectField
+            :model-value="template"
+            aria-label="报告模板"
+            :options="state.config.templates.map(t => ({
+              label: t.name === templateFor(state.config, kind) ? `${t.name}（${kind}默认）` : t.name,
+              value: t.name,
+            }))"
+            :disabled="busy"
+            @update:model-value="pickTemplate(String($event))"
+          />
+        </div>
+        <p>
+          按“{{ state.config.aiMode }}”输入范围调用 AI 服务。
+          <button type="button" class="link" :disabled="busy" @click="openTemplates">
+            管理报告模板
+          </button>
+        </p>
         <template v-if="aiSample">
           <p>以下为当前索引的预览，同步后内容可能更新。</p>
-          <pre tabindex="0">{{ aiSample }}</pre>
+          <PromptBlocks
+            v-if="aiSections"
+            class="preview"
+            :template="aiSections.template"
+            :style="aiSections.style"
+            :rules="aiSections.rules"
+          >
+            <p v-if="aiSections.material.length > 1">
+              共 {{ aiSections.material.length }} 批，每批单独发送。
+            </p>
+            <pre v-for="(batch, i) in aiSections.material" :key="i" tabindex="0">{{ batch }}</pre>
+          </PromptBlocks>
+          <details class="raw">
+            <summary>{{ aiSections ? '查看完整原文' : '查看预览' }}</summary>
+            <pre tabindex="0">{{ aiSample }}</pre>
+          </details>
         </template>
       </template>
       <label v-if="canInherit">
@@ -184,9 +222,29 @@ summary {
   color: var(--sub);
 }
 summary,
-a {
+a,
+.link {
   color: var(--blue);
   font-size: 12px;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.template {
+  margin-top: 14px;
+  max-width: 320px;
+}
+.preview {
+  margin-top: 12px;
+}
+.preview pre + pre {
+  margin-top: 8px;
+}
+.preview pre {
+  max-height: 260px;
 }
 summary {
   width: fit-content;
@@ -218,8 +276,9 @@ label {
 }
 footer {
   position: sticky;
-  bottom: 0;
-  padding: 18px 0;
+  bottom: calc(-1 * var(--page-y));
+  padding: 18px 0 calc(18px + var(--page-y));
+  margin-bottom: calc(-1 * var(--page-y));
   justify-content: flex-end;
   background: var(--paper);
 }

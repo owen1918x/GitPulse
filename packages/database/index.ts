@@ -1,9 +1,9 @@
-import type { Commit, Config, EventLog, Note, Project, Report } from '@gitpulse/shared';
+import type { AiCall, Commit, Config, EventLog, Note, Project, Report } from '@gitpulse/shared';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { configSchema, redactWebhooks } from '@gitpulse/shared';
+import { parseSavedConfig, redactWebhooks } from '@gitpulse/shared';
 import { backup, listBackups, restore } from './backups';
 import { migrate } from './migrations';
 import { recoverInterrupted } from './recovery';
@@ -33,7 +33,7 @@ export class Store {
     }
   }
 
-  clearLogs() { this.db.exec('delete from logs'); }
+  clearLogs() { this.db.exec('delete from logs; delete from entries where kind=\'ai-call\''); }
   clearIndex() {
     this.transaction(() => {
       this.db.exec('delete from commits; delete from stat_rollups');
@@ -83,7 +83,7 @@ export class Store {
   }
 
   get config(): Config {
-    return configSchema.parse(this.get('config', 'main') || {});
+    return parseSavedConfig(this.get('config', 'main'));
   }
 
   get projects() {
@@ -114,6 +114,22 @@ export class Store {
 
   log(type: string, message: string) {
     this.db.prepare('insert into logs values(?,?,?)').run(Date.now(), type, redactWebhooks(message));
+  }
+
+  get aiCalls() {
+    return this.all<AiCall>('ai-call').sort((a, b) => b.time - a.time);
+  }
+
+  recordCall(call: AiCall) {
+    this.put('ai-call', call.id, { ...call, error: call.error && redactWebhooks(call.error).slice(0, 300) });
+    this.db.exec(`delete from entries where kind='ai-call' and rowid not in
+      (select rowid from entries where kind='ai-call' order by rowid desc limit 300)`);
+  }
+
+  linkCalls(job: string, report: string) {
+    this.db
+      .prepare(`update entries set value=json_set(value,'$.report',?) where kind='ai-call' and json_extract(value,'$.job')=?`)
+      .run(report, job);
   }
 
   saveBatch(repo: string, batch: Commit[]) {

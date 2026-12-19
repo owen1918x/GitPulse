@@ -9,12 +9,12 @@ import { useAiWorkspace } from '../composables/useAiWorkspace';
 
 const assignments = {
   provider: '报告生成',
-  promptProvider: '提示词与风格',
+  promptProvider: '模板与风格',
   fallback: '授权备用报告服务',
 } as const;
 const {
   job,
-  run,
+  testConnection,
   p,
   c,
   current,
@@ -27,6 +27,8 @@ const {
   remove,
   persist,
   loadModels,
+  saveAssignments,
+  assignmentsDirty,
 } = useAiWorkspace();
 const providerOptions = computed(() =>
   c.value.providers.map(service => ({ label: service.name || service.kind, value: service.id })),
@@ -179,16 +181,22 @@ watch(current, () => {
         <Button v-if="p.kind === 'API'" variant="outline" :disabled="!!job" @click="loadModels">
           获取模型
         </Button>
-        <Button variant="outline" :disabled="!!job || p.kind === 'Cursor'" @click="run('连接')">
+        <Button variant="outline" :disabled="!!job || p.kind === 'Cursor'" @click="testConnection">
           测试连接
         </Button>
+        <span class="grow muted">{{ p.kind === 'Cursor' ? '' : '用当前填写的内容发起请求，不会保存' }}</span>
+        <Button :disabled="!!job" @click="persist">
+          保存服务
+        </Button>
       </div>
-      <p v-if="p.kind !== 'Cursor'" class="muted">
-        {{ p.kind === 'API' ? '获取模型和测试连接均会' : '测试连接会' }}保存配置并发起请求。
-      </p>
     </section>
-    <section class="panel">
-      <h3>任务分配</h3>
+    <section class="panel" aria-labelledby="task-assignment">
+      <div class="toolbar">
+        <h3 id="task-assignment" class="grow">
+          任务分配
+        </h3>
+        <small class="muted">对所有服务生效</small>
+      </div>
       <p v-if="unavailable" role="status">
         Cursor 当前不可调用。请更换已分配的服务，或取消分配。
       </p>
@@ -219,13 +227,12 @@ watch(current, () => {
           并发请求上限<CountField v-model="c.aiLimit" label="并发请求上限" :min="1" :max="5" />
         </div>
       </div>
+      <div class="toolbar end">
+        <Button :disabled="!!job || !assignmentsDirty" @click="saveAssignments">
+          保存任务分配
+        </Button>
+      </div>
     </section>
-    <footer class="toolbar">
-      <span class="grow muted">同时保存服务与任务分配</span>
-      <Button :disabled="!!job" @click="persist">
-        保存服务
-      </Button>
-    </footer>
   </div>
 </template>
 
@@ -291,13 +298,11 @@ div.sources > button:hover {
 .setup .toolbar > [role='combobox'] {
   max-width: min(56%, 340px);
 }
-footer {
-  position: sticky;
-  bottom: 0;
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-  padding-block: 12px;
-  z-index: 2;
+.toolbar.end {
+  justify-content: flex-end;
+}
+.toolbar > .muted {
+  font-size: 12px;
 }
 :root[data-density='compact'] .sources > button {
   min-height: 52px;

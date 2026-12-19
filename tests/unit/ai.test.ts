@@ -12,6 +12,7 @@ import fastify from 'fastify';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { registerAI } from '../../apps/server/src/modules/ai/ai.route';
 import { registerPolish } from '../../apps/server/src/modules/reports/polish.route';
+import { registerReports } from '../../apps/server/src/modules/reports/reports.route';
 import { Vault } from '../../apps/server/src/services/vault';
 import { endpoint, Session } from '../../packages/ai-provider/providers';
 import { prepare, render, safe, summarize } from '../../packages/ai-provider/summary';
@@ -181,6 +182,73 @@ it('requires a matching live preview and excludes confirmed daily inputs from we
     await app.close();
   }
 });
+it('previews AI input with the chosen or per-kind default template', async () => {
+  const app = fastify({ logger: false });
+  registerAI(app, s, v);
+  const templates = [
+    { name: '日报写法', text: '日报要求 {{startDate}}', history: [] },
+    { name: '周报写法', text: '周报要求', history: [] },
+  ];
+  s.put('config', 'main', { ...s.config, templates, template: '日报写法', kindTemplates: { 周报: '周报写法' } });
+  s.put('note', 'n', { id: 'n', pid: 'p', date: f.from, time: '10:00', text: 'note', category: 'test' });
+  try {
+    const preview = (payload: object) =>
+      app.inject({ method: 'POST', url: '/api/ai/preview', payload: { filter: f, ...payload } });
+    const daily = (await preview({ kind: '日报' })).json();
+    expect(daily.text).toContain(`日报要求 ${f.from}`);
+    expect(daily.sections).toMatchObject({ template: `日报要求 ${f.from}`, style: '' });
+    expect(daily.sections.material[0]).toContain('note');
+    expect((await preview({ kind: '周报' })).json().text).toContain('周报要求');
+    expect((await preview({ kind: '周报', template: '日报写法' })).json().text).toContain('日报要求');
+    expect((await preview({ kind: '日报', template: '不存在' })).statusCode).toBeGreaterThanOrEqual(400);
+    expect(fetch).not.toHaveBeenCalled();
+  }
+  finally {
+    await app.close();
+  }
+});
+it('tests a draft service without saving it and keeps stored keys on their saved address', async () => {
+  const app = fastify({ logger: false });
+  registerAI(app, s, v);
+  const saved = JSON.stringify(s.config);
+  try {
+    const run = (payload: object) =>
+      app.inject({ method: 'POST', url: '/api/ai/run', payload: { id: randomUUID(), task: '连接', text: '', ...payload } });
+    const draft = { ...primary, id: randomUUID(), name: 'draft' };
+    expect((await run({ provider: draft, secret: 'typed-key' })).json().text).toBe('测试摘要');
+    const sent = vi.mocked(fetch).mock.calls[0][1]?.headers as Record<string, string>;
+    expect(sent.authorization).toBe('Bearer typed-key');
+    expect(JSON.stringify(s.config)).toBe(saved);
+    await v.set(primary.id, 'stored-key');
+    s.put('keySite', primary.id, endpoint(primary));
+    const moved = await run({ provider: { ...primary, url: 'https://elsewhere.invalid/v1' } });
+    expect(moved.statusCode).toBeGreaterThanOrEqual(400);
+    expect((await run({ provider: { ...draft, kind: 'Cursor' } })).statusCode).toBeGreaterThanOrEqual(400);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  }
+  finally {
+    await app.close();
+  }
+});
+it('generates reports with the chosen or per-kind default template and rejects unknown ones', async () => {
+  const app = fastify({ logger: false });
+  const generate = vi.fn(async () => ({ id: randomUUID() }) as Report);
+  registerReports(app, s, v, generate);
+  const templates = ['通用', '周报写法'].map(name => ({ name, text: name, history: [] }));
+  s.put('config', 'main', { ...s.config, templates, template: '通用', kindTemplates: { 周报: '周报写法' } });
+  try {
+    const post = (payload: object) =>
+      app.inject({ method: 'POST', url: '/api/reports/generate', payload: { filter: f, mode: 'AI', ...payload } });
+    await post({ kind: '周报' });
+    await post({ kind: '日报', template: '周报写法' });
+    expect(generate.mock.calls.map(call => (call as unknown[])[3])).toEqual(['周报写法', '周报写法']);
+    expect((await post({ kind: '日报', template: '已删除' })).statusCode).toBeGreaterThanOrEqual(400);
+    expect(generate).toHaveBeenCalledTimes(2);
+  }
+  finally {
+    await app.close();
+  }
+});
 it('extracts only explicitly authorized diff paths from a local repository', async () => {
   const git = (...args: string[]) =>
     execa(
@@ -256,13 +324,22 @@ it('sends only eligible authorized rows and files', async () => {
   );
   expect(parts[0].items).toHaveLength(1);
   expect(parts[0].items[0].files?.map(f => f.path)).toEqual(['ui.vue']);
-  expect(render('{{author}} {{diff}} {{projects}}', f, parts)).toBe('example 未提供 example');
+  expect(render('{{author}} {{projects}}{{commits}}{{diff}}', f, parts)).toBe('example example');
   expect(safe('certs/client.pem', s.config)).toBeFalsy();
   const basic = await prepare({ ...s.config, aiMode: '基础' }, s.projects, stats, []);
   expect(basic[0].items[0]).not.toHaveProperty('files');
   const deep = await prepare({ ...s.config, aiMode: '深度' }, s.projects, stats, []);
   expect(deep[0].items[0]).not.toHaveProperty('diff');
   expect(fetch).not.toHaveBeenCalled();
+});
+it('links the calls made for one report once the report is saved', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 401 }));
+  await expect(summarize(s, v, stats, f, [], undefined, undefined, undefined, 'job-1')).rejects.toThrow('401');
+  await new Session(s, v, undefined, undefined, { purpose: '示例试运行' }).call(primary.id, 'test');
+  s.linkCalls('job-1', 'report-1');
+  const [trial, generation] = s.aiCalls;
+  expect(generation).toMatchObject({ purpose: '报告生成', ok: false, job: 'job-1', report: 'report-1' });
+  expect(trial.report).toBeUndefined();
 });
 it('caches summaries but honors permission revocation', async () => {
   expect(await summarize(s, v, stats, f, [])).toContain(row.hash);
@@ -287,6 +364,23 @@ it('does not switch providers by default and stays within budget', async () => {
   expect(await session.generate('test')).toBe('测试摘要');
   await expect(session.generate('test')).rejects.toThrow('预算');
   expect(fetch).toHaveBeenCalledTimes(4);
+});
+it('records each call with its purpose and failure reason but never the prompt', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 401 })).mockResolvedValueOnce(success());
+  const session = new Session(s, v, undefined, undefined, { purpose: '报告生成' });
+  await expect(session.call(primary.id, 'private prompt')).rejects.toThrow('401');
+  await session.call(primary.id, 'private prompt');
+  const [done, failed] = s.aiCalls;
+  expect(failed).toMatchObject({ purpose: '报告生成', service: primary.name, ok: false, error: '服务返回 HTTP 401' });
+  expect(done).toMatchObject({ ok: true, tokens: 10, model: primary.model });
+  expect(JSON.stringify(s.aiCalls)).not.toContain('private prompt');
+  for (let i = 0; i < 305; i++)
+    s.recordCall({ ...done, id: randomUUID() });
+  expect(s.aiCalls).toHaveLength(300);
+  vi.spyOn(s, 'recordCall').mockImplementation(() => {
+    throw new Error('disk full');
+  });
+  expect(await session.call(primary.id, 'test')).toBe('测试摘要');
 });
 it('rejects insecure or changed key destinations', async () => {
   expect(() => endpoint({ ...primary, url: 'http://example.com/v1' })).toThrow();

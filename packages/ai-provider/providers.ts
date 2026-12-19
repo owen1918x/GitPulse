@@ -1,5 +1,6 @@
 import type { Store } from '@gitpulse/database';
-import type { Provider, SecretStore as Vault } from '@gitpulse/shared';
+import type { CallPurpose, Provider, SecretStore as Vault } from '@gitpulse/shared';
+import { randomUUID } from 'node:crypto';
 import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, isAbsolute, join } from 'node:path';
@@ -65,11 +66,12 @@ export function provider(store: Store, id: string) {
     throw new Error('请先保存并选择 AI 服务');
   return item;
 }
-export async function headers(s: Store, vault: Vault, p: Provider) {
+/** A typed `secret` is used as is; a stored key only goes to the address it was saved for. */
+export async function headers(s: Store, vault: Vault, p: Provider, secret = '') {
   const url = endpoint(p);
-  const k = await vault.get(p.id);
-  if (k && s.get('keySite', p.id) !== url)
-    throw new Error('接口已变更，请重新保存该服务的密钥');
+  const k = secret || await vault.get(p.id);
+  if (k && !secret && s.get('keySite', p.id) !== url)
+    throw new Error('接口已变更，请重新填写该服务的密钥');
   const result: Record<string, string> = { 'content-type': 'application/json' };
   if (k)
     result.authorization = `Bearer ${k}`;
@@ -87,11 +89,12 @@ async function api(
   signal: AbortSignal,
   authorize: () => void,
   onText?: (t: string) => void,
+  secret?: string,
 ): Promise<Answer> {
   if (!p.model)
     throw new Error('请填写模型名');
   const url = endpoint(p);
-  const h = await headers(s, vault, p);
+  const h = await headers(s, vault, p, secret);
   authorize();
   const response = await fetch(`${url}/chat/completions`, {
     method: 'POST',
@@ -280,12 +283,13 @@ export class Session {
     public vault: Vault,
     public signal: AbortSignal = new AbortController().signal,
     private authorize: () => void = () => {},
+    private record: { purpose: CallPurpose, job?: string } = { purpose: '报告生成' },
   ) {
     this.left = store.config.budget;
   }
 
-  async call(id: string, prompt: string, onText?: (t: string) => void) {
-    const p = provider(this.store, id);
+  async call(target: string | Provider, prompt: string, onText?: (t: string) => void, secret?: string) {
+    const p = typeof target === 'string' ? provider(this.store, target) : target;
     const input = redactWebhooks(prompt);
     while (active >= this.store.config.aiLimit) await wait(100, null, { signal: this.signal });
     this.signal.throwIfAborted();
@@ -298,27 +302,48 @@ export class Session {
     const timeout = AbortSignal.timeout(p.timeout * 1000);
     const signal = AbortSignal.any([this.signal, timeout]);
     let outcome = '失败';
+    let tokens: number | undefined;
+    let failure = '';
     try {
       const answer
         = p.kind === 'API'
-          ? await api(this.store, this.vault, p, input, signal, this.authorize, onText)
+          ? await api(this.store, this.vault, p, input, signal, this.authorize, onText, secret)
           : await agent(p, input, signal, this.authorize);
       if (typeof answer.text !== 'string' || !answer.text.trim())
         throw new Error('服务未返回可用文本');
       if (p.kind !== 'API')
         onText?.(answer.text);
-      outcome = `完成${answer.tokens ? ` · ${answer.tokens} tokens` : ''}`;
+      tokens = answer.tokens;
+      outcome = `完成${tokens ? ` · ${tokens} tokens` : ''}`;
       return answer.text.trim();
     }
     catch (e) {
-      if (timeout.aborted)
-        throw new Retryable('模型调用超时');
-      if (e instanceof SyntaxError)
-        throw new Error('模型响应格式无效');
-      throw e;
+      const error = timeout.aborted
+        ? new Retryable('模型调用超时')
+        : e instanceof SyntaxError
+          ? new Error('模型响应格式无效')
+          : e;
+      failure = this.signal.aborted ? '已取消' : error instanceof Error ? error.message : '未知错误';
+      throw error;
     }
     finally {
       active--;
+      try {
+        this.store.recordCall({
+          id: randomUUID(),
+          time: start,
+          ...this.record,
+          service: p.name,
+          model: p.model || '默认模型',
+          ms: Date.now() - start,
+          ok: !failure,
+          tokens,
+          error: failure || undefined,
+        });
+      }
+      catch {
+        // A failed history write must not replace the model's answer or error.
+      }
       this.store.log(
         'AI',
         [

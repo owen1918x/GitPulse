@@ -6,6 +6,7 @@ import { useApp } from '@/client';
 import { Button, Checkbox, Input, SelectField, Textarea } from '@/components/ui';
 import Disclosure from '@/components/ui/Disclosure.vue';
 import SuggestionInput from '@/components/ui/SuggestionInput.vue';
+import { confirmDiffSharing } from '@/services/aiConsent';
 import { confirm as confirmAction } from '@/services/dialog';
 import { useProjects } from '../composables/useProjects';
 import { pathKey, under } from '../paths';
@@ -124,6 +125,14 @@ async function update() {
   const p = editing.value;
   if (!p || !p.name.trim() || saving.value || verifying.value)
     return;
+  if (
+    p.ai
+    && p.deep
+    && !old(p)?.deep
+    && !await confirmDiffSharing(p.name)
+  ) {
+    return;
+  }
   saving.value = true;
   try {
     if (!p.ai)

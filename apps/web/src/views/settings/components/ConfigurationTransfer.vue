@@ -9,13 +9,13 @@ const { download, upload, readFile, apply, staging, busy } = useTransfer();
 <template>
   <section class="panel stack">
     <h2>配置迁移</h2>
-    <small>项目配置包含本机路径和业务描述，提示词只包含最新文本。请妥善保管导出的 JSON 文件。</small>
+    <small>项目配置包含本机路径和业务描述，报告模板只包含最新文本。请妥善保管导出的 JSON 文件。</small>
     <div class="toolbar">
       <Button variant="outline" @click="download('项目')">
         <Download />导出项目配置
       </Button>
-      <Button variant="outline" @click="download('提示词')">
-        <Download />导出提示词
+      <Button variant="outline" @click="download('报告模板')">
+        <Download />导出报告模板
       </Button>
       <Button variant="outline" :disabled="busy" @click="upload?.click()">
         <Upload />导入配置

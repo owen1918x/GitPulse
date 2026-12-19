@@ -20,6 +20,8 @@ it.each([true, false])('升级按邮箱区分人员，只有唯一的本人自�
     store.open();
     const c = store.config;
     expect(c.reviewPeople).toBe(true);
+    expect(c.kindTemplates).toEqual({});
+    expect(JSON.parse(String(store.db.prepare('select value from entries where kind=\'config\' and id=\'main\'').get()?.value)).kindTemplates).toEqual({});
     for (const [email, alias] of Object.entries(aliases))
       expect(c.aliases[email]).toEqual({ ...alias, id: email });
     expect(c.meId).toBe(ambiguous ? '' : 'a@example.com');

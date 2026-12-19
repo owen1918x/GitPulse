@@ -19,7 +19,7 @@ function toggleDaily(value: boolean) {
     <section>
       <header>
         <CalendarClock :size="17" /><h2>每日工作报告</h2>
-        <RouterLink to="/ai?tab=输入与授权">模型与授权<ArrowUpRight :size="14" /></RouterLink>
+        <RouterLink to="/ai?tab=数据与隐私">模型与授权<ArrowUpRight :size="14" /></RouterLink>
       </header>
       <label class="option">
         每天自动生成本地日报

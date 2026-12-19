@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { day } from './dates';
+import { defaultKinds } from './templates';
 
 export const presets = [
   '个人工作日报',
@@ -19,6 +20,24 @@ export const ruleSchema = z.object({
   projects: z.array(z.string()),
 });
 export type CommitRule = z.infer<typeof ruleSchema>;
+export const providerSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  kind: z.enum(['API', 'Codex', 'Cursor']),
+  url: z.string(),
+  model: z.string(),
+  effort: z.string(),
+  temperature: z.number().min(0).max(2),
+  limit: z.number().int().min(64).max(128000),
+  timeout: z.number().int().min(5).max(900),
+});
+/** An unsaved service checked from the form; `secret` is used only for this request. */
+export function providerDraft(input: unknown) {
+  const draft = z.object({ provider: providerSchema, secret: z.string().max(2048).default('') }).parse(input);
+  if (draft.provider.kind === 'Cursor')
+    throw new Error('Cursor 当前不可调用');
+  return { provider: draft.provider, secret: draft.secret.trim() };
+}
 export const configSchema = z.object({
   zone: z
     .string()
@@ -110,26 +129,18 @@ export const configSchema = z.object({
       })),
     ),
   template: z.string().default(presets[0]),
+  /** Unset kinds fall back to `template`. */
+  kindTemplates: z.partialRecord(z.enum(defaultKinds), z.string()).default({
+    日报: '个人工作日报',
+    周报: '个人工作周报',
+    月报: '月度工作总结',
+  }),
   style: z.string().default(''),
   provider: z.string().default(''),
   promptProvider: z.string().default(''),
   fallback: z.string().default(''),
   budget: z.number().int().min(1).max(100).default(12),
-  providers: z
-    .array(
-      z.object({
-        id: z.string().uuid(),
-        name: z.string(),
-        kind: z.enum(['API', 'Codex', 'Cursor']),
-        url: z.string(),
-        model: z.string(),
-        effort: z.string(),
-        temperature: z.number().min(0).max(2),
-        limit: z.number().int().min(64).max(128000),
-        timeout: z.number().int().min(5).max(900),
-      }),
-    )
-    .default([]),
+  providers: z.array(providerSchema).default([]),
   aiMode: z.enum(['基础', '标准', '深度']).default('标准'),
   aiIgnore: z.string().default(''),
   maxDiff: z.number().int().min(100).max(50000).default(6000),
@@ -137,4 +148,8 @@ export const configSchema = z.object({
   onboard: z.boolean().default(false),
 });
 export type Config = z.infer<typeof configSchema>;
+/** Configs saved before per-kind defaults keep their single default template; only fresh installs get presets. */
+export function parseSavedConfig(saved: unknown) {
+  return configSchema.parse(saved && typeof saved === 'object' ? { kindTemplates: {}, ...saved } : {});
+}
 export type Provider = Config['providers'][number];

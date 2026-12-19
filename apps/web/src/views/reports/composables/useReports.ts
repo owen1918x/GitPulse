@@ -1,6 +1,6 @@
 import type { Filter, Report } from '@gitpulse/shared';
 import type { InjectionKey } from 'vue';
-import { day, defaultPeople, fullPeriod } from '@gitpulse/shared';
+import { day, defaultPeople, fullPeriod, templateFor } from '@gitpulse/shared';
 import { computed, inject, provide, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useApp } from '@/client';
@@ -10,6 +10,7 @@ import { reportFilter } from '@/stores/workspace';
 import { useReportExport } from './useReportExport';
 import { useSlackReview } from './useSlackReview';
 
+interface PromptPreview { template: string, style: string, rules: string, material: string[] }
 function createWorkspace() {
   const { state, filter, post, refresh, notify } = useApp();
   const route = useRoute();
@@ -25,25 +26,51 @@ function createWorkspace() {
   const panel = ref('');
   const delivery = useSlackReview({ panel, id, run });
   const aiSample = ref('');
+  const aiSections = ref<PromptPreview>();
   const canInherit = ref('');
   const kind = ref('日报');
   const mode = ref('提交');
   const range = ref<Filter>({ ...filter });
   const inherit = ref('');
+  const template = ref(templateFor(state.config, kind.value));
+  const templatePicked = ref(false);
+  function useDefaultTemplate() {
+    template.value = templateFor(state.config, kind.value);
+    templatePicked.value = false;
+  }
+  function pickTemplate(name: string) {
+    template.value = name;
+    templatePicked.value = name !== templateFor(state.config, kind.value);
+  }
+  const templatesFrom = ref('');
+  function openTemplates() {
+    templatesFrom.value = panel.value;
+    panel.value = 'templates';
+  }
+  function closeTemplates() {
+    panel.value = templatesFrom.value;
+    templatesFrom.value = '';
+    if (!templatePicked.value || !state.config.templates.some(t => t.name === template.value))
+      useDefaultTemplate();
+  }
+  watch(kind, useDefaultTemplate);
   watch(
-    [kind, mode, range],
+    [kind, mode, range, template],
     () => {
       aiSample.value = '';
+      aiSections.value = undefined;
     },
     { deep: true },
   );
   function sample() {
     run(async () => {
-      const input = () => ({ filter: range.value, kind: kind.value });
+      const input = () => ({ filter: range.value, kind: kind.value, template: template.value });
       const snapshot = JSON.stringify(input());
-      const preview = await post<{ text: string }>('/ai/preview', input());
-      if (mode.value === 'AI' && JSON.stringify(input()) === snapshot)
+      const preview = await post<{ text: string, sections?: PromptPreview }>('/ai/preview', input());
+      if (mode.value === 'AI' && JSON.stringify(input()) === snapshot) {
         aiSample.value = preview.text;
+        aiSections.value = preview.sections;
+      }
     });
   }
   const current = computed(() => state.reports.find(r => r.id === id.value));
@@ -137,11 +164,14 @@ function createWorkspace() {
     }
     inherit.value = base?.id || '';
     canInherit.value = inherit.value;
+    useDefaultTemplate();
     aiSample.value = '';
+    aiSections.value = undefined;
     panel.value = 'generate';
   }
   function align() {
     aiSample.value = '';
+    aiSections.value = undefined;
     const start = range.value.from;
     if (!start || kind.value === '自定义')
       return;
@@ -155,7 +185,7 @@ function createWorkspace() {
         return;
       const report = state.reports.find(r => r.id === target);
       if (busy.value || panel.value) {
-        notify('请先完成当前操作，再打开报告通知。', 'info');
+        notify('请先完成当前操作，再打开报告。', 'info');
       }
       else if (!report) {
         notify('找不到该报告版本。', 'warning');
@@ -184,6 +214,13 @@ function createWorkspace() {
           generate();
         else delivery.slack();
         router.replace('/reports');
+      }
+      else if (q.templates === '1') {
+        if (busy.value || (panel.value && panel.value !== 'templates'))
+          notify('请先完成当前操作，再打开报告模板。', 'info');
+        else if (!panel.value)
+          openTemplates();
+        void router.replace('/reports');
       }
     },
     { immediate: true },
@@ -215,6 +252,7 @@ function createWorkspace() {
         kind: kind.value,
         mode: mode.value,
         inherit: inherit.value || undefined,
+        template: mode.value === 'AI' ? template.value : undefined,
       });
       await refresh();
       loadReport(next);
@@ -253,10 +291,15 @@ function createWorkspace() {
     panel,
     ...delivery,
     aiSample,
+    aiSections,
     canInherit,
     kind,
     mode,
     range,
+    template,
+    pickTemplate,
+    openTemplates,
+    closeTemplates,
     inherit,
     current,
     versions,

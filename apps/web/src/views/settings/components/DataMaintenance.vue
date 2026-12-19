@@ -31,7 +31,7 @@ function maintenance(action: string, name = '') {
     }
     const tips: Record<string, string> = {
       restore: '恢复将替换当前数据库，定时同步、报告计划和 Slack 推送将关闭。AI 服务配置保留，需重新选择模型。确认已核对备份内容？',
-      logs: '将永久清空所有历史任务日志。',
+      logs: '将永久清空所有历史任务日志和 AI 调用记录。',
       index: '清空后需要重新索引，已删除仓库的提交明细可能无法找回。请先备份。',
     };
     const labels: Record<string, string> = {
@@ -126,7 +126,7 @@ function maintenance(action: string, name = '') {
       </Button>
     </div>
     <div class="setting">
-      <span>清除执行记录<small>永久删除所有历史任务日志。</small></span><Button variant="outline" class="danger" :disabled="busy" @click="maintenance('logs')">
+      <span>清除执行记录<small>永久删除所有历史任务日志和 AI 调用记录。</small></span><Button variant="outline" class="danger" :disabled="busy" @click="maintenance('logs')">
         <Trash2 />清空日志
       </Button>
     </div>

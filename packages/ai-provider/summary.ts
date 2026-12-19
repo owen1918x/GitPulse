@@ -9,7 +9,7 @@ import type {
   SecretStore as Vault,
 } from '@gitpulse/shared';
 import { createHash } from 'node:crypto';
-import { redactWebhooks } from '@gitpulse/shared';
+import { redactWebhooks, reportRules } from '@gitpulse/shared';
 import { execa } from 'execa';
 import { minimatch } from 'minimatch';
 import { Session } from './providers';
@@ -166,30 +166,21 @@ export function render(template: string, filter: Pick<Filter, 'from' | 'to'>, ba
     endDate: filter.to,
     author: [...new Set(rows.map(r => r.author).filter(Boolean))].join('、'),
     projects: [...new Set(batches.map(b => b.project))].join('、'),
-    statistics: `授权提交 ${rows.filter(i => i.author).length} 次，新增 ${rows.reduce(
-      (s, i) => s + (i.add || 0),
-      0,
-    )}，删除 ${rows.reduce((s, i) => s + (i.del || 0), 0)}`,
-    commits: rows.map(i => `${i.ref} ${i.text}`).join('\n'),
-    diff:
-      rows
-        .map(i => i.diff)
-        .filter(Boolean)
-        .join('\n') || '未提供',
   };
   return template.replace(/\{\{(\w+)\}\}/g, (_, k: string) =>
     Object.hasOwn(vars, k) ? vars[k] : '');
 }
-export function instruction(cfg: Config, filter: Filter, batches: Batch[]) {
+export function promptSections(cfg: Config, filter: Pick<Filter, 'from' | 'to'>, batches: Batch[]) {
   const template = cfg.templates.find(t => t.name === cfg.template)?.text || '撰写工作报告';
-  return [
-    redactWebhooks(render(template, filter, batches)),
-    clean(cfg.style),
-    `按${
-      cfg.groupBy
-    }组织。用简洁中文归纳功能、修复、优化和重构，合并重复工作。每条附原始引用编号，仅基于材料，不臆测结果，不回显代码、密钥或重算数字。`,
-    JSON.stringify(batches),
-  ].join('\n');
+  return {
+    template: redactWebhooks(render(template, filter, batches)),
+    style: clean(cfg.style),
+    rules: reportRules(cfg.groupBy),
+  };
+}
+export function instruction(cfg: Config, filter: Pick<Filter, 'from' | 'to'>, batches: Batch[]) {
+  const s = promptSections(cfg, filter, batches);
+  return [s.template, s.style, s.rules, JSON.stringify(batches)].join('\n');
 }
 export async function summarize(
   store: Store,
@@ -200,6 +191,7 @@ export async function summarize(
   signal?: AbortSignal,
   progress?: (s: string) => void,
   template?: string,
+  job?: string,
 ) {
   const cfg = store.config;
   const promptConfig = template ? { ...cfg, template } : cfg;
@@ -227,7 +219,7 @@ export async function summarize(
       throw new Error('授权或配置已变更，请重新生成');
     }
   };
-  const session = new Session(store, vault, signal, check);
+  const session = new Session(store, vault, signal, check, { purpose: '报告生成', job });
   for (const [i, b] of batches.entries()) {
     check();
     progress?.(`分析 ${b.project} · ${i + 1}/${batches.length}`);

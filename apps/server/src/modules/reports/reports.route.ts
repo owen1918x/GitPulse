@@ -2,19 +2,20 @@ import type { Store } from '@gitpulse/database';
 import type { Filter, Report, SecretStore as Vault } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
 import { exportFile, scope } from '@gitpulse/report-engine';
-import { filterSchema } from '@gitpulse/shared';
+import { chosenTemplate, filterSchema, reportKinds } from '@gitpulse/shared';
 import { z } from 'zod';
 import { registerPolish } from './polish.route';
 import { reportVersions } from './reports.service';
 import { delivery } from './slack.route';
 
-export type Generate = (filter: Filter, kind: string, mode: string) => Promise<Report>;
+export type Generate = (filter: Filter, kind: string, mode: string, template: string) => Promise<Report>;
 const idSchema = z.object({ id: z.uuid() });
 const spec = z.object({
   filter: filterSchema,
-  kind: z.enum(['日报', '周报', '月报', '自定义']),
+  kind: z.enum(reportKinds),
   mode: z.enum(['提交', '数据', 'AI']),
   inherit: z.uuid().optional(),
+  template: z.string().optional(),
 });
 export function registerReports(
   app: FastifyInstance,
@@ -24,9 +25,10 @@ export function registerReports(
 ) {
   const { lookup, edit, transition } = reportVersions(store);
   app.post('/api/reports/generate', async (req) => {
-    const { filter, kind, mode, inherit } = spec.parse(req.body);
+    const { filter, kind, mode, inherit, template } = spec.parse(req.body);
     if (kind === '日报' && filter.from !== filter.to)
       throw new Error('日报只能选择一天');
+    const chosen = chosenTemplate(store.config, kind, template);
     const base = inherit ? lookup(inherit) : null;
     if (
       base
@@ -37,7 +39,7 @@ export function registerReports(
     ) {
       throw new Error('报告范围已改变，请取消继承');
     }
-    const r = await generate(filter, kind, mode);
+    const r = await generate(filter, kind, mode, chosen);
     if (base) {
       r.manual = base.manual;
       store.put('report', r.id, r);

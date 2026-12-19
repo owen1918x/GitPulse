@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { configSchema } from '@gitpulse/shared';
+import { parseSavedConfig } from '@gitpulse/shared';
 import { sql } from 'drizzle-orm';
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 
@@ -23,7 +23,7 @@ export function migrate(db: DatabaseSync, restoring: boolean, backup: () => void
     migrateTables(db, version);
     const row = db.prepare('select value from entries where kind=\'config\' and id=\'main\'').get();
     if (version > 0 && version < 3) {
-      const c = configSchema.parse(row ? JSON.parse(String(row.value)) : {});
+      const c = parseSavedConfig(row ? JSON.parse(String(row.value)) : undefined);
       c.reviewPeople = true;
       // Legacy team assignments also wrote display names. A match cannot prove a merge.
       for (const [email, alias] of Object.entries(c.aliases))

@@ -29,8 +29,6 @@ function buildPreferences(tabs: string[]) {
       : ([
           'zone',
           'syncLimit',
-          'aiLimit',
-          'groupBy',
           'merges',
           'overrides',
           'includeBots',
