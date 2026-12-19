@@ -9,6 +9,20 @@ export function planFilter(p: Plan, date: string): Filter {
   const { people, ids, team, group, tag } = p;
   return { from: date, to: date, people, ids, team, group, tag };
 }
+/**
+ * Whether a scheduled report is unrunnable for reasons syncing cannot change: its projects are gone, or
+ * its people are ignored, sit in a deleted or fully ignored collection, or the owner of the daily report
+ * is unset. People merely missing from the index are not checked here, since a sync may bring them back.
+ */
+export function unrunnable(store: Store, c: Config, filter: Filter, plan?: Plan) {
+  if (plan?.ids.some(id => !store.projects.some(p => p.id === id && p.enabled && !p.link)))
+    return true;
+  if (!plan && (!c.meId || c.ignored.includes(c.meId)))
+    return true;
+  return filter.people.some(k =>
+    (k.startsWith('id:') && c.ignored.includes(k.slice(3)))
+    || (k.startsWith('scope:collection:') && !c.collections.find(g => `scope:collection:${g.id}` === k)?.members.some(id => !c.ignored.includes(id))));
+}
 export function planScope(store: Store, c: Config, filter: Filter, authors: Stats['people']) {
   const projects = store.projects.filter(p => p.enabled);
   const active = projects.filter(p => !p.link && (!filter.group || p.group === filter.group) && (!filter.tag || p.tags.split(/[,，\s]+/).includes(filter.tag)) && (!filter.ids.length || filter.ids.includes(p.id)));

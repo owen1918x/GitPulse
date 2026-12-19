@@ -9,7 +9,7 @@ import { statisticScope, stats, sync } from '@gitpulse/git-engine';
 import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
 import { day, personId, templateFor } from '@gitpulse/shared';
 import { formatInTimeZone } from 'date-fns-tz';
-import { canRunAI, planFilter, planScope } from './plan';
+import { canRunAI, planFilter, planScope, unrunnable } from './plan';
 
 export class Jobs {
   tasks = new Map<string, Task>();
@@ -184,14 +184,16 @@ export class Jobs {
     const scope = statisticScope(this.store, filter);
     const target = plan?.name ?? (scope?.projects.length ? this.describe(scope.projects) : '');
     return this.job(`生成${kind}${target ? ` · ${target}` : ''}`, async (update, signal) => {
-      // A plan whose projects are gone is paused below; syncing for it first would be wasted.
-      const stale = plan?.ids.some(id => !this.store.projects.some(p => p.id === id && p.enabled && !p.link));
+      // Such a schedule is paused below; syncing for it first would be wasted.
+      const stale = !!scheduled && unrunnable(this.store, this.store.config, filter, plan);
       const repositories = stale ? [] : scope?.repositories;
-      await update(!scope
-        ? '同步统计范围 · 全部项目'
-        : !repositories?.length
-            ? '统计范围内没有需要同步的项目'
-            : `同步统计范围 · ${this.describe(scope.projects)}${scope.upstreams.length ? `，及上游 ${this.describe(scope.upstreams)}` : ''}`);
+      await update(stale
+        ? '计划的人员或项目已失效，跳过同步'
+        : !scope
+            ? '同步统计范围 · 全部项目'
+            : !repositories?.length
+                ? '统计范围内没有需要同步的项目'
+                : `同步统计范围 · ${this.describe(scope.projects)}${scope.upstreams.length ? `，及上游 ${this.describe(scope.upstreams)}` : ''}`);
       const synced = this.synchronize(repositories);
       // Synchronization may be shared by other jobs. Only cancel this waiter.
       await new Promise<void>((resolve, reject) => {

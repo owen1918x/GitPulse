@@ -267,6 +267,26 @@ it('生成报告只同步统计范围内的项目、其副本和上游，全部�
   expect(synced()).toEqual(['fork']);
 });
 
+it('计划人员因配置失效时不先同步直接暂停，仅因缺少提交时仍先同步', async () => {
+  project('p');
+  const plan = (id: string, people: string[]) => ({ name: id, id, enabled: true, weekdays: true, template: store.config.template, time: '18:30', ids: [], people, group: '', tag: '', team: '', ai: false, issue: '' });
+  configure({
+    auto: false,
+    ignored: ['ghost'],
+    collections: [{ id: 'g', name: '空集合', members: ['ghost'] }],
+    plans: [plan('df70dbbf-3e07-4cac-a035-41092910311a', ['id:ghost']), plan('df70dbbf-3e07-4cac-a035-41092910311b', ['scope:collection:g'])],
+  });
+  clock('2026-12-14T19:00');
+  await jobs.tick();
+  expect(sync).not.toHaveBeenCalled();
+  expect(store.config.plans.map(p => [p.enabled, p.issue])).toEqual([[false, '人员、项目或模板已失效，请重新选择'], [false, '人员、项目或模板已失效，请重新选择']]);
+
+  configure({ plans: [plan('df70dbbf-3e07-4cac-a035-41092910311c', ['id:newcomer'])] });
+  await jobs.tick();
+  expect(vi.mocked(sync).mock.calls.map(([, p]) => p.id)).toEqual(['p']);
+  expect(store.config.plans[0].enabled).toBe(false);
+});
+
 it('同一轮运行了只含部分项目的计划时，定时同步仍同步其余项目', async () => {
   project('p');
   project('q');
