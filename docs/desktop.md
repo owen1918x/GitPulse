@@ -18,7 +18,7 @@ Windows x64 用户保留整个 `release/GitPulse-win-x64` 目录，双击其中�
 
 ## 主进程与发布边界
 
-electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web 下的 Vite 构建。三个窗口隔离上下文并关闭 Node 集成。窗口命令由 IPC 处理。客户端并行创建工作台和后台服务。入口 HTML、图标及单层 Vite 脚本和样式优先从应用内的 web 目录读取，仍应用内容安全策略。服务就绪握手完成后，业务请求通过 gitpulse://client 转发至 Fastify inject，使用同一套输入校验和本地存储。
+electron-vite 构建主进程和沙箱预加载入口，渲染页面由 apps/web 下的 Vite 构建。三个窗口隔离上下文并关闭 Node 集成。窗口命令由 IPC 处理。客户端并行创建工作台和后台服务。入口 HTML、图标及单层 Vite 脚本、样式和字体优先从应用内的 web 目录读取，仍应用内容安全策略。策略允许 wasm-unsafe-eval 与 blob: Worker，供代码高亮和差异视图在后台线程运行。内置字体为 OpenAI Sans、HarmonyOS Sans SC 和 JetBrains Mono。HarmonyOS Sans 按许可原样打包 TTF，发布目录保留 HarmonyOS-Sans-LICENSE.txt，系统设置中注明使用该字体。服务就绪握手完成后，业务请求通过 gitpulse://client 转发至 Fastify inject，使用同一套输入校验和本地存储。
 
 | 职责 | 位置 |
 | --- | --- |
