@@ -32,7 +32,7 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
     stats.daily = { '2026-01-07': 1 };
     stats.dailyMetrics = { '2026-01-07': { count: 1, add: 1, del: 0, active: 1 } };
     if (!body.summary && body.limit !== 1) {
-      stats.total = body.search === '分页' ? 51 : 1;
+      stats.total = body.search === '分页' ? 651 : 1;
       stats.rows = [{
         pid: 'fixture',
         hash: 'a'.repeat(40),
@@ -84,21 +84,25 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
   }
   await expect(page.locator('.entry')).toContainText('提交 2');
   await page.locator('a[href="/analytics"]').first().click();
+  await expect(page.locator('.commits h2')).toContainText('最近提交');
+  await expect(page.getByPlaceholder('搜索提交、作者、文件')).toHaveCount(0);
+  await page.getByRole('button', { name: '查看全部提交' }).click();
   const search = page.getByPlaceholder('搜索提交、作者、文件');
   await search.fill('临时搜索');
   await page.locator('a[href="/"]').first().click();
   await expect(page.locator('.entry')).toBeVisible();
   expect(await first?.evaluate(node => node.isConnected)).toBe(false);
   await page.locator('a[href="/analytics"]').first().click();
+  await page.getByRole('button', { name: '查看全部提交' }).click();
   await expect(search).toHaveValue('');
   await search.fill('分页');
-  await expect(page.locator('.commits')).toContainText('1 – 1 / 51');
+  await expect(page.locator('.commits')).toContainText('1 – 1 / 651');
   await page.getByRole('button', { name: '下一页' }).press('Enter');
-  await expect(page.locator('.commits')).toContainText('51 – 51 / 51');
+  await expect(page.locator('.commits')).toContainText('501 – 501 / 651');
+  await page.getByRole('button', { name: '返回统计分析' }).click();
   const prior = page.waitForRequest(r => r.url().endsWith('/api/stats') && !r.postDataJSON().summary && r.postDataJSON().filter.to === '2026-01-06');
   await page.getByRole('button', { name: '查看 2026-01-06 的对比提交' }).click();
   expect((await prior).postDataJSON()).toMatchObject({ sameProgress: true, search: '', offset: 0 });
   await page.getByRole('button', { name: '返回统计分析' }).click();
-  await expect(search).toHaveValue('分页');
-  await expect(page.locator('.commits')).toContainText('51 – 51 / 51');
+  await expect(page.locator('.commits h2')).toContainText('最近提交');
 });

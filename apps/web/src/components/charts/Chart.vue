@@ -68,6 +68,12 @@ const { draw } = useChart(host, (Chart, container) => {
           root.append(line);
         }
       }
+      if (props.type !== 'ring') {
+        const hint = document.createElement('div');
+        hint.style.cssText = 'margin-top:6px;color:var(--sub);font-size:11px';
+        hint.textContent = props.type === 'line' || props.type === 'multi' ? '点击数据点查看提交' : '点击查看提交';
+        root.append(hint);
+      }
       return root;
     },
   });
