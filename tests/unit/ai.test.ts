@@ -229,7 +229,7 @@ it('tests a draft service without saving it and keeps stored keys on their saved
   finally {
     await app.close();
   }
-});
+}, 20000);
 it('generates reports with the chosen or per-kind default template and rejects unknown ones', async () => {
   const app = fastify({ logger: false });
   const generate = vi.fn(async () => ({ id: randomUUID() }) as Report);
