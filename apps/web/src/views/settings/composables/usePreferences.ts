@@ -25,13 +25,17 @@ function buildPreferences(tabs: string[]) {
   const since = ref(range.value === 'date' ? c.value.since : day(Date.now(), c.value.zone));
   const props
     = route.path === '/tasks'
-      ? (['syncLimit', 'auto', 'time', 'empty', 'syncEvery', 'autoAI'] as const)
+      ? (['syncLimit', 'auto', 'time', 'empty', 'syncEvery', 'autoAI', 'plans'] as const)
       : ([
           'zone',
           'syncLimit',
           'aiLimit',
           'groupBy',
           'merges',
+          'overrides',
+          'includeBots',
+          'rules',
+          'defaultScope',
           'smart',
           'ignore',
           'bots',
@@ -43,7 +47,7 @@ function buildPreferences(tabs: string[]) {
     props.some((k) => {
       if (k === 'since')
         return (range.value === 'date' ? since.value : range.value) !== state.config.since;
-      return c.value[k] !== state.config[k];
+      return JSON.stringify(c.value[k]) !== JSON.stringify(state.config[k]);
     }),
   );
   onBeforeRouteLeave(
@@ -96,11 +100,14 @@ function buildPreferences(tabs: string[]) {
         throw new Error('请设置有效的索引起始日期');
       }
       const next = mergePrefs();
-      if (route.path === '/tasks' && next.autoAI && !next.provider)
-        throw new Error('请先在 AI 管理中设置默认服务');
+      const newGrant = route.path === '/tasks' && next.plans.some((p) => {
+        const old = state.config.plans.find(x => x.id === p.id);
+        return p.enabled && p.ai && (!old?.ai || !old.enabled || p.authorization !== old.authorization);
+      });
+      if (route.path === '/tasks' && (next.autoAI || newGrant) && !next.providers.some(p => p.id === next.provider && p.kind !== 'Cursor'))
+        throw new Error('请先在 AI 管理中选择可调用的报告服务');
       if (
-        next.autoAI
-        && !state.config.autoAI
+        (newGrant || (next.autoAI && !state.config.autoAI))
         && !(await confirmAction(
           '定时任务会使用已授权的项目数据调用所选 AI 服务，可能消耗模型额度。',
           '启用定时 AI 总结？',

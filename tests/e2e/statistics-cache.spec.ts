@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test('工作台与分析页共用短期统计，比较时刻和工作区变更仍重新读取', async ({ page }) => {
   const requests = { detail: 0, compare: 0, week: 0, heat: 0 };
-  await page.clock.setFixedTime(new Date('2026-01-07T12:00:00Z'));
+  let finishRefresh!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finishRefresh = resolve;
+  });
+  await page.clock.install({ time: new Date('2026-01-07T12:00:00Z') });
   await page.route('**/api/state', async (route) => {
     const response = await route.fetch();
     const state = await response.json();
@@ -20,12 +24,14 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
       requests.week++;
     else
       requests.detail++;
+    if (!body.summary && body.limit === 50 && requests.detail === 2)
+      await pending;
     const response = await route.fetch();
     const stats = await response.json();
     stats.status = '完整';
     stats.daily = { '2026-01-07': 1 };
     if (!body.summary && body.limit !== 1) {
-      stats.total = 1;
+      stats.total = body.search === '分页' ? 51 : 1;
       stats.rows = [{
         pid: 'fixture',
         hash: 'a'.repeat(40),
@@ -41,6 +47,14 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
     await route.fulfill({ response, json: stats });
   });
 
+  // 统计默认近 30 天。将此用例的分析周期设为今日，验证相同查询的缓存共用。
+  await page.addInitScript(() => {
+    localStorage.setItem('gp-analysis-filter-v1', JSON.stringify({
+      period: '今日',
+      compare: [],
+      filter: { from: '2026-01-07', to: '2026-01-07', people: [], ids: [], team: '', group: '', tag: '' },
+    }));
+  });
   await page.goto('/');
   await expect(page.locator('.entry time')).toHaveText('08:12');
   await expect(page.locator('.summary .week button')).toHaveCount(7);
@@ -60,6 +74,13 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
     channel.postMessage('note');
     channel.close();
   });
+  try {
+    await expect.poll(() => requests.detail).toBe(2);
+    await expect(page.locator('.entry')).toContainText('提交 1');
+  }
+  finally {
+    finishRefresh();
+  }
   await expect(page.locator('.entry')).toContainText('提交 2');
   await page.locator('a[href="/analytics"]').first().click();
   const search = page.getByPlaceholder('搜索提交、作者、文件');
@@ -69,4 +90,14 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
   expect(await first?.evaluate(node => node.isConnected)).toBe(false);
   await page.locator('a[href="/analytics"]').first().click();
   await expect(search).toHaveValue('');
+  await search.fill('分页');
+  await expect(page.locator('.commits')).toContainText('1 – 1 / 51');
+  await page.getByRole('button', { name: '下一页' }).press('Enter');
+  await expect(page.locator('.commits')).toContainText('51 – 51 / 51');
+  const prior = page.waitForRequest(r => r.url().endsWith('/api/stats') && !r.postDataJSON().summary && r.postDataJSON().filter.to === '2026-01-06');
+  await page.getByRole('button', { name: '查看 2026-01-06 的对比提交' }).click();
+  expect((await prior).postDataJSON()).toMatchObject({ sameProgress: true, search: '', offset: 0 });
+  await page.getByRole('button', { name: '返回统计分析' }).click();
+  await expect(search).toHaveValue('分页');
+  await expect(page.locator('.commits')).toContainText('51 – 51 / 51');
 });

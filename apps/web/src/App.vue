@@ -4,7 +4,6 @@ import { onMounted, onUnmounted, ref, watchEffect } from 'vue';
 import { useRouter } from 'vue-router';
 import { connect, ready, useApp } from '@/client';
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui';
 import QuestionHost from '@/components/ui/alert-dialog/QuestionHost.vue';
 import AppShell from '@/layouts/AppShell.vue';
+import ConnectionState from '@/layouts/ConnectionState.vue';
 import {
   closePanel,
   density,
@@ -109,13 +109,9 @@ useEventListener(events, 'message', (e) => {
     </Dialog>
   </template>
   <template v-else>
-    <div class="floating-panel">
-      <div v-if="error" role="alert">
-        {{ error }}<Button @click="start">
-          重试
-        </Button>
-      </div>
-      <template v-else-if="ready">
+    <div class="floating-panel" :class="{ 'native-tray': surface === 'tray' }">
+      <ConnectionState v-if="error || !ready" :error="error" @retry="start" />
+      <template v-else>
         <QuickNote v-if="surface === 'quick'" /><TrayPanel v-else />
       </template>
     </div>
@@ -134,6 +130,9 @@ useEventListener(events, 'message', (e) => {
   height: 100dvh;
   overflow: hidden;
   animation: pop 0.19s var(--ease-out);
+}
+.floating-panel.native-tray {
+  animation: none;
 }
 .dialog.floating-panel {
   width: min(650px, 96vw);

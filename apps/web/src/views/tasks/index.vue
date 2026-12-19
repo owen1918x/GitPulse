@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { RefreshCw } from 'lucide-vue-next';
+import { RefreshCw, RotateCw } from 'lucide-vue-next';
+import { watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
 import DetailSplit from '@/layouts/DetailSplit.vue';
@@ -15,20 +17,25 @@ const { tab, busy, sync, perform, state } = providePreferences([
   '执行记录',
   '失败任务',
 ]);
+const route = useRoute();
+watch(() => route.query.plan, (id) => {
+  if (id)
+    tab.value = '定时任务';
+}, { immediate: true });
 </script>
 
 <template>
   <section class="desktop-page settings">
     <SettingsTabs title="任务中心">
       <template #actions>
-        <Button variant="outline" :disabled="busy" @click="perform(() => refresh())">
-          <RefreshCw :class="{ spin: busy }" />刷新
+        <Button variant="ghost" title="刷新" aria-label="刷新" :disabled="busy" @click="perform(() => refresh())">
+          <RotateCw :size="15" />
         </Button><Button
           variant="outline"
           :disabled="busy || !state.projects.some(p => p.enabled)"
           @click="sync()"
         >
-          同步全部
+          <RefreshCw :size="15" />同步全部
         </Button>
       </template>
       <DetailSplit>

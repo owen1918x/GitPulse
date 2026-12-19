@@ -43,7 +43,7 @@ export interface Preferences {
   shortcut: string
   quitOnClose: boolean
 }
-export type Destination = 'main' | 'quick' | 'tray' | 'reports' | 'tasks';
+export type Destination = 'main' | 'quick' | 'tray' | 'reports' | 'tasks' | 'daily';
 
 export interface HealthEntry {
   time: number

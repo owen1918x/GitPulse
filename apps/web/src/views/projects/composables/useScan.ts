@@ -14,6 +14,7 @@ export function useScan() {
   const router = useRouter();
   const scanning = ref(false);
   const busy = ref(false);
+  const scanError = ref('');
   let generation = 0;
   const roots = ref('');
   const term = ref('');
@@ -24,6 +25,7 @@ export function useScan() {
   function openScan() {
     generation++;
     roots.value = state.config.roots.join('\n');
+    scanError.value = '';
     term.value = '';
     found.value = null;
     collapsed.value.clear();
@@ -56,6 +58,7 @@ export function useScan() {
     const { path } = await post<{ path: string }>('/pick');
     if (path && scanning.value && generation === session && !busy.value) {
       roots.value = [...directories.value, path].join('\n');
+      scanError.value = '';
       found.value = null;
     }
   }
@@ -69,6 +72,7 @@ export function useScan() {
       return;
     const token = ++generation;
     const initialRoots = roots.value;
+    scanError.value = '';
     busy.value = true;
     found.value = null;
     try {
@@ -77,6 +81,8 @@ export function useScan() {
         return;
       // Match the canonical paths returned by Git even for Windows short names and junctions.
       roots.value = resolved.join('\n');
+      term.value = '';
+      collapsed.value.clear();
       excluded.value = new Set(state.config.excluded);
       found.value = list.map((p) => {
         // After a move, the original path-derived ID stays with the old history.
@@ -90,9 +96,13 @@ export function useScan() {
       });
       chosen.value = new Set(
         list
-          .filter(p => !isExcluded(p.path) && (old(p)?.enabled ?? !state.config.roots.length))
+          .filter(p => !p.removed && !isExcluded(p.path) && (old(p)?.enabled ?? !state.config.roots.length))
           .map(p => p.id),
       );
+    }
+    catch (error) {
+      if (token === generation && scanning.value)
+        scanError.value = error instanceof Error ? error.message : '扫描失败，请检查目录路径和读取权限。';
     }
     finally {
       busy.value = false;
@@ -101,6 +111,17 @@ export function useScan() {
   const tree = computed(() =>
     buildScanTree(directories.value, found.value ?? [], term.value, collapsed.value),
   );
+  const visible = computed(() => tree.value.filter(n => n.project));
+  const visibleSelected = computed(() => visible.value.filter(n => count(n)).length);
+  function chooseVisible(on: boolean) {
+    if (busy.value)
+      return;
+    // Only use leaf nodes so a bulk action never adds a directory exclusion.
+    for (const node of visible.value) {
+      if (Boolean(count(node)) !== on)
+        choose(node, on);
+    }
+  }
   function toggleFolder(path: string) {
     if (collapsed.value.has(path))
       collapsed.value.delete(path);
@@ -112,6 +133,8 @@ export function useScan() {
   function choose(n: ScanNode, on: boolean) {
     const path = n.path;
     for (const p of n.children) {
+      if (p.removed)
+        continue;
       if (on)
         chosen.value.add(p.id);
       else chosen.value.delete(p.id);
@@ -138,7 +161,7 @@ export function useScan() {
     const selectedCount = chosen.value.size;
     busy.value = true;
     try {
-      const list = found.value.map((p) => {
+      const list = found.value.filter(p => !p.removed).map((p) => {
         const previous = old(p);
         const enabled = chosen.value.has(p.id);
         if (!enabled && !isExcluded(p.path))
@@ -181,12 +204,16 @@ export function useScan() {
     pick,
     term,
     busy,
+    scanError,
     found,
     roots,
     chosen,
     directories,
     preview,
     tree,
+    visible,
+    visibleSelected,
+    chooseVisible,
     toggleFolder,
     collapsed,
     count,

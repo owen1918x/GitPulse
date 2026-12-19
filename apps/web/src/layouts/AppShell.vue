@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { onKeyStroke, useMediaQuery, useStorage } from '@vueuse/core';
-import { LoaderCircle } from 'lucide-vue-next';
 import { ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import { ready, useApp } from '@/client';
-import { Button, Toaster, TooltipProvider } from '@/components/ui';
+import { Toaster, TooltipProvider } from '@/components/ui';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
+import ConnectionState from './ConnectionState.vue';
 import { sidebarWidth } from './desktop';
 import QuickActions from './QuickActions.vue';
 import StatusBar from './StatusBar.vue';
@@ -15,8 +15,16 @@ defineProps<{ error: string }>();
 const emit = defineEmits<{ retry: [] }>();
 const compact = useStorage('gp-compact', false);
 const mobile = useMediaQuery('(max-width:800px)');
-const drawer = ref(false);
 const actions = ref(false);
+const drawer = ref(false);
+watch(drawer, (visible) => {
+  if (!mobile.value || actions.value)
+    return;
+  const button = visible
+    ? document.querySelector<HTMLElement>('.sidebar nav [aria-current="page"]')
+    : document.querySelector<HTMLElement>('.nav-trigger');
+  button?.focus({ preventScroll: !visible });
+}, { flush: 'post' });
 const route = useRoute();
 // Keep only the unmodified statistics pair. Drop both on the next navigation
 // after an interaction so local search, dialogs and selected tabs reset as before.
@@ -44,15 +52,17 @@ watch(mobile, () => {
   drawer.value = false;
 });
 watch(
-  () => route.fullPath,
+  [() => route.fullPath, () => route.meta.title],
   () => {
     drawer.value = false;
     window.scrollTo(0, 0);
-    document.title = `${route.meta.title} · GitPulse`;
+    document.title = route.meta.title ? `${route.meta.title} · GitPulse` : 'GitPulse';
   },
   { immediate: true },
 );
-onKeyStroke('Escape', () => {
+onKeyStroke('Escape', (event) => {
+  if (event.defaultPrevented || document.querySelector('[role=dialog],[role=alertdialog]'))
+    return;
   drawer.value = false;
 });
 onKeyStroke(['k', 'K'], (e) => {
@@ -74,7 +84,7 @@ onKeyStroke(['k', 'K'], (e) => {
   >
     <div v-if="drawer" class="shield scrim" @click="drawer = false" />
     <TooltipProvider :delay-duration="260">
-      <AppSidebar :compact="compact && !mobile" @toggle="toggle" @navigate="drawer = false" />
+      <AppSidebar :compact="compact && !mobile" :mobile="mobile" @quick="actions = true" @toggle="toggle" @navigate="drawer = false" />
     </TooltipProvider>
     <div class="workspace" :inert="drawer">
       <AppTopbar :compact="compact && !mobile" @toggle="toggle" @quick="actions = true" />
@@ -84,14 +94,7 @@ onKeyStroke(['k', 'K'], (e) => {
         @input.capture="markInteraction"
         @click.capture="markInteraction"
       >
-        <section v-if="error" role="alert" class="panel">
-          {{ error }} <Button variant="outline" @click="emit('retry')">
-            重试
-          </Button>
-        </section>
-        <div v-else-if="!ready" class="empty">
-          <LoaderCircle class="spin" />正在连接本地服务
-        </div>
+        <ConnectionState v-if="error || !ready" :error="error" @retry="emit('retry')" />
         <RouterView v-else v-slot="{ Component }">
           <KeepAlive v-if="route.meta.statistics" :key="statisticsGeneration" :max="2">
             <component :is="Component" :key="String(route.meta.statistics)" class="route-frame" />
@@ -102,14 +105,14 @@ onKeyStroke(['k', 'K'], (e) => {
         </RouterView>
       </main>
     </div>
-    <StatusBar />
+    <StatusBar v-if="ready && !error" />
     <QuickActions v-model="actions" />
     <Toaster
       position="bottom-right"
       :visible-toasts="3"
       :duration="3800"
       close-button
-      :offset="24"
+      :offset="{ bottom: mobile ? 14 : 42, right: 16 }"
       :toast-options="{ closeButtonAriaLabel: '关闭提示' }"
       container-aria-label="操作提示"
     />
@@ -118,6 +121,6 @@ onKeyStroke(['k', 'K'], (e) => {
 
 <style scoped>
 .scrim {
-  background: #0f172a55;
+  background: var(--veil);
 }
 </style>

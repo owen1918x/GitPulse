@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Sparkles } from 'lucide-vue-next';
+import { TextCursorInput } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui';
@@ -68,7 +68,7 @@ function apply() {
 
 <template>
   <h2 class="toolbar">
-    <Sparkles :size="16" />AI 润色
+    <TextCursorInput :size="16" />AI 润色
   </h2>
   <div class="toolbar">
     <Button
@@ -86,8 +86,12 @@ function apply() {
   </p>
   <Dialog v-model:open="open">
     <DialogContent>
-      <DialogTitle>{{ action }} · {{ result ? '预览结果' : '审核发送内容' }}</DialogTitle>
-      <DialogDescription>{{ review?.target }}</DialogDescription>
+      <template #header>
+        <DialogTitle>{{ action }} · {{ result ? '预览结果' : '审核发送内容' }}</DialogTitle>
+        <DialogDescription class="destination">
+          {{ review?.target }}
+        </DialogDescription>
+      </template>
       <p>
         {{
           result
@@ -96,7 +100,7 @@ function apply() {
         }}
       </p>
       <pre>{{ result || review?.text }}</pre>
-      <div class="toolbar">
+      <template #footer>
         <Button variant="outline" @click="open = false">
           关闭
         </Button>
@@ -108,15 +112,19 @@ function apply() {
             busy ? '正在处理…' : '确认发送给模型'
           }}
         </Button>
-      </div>
+      </template>
     </DialogContent>
   </Dialog>
 </template>
 
 <style scoped>
+.destination {
+  overflow-wrap: anywhere;
+}
 pre {
-  max-height: 45vh;
-  overflow: auto;
+  margin: 14px 0 0;
+  font-size: 13px;
+  user-select: text;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   padding: 14px;

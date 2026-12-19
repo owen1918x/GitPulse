@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent, Session, Tray } from 'electron';
+import type { IpcMainInvokeEvent, Point, Rectangle, Session, Tray } from 'electron';
 import type { Destination, HealthReport } from '../ipc/contract';
 import { join } from 'node:path';
 import process from 'node:process';
@@ -12,6 +12,7 @@ import { placement } from './placement';
 import { reportError } from './platform';
 import { preferences } from './preferences';
 import { origin } from './protocol';
+import { trayPosition } from './tray-position';
 import { signedUpdates, updateManager } from './updates';
 
 type Role = 'quick' | 'tray' | 'main';
@@ -26,7 +27,7 @@ const paths = [
   '/tasks',
   '/ai',
 ];
-const destinations: Destination[] = ['quick', 'main', 'reports', 'tasks', 'tray'];
+const destinations: Destination[] = ['quick', 'main', 'reports', 'tasks', 'tray', 'daily'];
 export function createWindows(session: Session, testing: boolean, getTray: () => Tray, prepareUpdate: () => Promise<boolean>) {
   const layout = placement();
   const windows = new Map<Role, BrowserWindow>();
@@ -35,6 +36,7 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
     void open('quick').catch(reportError);
   });
   const profile = { version: app.getVersion(), platform: process.platform };
+  let lastBlur = 0;
   function create(role: Role) {
     const main = role === 'main';
     const quick = role === 'quick';
@@ -85,19 +87,46 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
       windows.delete(role);
       loading.delete(role);
     });
-    if (role === 'tray')
-      win.on('blur', () => win.hide());
+    if (role === 'tray') {
+      win.on('blur', () => {
+        lastBlur = Date.now();
+        win.hide();
+      });
+    }
     const url = `${origin}/${main ? '' : `?panel=${role}`}`;
+    const painted = role === 'tray'
+      ? new Promise<void>((resolve) => {
+          win.once('ready-to-show', resolve);
+          win.once('closed', resolve);
+        })
+      : Promise.resolve();
     loading.set(
       role,
-      win.loadURL(url).catch((error) => {
+      Promise.all([win.loadURL(url), painted]).then(() => {}).catch((error) => {
         win.destroy();
         throw error;
       }),
     );
     return win;
   }
-  async function open(target: Destination, show = true) {
+  let opening = false;
+  async function toggleTray(bounds: Rectangle, position: Point) {
+    const tray = windows.get('tray');
+    if (opening || Date.now() - lastBlur < 200)
+      return;
+    if (tray?.isVisible()) {
+      tray.hide();
+      return;
+    }
+    opening = true;
+    try {
+      await open('tray', true, { bounds, position });
+    }
+    finally {
+      opening = false;
+    }
+  }
+  async function open(target: Destination, show = true, click?: { bounds: Rectangle, position: Point }) {
     const role = target === 'quick' || target === 'tray' ? target : 'main';
     const win = windows.get(role) ?? create(role);
     await loading.get(role);
@@ -109,17 +138,13 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
         layout.maximized = false;
       }
       if (role === 'tray') {
-        const bounds = getTray().getBounds();
-        const { x, y, width, height } = screen.getDisplayNearestPoint(
-          screen.getCursorScreenPoint(),
-        ).workArea;
+        // Use the original event, before the taskbar overflow closes or the pointer moves.
+        const icon = click?.bounds?.width ? click.bounds : getTray().getBounds();
+        const cursor = click?.position ?? screen.getCursorScreenPoint();
+        const display = icon.width && icon.height ? screen.getDisplayMatching(icon) : screen.getDisplayNearestPoint(cursor);
         const [w, h] = win.getSize();
-        const left = Math.max(
-          x,
-          Math.min(x + width - w - 10, bounds.x + Math.round((bounds.width - w) / 2)),
-        );
-        const top = bounds.y < y + height / 2 ? y + 10 : y + height - h - 10;
-        win.setPosition(left, top);
+        const position = trayPosition(display.workArea, icon, cursor, w, h);
+        win.setPosition(position.x, position.y);
       }
       if (role === 'quick') {
         const { x, y, width, height } = screen.getDisplayNearestPoint(
@@ -133,7 +158,9 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
       win.show();
       win.focus();
     }
-    if (target === 'reports' || target === 'tasks')
+    if (target === 'daily')
+      win.webContents.send('gitpulse:navigate', '/reports?daily=1');
+    else if (target === 'reports' || target === 'tasks')
       win.webContents.send('gitpulse:navigate', `/${target}`);
     return win;
   }
@@ -219,5 +246,5 @@ export function createWindows(session: Session, testing: boolean, getTray: () =>
       ipcMain.removeHandler(channel);
     for (const win of windows.values()) win.destroy();
   }
-  return { open, dispose };
+  return { open, dispose, toggleTray };
 }

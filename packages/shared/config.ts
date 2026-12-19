@@ -10,6 +10,15 @@ export const presets = [
   '团队工作周报',
   '月度工作总结',
 ];
+export const ruleSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  enabled: z.boolean(),
+  field: z.enum(['提交信息', '作者', '邮箱']),
+  match: z.enum(['包含', '开头', '结尾', '完全匹配', '正则']),
+  pattern: z.string().trim().min(1).max(256),
+  projects: z.array(z.string()),
+});
+export type CommitRule = z.infer<typeof ruleSchema>;
 export const configSchema = z.object({
   zone: z
     .string()
@@ -36,8 +45,34 @@ export const configSchema = z.object({
   keep: z.array(z.string()).default([]),
   bots: z.string().default('*[[]bot]*\ndependabot*\nrenovate*\ngitlab-ci*\ngithub-actions*'),
   aliases: z
-    .record(z.string(), z.object({ name: z.string(), team: z.string(), bot: z.boolean() }))
+    .record(z.string(), z.object({ id: z.string().optional(), name: z.string(), team: z.string(), bot: z.boolean() }))
     .default({}),
+  meId: z.string().default(''),
+  reviewPeople: z.boolean().default(false),
+  following: z.array(z.string()).default([]),
+  ignored: z.array(z.string()).default([]),
+  collections: z.array(z.object({ id: z.string(), name: z.string(), members: z.array(z.string()) })).default([]),
+  defaultScope: z.string().default('me'),
+  plans: z.array(z.object({
+    id: z.uuid(),
+    name: z.string().trim().min(1).max(100),
+    time: z.iso.time({ precision: -1 }),
+    enabled: z.boolean(),
+    weekdays: z.boolean(),
+    template: z.string(),
+    ai: z.boolean(),
+    people: z.array(z.string()),
+    ids: z.array(z.string()),
+    team: z.string(),
+    group: z.string(),
+    tag: z.string(),
+    authorization: z.uuid().optional(),
+    issue: z.string().default(''),
+  })).max(50).default([]),
+  changes: z.array(z.string()).default([]),
+  rules: z.array(ruleSchema).max(100).default([]),
+  includeBots: z.boolean().default(false),
+  overrides: z.record(z.string(), z.object({ merges: z.boolean().optional(), smart: z.boolean().optional(), includeBots: z.boolean().optional() })).default({}),
   me: z.string().default(''),
   syncLimit: z.number().int().min(1).max(10).default(3),
   aiLimit: z.number().int().min(1).max(5).default(1),

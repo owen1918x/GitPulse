@@ -182,7 +182,7 @@ it('migrates version 1, backs up before migration and restores without enabling 
   db.restore(backup, true);
   expect(db.get('note', 'temporary')).toBeUndefined();
   expect(db.config).toMatchObject({ auto: false, autoAI: false, syncEvery: 0, slack: false });
-  expect(db.db.prepare('pragma user_version').get()?.user_version).toBe(2);
+  expect(db.db.prepare('pragma user_version').get()?.user_version).toBe(3);
 });
 
 it('serializes shared ref-store updates and keeps concurrent display edits', async () => {
@@ -233,7 +233,9 @@ it('counts tracked renames without line churn, and preserves the last snapshot o
   expect(stats(db, f).status).toBe('完整');
   db.put('config', 'main', { ...db.config, bots: 'test*' });
   expect(stats(db, f).metrics.count).toBe(0);
-  expect(stats(db, { ...f, people: ['test@example.com'] }).metrics.count).toBe(3);
+  expect(stats(db, { ...f, people: ['test@example.com'] }).metrics.count).toBe(0);
+  db.put('config', 'main', { ...db.config, includeBots: true });
+  expect(stats(db, f).metrics.count).toBe(3);
 }, 30000);
 
 it('distinguishes empty history from missing coverage and stale repositories', async () => {
@@ -246,9 +248,11 @@ it('distinguishes empty history from missing coverage and stale repositories', a
   db.put('config', 'main', { ...db.config, since: '2024-01-02' });
   await sync(db, reload(p), tick, true);
   expect(stats(db, f).status).toBe('部分完整');
+  expect(stats(db, f).coverageIssues).toMatchObject([{ projectId: p.id, kind: 'range' }]);
   expect(stats(db, f).metrics.count).toBe(1);
   expect(stats(db, { ...f, to: f.from }).status).toBe('不可用');
   rmSync(repo, { recursive: true });
   await expect(sync(db, reload(p), tick)).rejects.toThrow('失效');
+  expect(stats(db, f).coverageIssues).toContainEqual(expect.objectContaining({ projectId: p.id, kind: 'source' }));
   expect(stats(db, f).metrics.count).toBe(1);
 }, 30000);

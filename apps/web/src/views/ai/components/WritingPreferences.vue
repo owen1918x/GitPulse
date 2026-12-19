@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Sparkles } from 'lucide-vue-next';
+import { PenLine } from 'lucide-vue-next';
 import { Button, SelectField, Textarea } from '@/components/ui';
 import { useAiWorkspace } from '../composables/useAiWorkspace';
 
@@ -10,7 +10,11 @@ const { c, saveSettings, sample, state, job, run } = useAiWorkspace();
   <div class="grid2">
     <section class="panel">
       <h3>写作偏好</h3>
-      <label>风格、业务术语与禁用表达<Textarea v-model="c.style" rows="6" /></label>
+      <label>风格、业务术语与禁用表达<Textarea
+        v-model="c.style"
+        rows="8"
+        placeholder="例如，先写交付结果，再说明影响。保留产品名称，少用技术缩写。"
+      /></label>
       <Button @click="saveSettings">
         保存偏好
       </Button>
@@ -26,9 +30,12 @@ const { c, saveSettings, sample, state, job, run } = useAiWorkspace();
         ]"
         :disabled="!!job"
       /></label>
+      <p class="muted">
+        选择报告后可在本机预览。确认提炼时，仅将本次选中的正文片段发送给提示词服务。
+      </p>
       <pre v-if="sample">{{ state.reports.find(r => r.id === sample)?.body.slice(0, 12000) }}</pre>
       <Button variant="outline" :disabled="!!job || !sample" @click="run('风格')">
-        <Sparkles />提炼写作偏好
+        <PenLine />提炼写作偏好
       </Button>
     </section>
   </div>

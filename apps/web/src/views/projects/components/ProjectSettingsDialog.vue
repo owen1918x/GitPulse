@@ -20,7 +20,7 @@ const linkOptions = computed(() => [
     .filter(
       p => p.id !== editing.value?.id && ((!p.link && p.enabled) || p.id === editing.value?.link),
     )
-    .map(p => ({ value: p.id, label: `${p.name} · ${p.path}` })),
+    .map(p => ({ value: p.id, label: p.name, description: p.path })),
 ]);
 const saving = ref(false);
 const verifying = ref(false);
@@ -115,7 +115,7 @@ defineExpose({ edit });
     :description="editing?.path ?? ''"
     @close="editing = undefined"
   >
-    <div v-if="editing" class="stack" :inert="saving" :aria-busy="saving">
+    <div v-if="editing" class="settings-body" :inert="saving" :aria-busy="saving">
       <Disclosure v-if="editing.error">
         <template #title>
           项目已移动？重新绑定目录
@@ -137,27 +137,22 @@ defineExpose({ edit });
         <ProjectColor v-model="editing.color" />
       </div>
       <label>项目描述与业务背景<Textarea v-model="editing.description" rows="2" /></label>
-      <div class="toolbar">
-        <label class="check"><Checkbox v-model="editing.enabled" />参与统计</label>
-        <label class="check"><Checkbox v-model="editing.sync" />获取远程分支</label>
-        <label class="check"><Checkbox
-          v-model="editing.ai"
-          @update:model-value="
-            v => {
-              if (!v && editing) editing.deep = false;
-            }
-          "
-        />允许 AI 分析</label>
-        <label v-if="editing.ai" class="check"><Checkbox v-model="editing.deep" />授权发送代码差异</label>
+      <fieldset>
+        <legend>统计与同步</legend>
+        <div class="toolbar">
+          <label class="check"><Checkbox v-model="editing.enabled" />参与统计</label>
+          <label class="check"><Checkbox v-model="editing.sync" />获取远程分支</label>
+        </div>
+      </fieldset>
+      <div class="association">
+        <label>关联主项目<SelectField
+          v-model="editing.link"
+          aria-label="关联主项目"
+          :options="linkOptions"
+          :disabled="projects.some(p => p.link === editing?.id)"
+        /></label>
+        <small class="muted">关联后合并到主项目，按提交哈希去重，使用主项目过滤规则。</small>
       </div>
-      <small v-if="editing.ai" class="hint">启用后，所选 AI 服务可能接收提交信息和项目描述。本机 Agent 也可能使用远程模型。</small>
-      <label>关联主项目<SelectField
-        v-model="editing.link"
-        aria-label="关联主项目"
-        :options="linkOptions"
-        :disabled="projects.some(p => p.link === editing?.id)"
-      /></label>
-      <small class="muted">关联后合并到主项目，按提交哈希去重，使用主项目过滤规则。</small>
       <Disclosure>
         <template #title>
           分支范围 ·
@@ -185,26 +180,80 @@ defineExpose({ edit });
         placeholder="每行一条 glob，例如 generated/**"
       />
       </label>
-      <div class="toolbar">
-        <Button variant="outline" @click="sync(editing.id, true)">
-          按当前已保存设置重建索引
-        </Button><span class="grow" /><Button variant="outline" @click="editing = undefined">
-          取消
-        </Button><Button
-          variant="default"
-          :disabled="!editing.name.trim() || saving || verifying"
-          @click="update"
-        >
-          保存设置
-        </Button>
-      </div>
+      <fieldset>
+        <legend>AI 授权</legend>
+        <div class="toolbar">
+          <label class="check"><Checkbox
+            v-model="editing.ai"
+            @update:model-value="
+              v => {
+                if (!v && editing) editing.deep = false;
+              }
+            "
+          />允许 AI 分析</label>
+          <label v-if="editing.ai" class="check"><Checkbox v-model="editing.deep" />授权发送代码差异</label>
+        </div>
+        <small v-if="editing.ai" class="hint">所选 AI 服务可能接收提交信息和项目描述。本机 Agent 也可能使用远程模型。</small>
+      </fieldset>
     </div>
+    <template v-if="editing" #footer>
+      <Button variant="link" :disabled="saving || !old(editing)?.enabled" @click="sync(editing.id, true)">
+        按已保存的设置重建索引
+      </Button><span class="grow" /><Button variant="outline" :disabled="saving" @click="editing = undefined">
+        取消
+      </Button><Button
+        variant="default"
+        :disabled="!editing.name.trim() || saving || verifying"
+        @click="update"
+      >
+        保存设置
+      </Button>
+    </template>
   </ProjectDialog>
 </template>
 
 <style scoped src="../project-common.css"></style>
 
 <style scoped>
+.settings-body {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.grid2 {
+  gap: 14px 18px;
+}
+.grid2 > * {
+  min-width: 0;
+}
+fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+}
+legend {
+  padding-right: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.toolbar {
+  column-gap: 22px;
+}
+.association {
+  display: grid;
+  gap: 6px;
+}
+.association :deep([data-slot='select-trigger']) {
+  width: 100%;
+}
+.settings-body :deep(textarea) {
+  min-height: 66px;
+  line-height: 1.6;
+}
+.hint {
+  color: light-dark(#87500b, #ffcc78);
+}
 .branches {
   overflow: auto;
   max-height: 160px;

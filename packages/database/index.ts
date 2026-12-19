@@ -37,6 +37,7 @@ export class Store {
   clearIndex() {
     this.transaction(() => {
       this.db.exec('delete from commits; delete from stat_rollups');
+      for (const p of this.all<Project>('removed')) this.put('removed', p.id, { ...p, last: 0, signature: '', start: 0, error: '请重建索引' });
       for (const p of this.projects)
         this.put('project', p.id, { ...p, last: 0, signature: '', start: 0, error: '请重建索引' });
     });

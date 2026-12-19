@@ -1,13 +1,15 @@
 import type { Store } from '@gitpulse/database';
 import type { Config, Filter, Project, Task } from '@gitpulse/shared';
 import type { Vault } from '../../services/vault';
+import type { Plan } from './plan';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { summarize } from '@gitpulse/ai-provider';
 import { stats, sync } from '@gitpulse/git-engine';
 import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
-import { day } from '@gitpulse/shared';
+import { day, personId } from '@gitpulse/shared';
 import { formatInTimeZone } from 'date-fns-tz';
+import { canRunAI, planFilter, planScope } from './plan';
 
 export class Jobs {
   tasks = new Map<string, Task>();
@@ -124,7 +126,7 @@ export class Jobs {
       try {
         for (let attempt = 0; attempt < 2; attempt++) {
           const current = this.store.get<Project>('project', repo.id);
-          if (!current?.enabled)
+          if (!current?.enabled || (current.link && !this.store.get<Project>('project', current.link)?.enabled))
             return;
           try {
             await sync(this.store, current, update, rebuild);
@@ -154,11 +156,13 @@ export class Jobs {
   }
 
   async synchronize(ids: string[] = [], rebuild = false) {
-    const list = this.store.projects.filter(p => p.enabled && (!ids.length || ids.includes(p.id)));
+    const projects = this.store.projects;
+    const enabled = new Set(projects.filter(p => p.enabled && !p.link).map(p => p.id));
+    const list = projects.filter(p => p.enabled && enabled.has(p.link || p.id) && (!ids.length || ids.includes(p.id)));
     await Promise.allSettled(list.map(p => this.repository(p, rebuild)));
   }
 
-  async generate(filter: Filter, kind: string, mode: string, scheduled = false) {
+  async generate(filter: Filter, kind: string, mode: string, scheduled: boolean | Plan = false) {
     return this.job(`生成${kind}`, async (update, signal) => {
       await update('同步统计范围');
       const synced = this.synchronize();
@@ -172,13 +176,45 @@ export class Jobs {
       });
       await update('核对提交与工作记录');
       const data = stats(this.store, filter);
+      const plan = typeof scheduled === 'object' ? scheduled : undefined;
+      const enabled = () => plan ? this.store.config.plans.some(p => p.enabled && JSON.stringify(p) === JSON.stringify(plan)) : this.store.config.auto;
       const notes = selectNotes(this.store, filter);
       if (scheduled) {
         const c = this.store.config;
-        if (!c.auto)
+        if (!enabled())
           return;
-        if (!c.autoAI)
+        if (plan) {
+          const scope = planScope(this.store, c, filter, data.people);
+          const current = c.plans.find(p => p.id === plan.id)!;
+          if (scope.invalid || !c.templates.some(t => t.name === plan.template)) {
+            current.enabled = false;
+            current.issue = '人员、项目或模板已失效，请重新选择';
+            this.store.put('config', 'main', c);
+            this.store.log('计划异常', `${plan.name} · ${current.issue}`);
+            return;
+          }
+          if (plan.ai && !canRunAI(this.store, plan.id, scope, data.rows)) {
+            mode = '提交';
+            data.warnings.push('计划范围超出 AI 授权，仅生成本地报告');
+            this.store.log('降级', `${plan.name} · 请重新确认 AI 数据范围`);
+            current.issue = '范围超出 AI 授权，已使用本地报告。请重新确认范围';
+            this.store.put('config', 'main', c);
+            plan.issue = current.issue;
+          }
+        }
+        else if (!c.meId || filter.people[0] !== `id:${c.meId}` || c.ignored.includes(c.meId) || !data.people.some(p => personId(c, p.email) === c.meId)) {
+          this.store.put('config', 'main', { ...c, auto: false, autoAI: false });
+          this.store.log('计划异常', '定时日报已暂停，请在人员管理中重新确认本人身份');
+          return;
+        }
+        else if (c.autoAI && !canRunAI(this.store, 'daily', planScope(this.store, c, filter, data.people), data.rows)) {
           mode = '提交';
+          data.warnings.push('日报范围超出 AI 授权，仅生成本地报告');
+          this.store.log('降级', '请重新确认定时日报 AI 授权');
+        }
+        else if (!c.autoAI) {
+          mode = '提交';
+        }
         if (
           !data.metrics.count
           && data.status !== '部分完整'
@@ -196,14 +232,14 @@ export class Jobs {
       let text = '';
       if (mode === 'AI' && (data.metrics.count || notes.length)) {
         try {
-          const covered = confirmedDays(this.store, filter, kind);
+          const covered = confirmedDays(this.store, filter, kind, data);
           const input = { ...data, rows: data.rows.filter(r => !r.reason && !covered.has(r.date)) };
           const remaining = notes.filter(n => !covered.has(n.date));
           if (input.rows.length || remaining.length) {
             text = await summarize(this.store, this.vault, input, filter, remaining, signal, (s) => {
               if (!signal.aborted)
                 void update(s).catch(() => {});
-            });
+            }, plan?.template);
           }
         }
         catch (e) {
@@ -213,18 +249,20 @@ export class Jobs {
             `AI 不可用，使用数据报告 · ${(e instanceof Error ? e.message : '未知错误').slice(0, 120)}`,
           );
           data.warnings.push('AI 未生成，已降级为数据报告');
-          mode = notes.length || confirmedDays(this.store, filter, kind).size ? '提交' : '数据';
+          mode = notes.length || confirmedDays(this.store, filter, kind, data).size ? '提交' : '数据';
         }
       }
       await update('保存本地版本');
       signal.throwIfAborted();
-      if (scheduled && !this.store.config.auto)
+      if (scheduled && !enabled())
         return;
       const report = createReport(this.store, data, filter, kind, mode, text);
+      if (plan)
+        report.title = `${plan.name} · ${filter.from}`;
       this.store.transaction(() => {
         this.store.put('report', report.id, report);
         if (scheduled)
-          this.store.put('clock', 'daily', filter.from);
+          this.store.put('clock', plan ? `plan:${plan.id}` : 'daily', filter.from);
       });
       return report;
     });
@@ -309,11 +347,29 @@ export class Jobs {
         await this.once('daily', due, async () => {
           refreshed = true;
           await this.generate(
-            { from: due, to: due, ids: [], people: c.me ? [c.me] : [], team: '', tag: '', group: '' },
+            { from: due, to: due, ids: [], people: [`id:${c.meId}`], includeNotes: true, team: '', tag: '', group: '' },
             '日报',
             c.autoAI ? 'AI' : '提交',
             true,
           );
+        });
+      }
+      for (const p of c.plans) {
+        if (!p.enabled)
+          continue;
+        const now = Date.now();
+        const today = day(now, c.zone);
+        const date = new Date(`${today}T00:00:00Z`);
+        if (formatInTimeZone(now, c.zone, 'HH:mm') < p.time)
+          date.setUTCDate(date.getUTCDate() - 1);
+        while (p.weekdays && [0, 6].includes(date.getUTCDay()))date.setUTCDate(date.getUTCDate() - 1);
+        const planned = date.toISOString().slice(0, 10);
+        const key = `plan:${p.id}`;
+        if (planned < (this.store.get<string>('clock', `start:${p.id}`) ?? today) || planned <= (this.store.get<string>('clock', key) ?? ''))
+          continue;
+        await this.once(key, planned, async () => {
+          refreshed = true;
+          await this.generate(planFilter(p, planned), '日报', p.ai ? 'AI' : '提交', p);
         });
       }
       if (interval && !refreshed)

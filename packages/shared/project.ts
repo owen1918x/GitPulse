@@ -10,6 +10,8 @@ export const projectSchema = z.object({
   common: z.string(),
   refs: z.array(z.string()),
   selected: z.array(z.string()).default([]),
+  removed: z.boolean().optional(),
+  pinned: z.number().optional(),
   enabled: z.boolean().default(true),
   sync: z.boolean().default(true),
   ai: z.boolean().default(false),
@@ -42,6 +44,7 @@ export type Row = Commit & {
   source: string
   person: string
   team: string
+  matchedRules?: number[]
   reason: string
   date: string
   add: number

@@ -56,6 +56,7 @@ function choose(value: string) {
             v-model="draft"
             aria-label="十六进制颜色"
             :aria-invalid="!valid"
+            :aria-describedby="valid ? undefined : 'color-error'"
             maxlength="7"
             placeholder="#4b60db"
             @keydown.enter.prevent="valid && choose(draft)"
@@ -63,6 +64,9 @@ function choose(value: string) {
             应用
           </Button>
         </div>
+        <p v-if="!valid" id="color-error" role="status" class="danger small">
+          请用六位十六进制色值，如 #4b60db。
+        </p>
       </PopoverContent>
     </Popover>
   </div>
@@ -94,6 +98,11 @@ function choose(value: string) {
   padding: 0;
   color: white;
   border: 0;
+}
+.swatches button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--raised),
+    0 0 0 3px var(--ink);
 }
 .swatches button:hover {
   box-shadow:

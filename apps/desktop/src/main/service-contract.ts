@@ -23,6 +23,7 @@ export interface Business {
   shutdown: [undefined, void]
 }
 export interface Platform {
+  directory: [string, void]
   pick: [undefined, string]
   startup: [boolean, void]
   isEnabled: [undefined, boolean]
@@ -58,6 +59,7 @@ export const business: Checks<Business> = {
   shutdown: [empty, empty],
 };
 export const platform: Checks<Platform> = {
+  directory: [z.string().min(1), empty],
   pick: [empty, z.string()],
   startup: [z.boolean(), empty],
   isEnabled: [empty, z.boolean()],

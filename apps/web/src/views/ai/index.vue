@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Bot, FilePenLine, History, PenLine, RotateCcw, ShieldCheck } from 'lucide-vue-next';
-import { computed, watch } from 'vue';
+import { RotateCcw } from 'lucide-vue-next';
+import { computed, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import { Button } from '@/components/ui';
+import { moveCategoryFocus } from '@/components/ui/categoryFocus';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
 import { detailsHidden } from '@/layouts/desktop';
 import DetailSplit from '@/layouts/DetailSplit.vue';
@@ -16,9 +17,12 @@ import TemplateEditor from './components/TemplateEditor.vue';
 import WritingPreferences from './components/WritingPreferences.vue';
 import { provideAiWorkspace } from './composables/useAiWorkspace';
 
-const { tab, tabs, job, mode, c, key, dirty, draft, template, detect, detecting }
+const { tab, tabs, current, job, mode, c, key, dirty, draft, template, detect, detecting }
   = provideAiWorkspace();
-const icons = [Bot, ShieldCheck, FilePenLine, PenLine, History];
+const content = ref<HTMLElement>();
+watch([tab, current], () => {
+  content.value?.closest('.split-body')?.scrollTo(0, 0);
+});
 const changed = computed(() => dirty.value || !!key.value || draft.value !== template.value.text);
 onBeforeRouteLeave(
   () =>
@@ -55,23 +59,23 @@ async function select(name: string) {
               : `${c.providers.length} 个模型服务`
         }}</span>
       </div>
-      <Button variant="outline" :disabled="detecting || !!job" @click="detect">
+      <Button v-if="tab === tabs[0]" variant="outline" :disabled="detecting || !!job" @click="detect">
         <RotateCcw :class="{ spin: detecting }" />{{
           detecting ? '检测中…' : '检测本机 Agent'
         }}
       </Button>
     </div>
     <DetailSplit>
-      <div class="ai-content">
-        <SelectionRail class="tab-strip" aria-label="AI 设置分类">
+      <div ref="content" class="ai-content">
+        <SelectionRail class="tab-strip" aria-label="AI 设置分类" @keydown="moveCategoryFocus">
           <button
-            v-for="(name, i) in tabs"
+            v-for="name in tabs"
             :key="name"
             :aria-pressed="tab === name"
             :disabled="!!job"
             @click="select(name)"
           >
-            <component :is="icons[i]" />{{ name }}
+            {{ name }}
           </button>
         </SelectionRail>
         <div :key="tab" class="workspace-content">

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { includeWorkNotes } from '@gitpulse/shared';
+import { computed, ref } from 'vue';
 import { Button, Checkbox, SelectField } from '@/components/ui';
 import WorkspaceDate from '@/components/WorkspaceDate.vue';
+import ScopeFields from '@/views/dashboard/components/ScopeFields.vue';
 import { useReports } from '../composables/useReports';
 
 const {
@@ -17,115 +20,225 @@ const {
   panel,
   create,
 } = useReports();
+
+const includeNotes = computed({
+  get: () => {
+    return includeWorkNotes(range.value, state.config, !state.projects.some(p => p.enabled));
+  },
+  set: (v: boolean) => { range.value.includeNotes = v; },
+});
+const generating = ref(false);
+async function submit() {
+  if (busy.value || generating.value)
+    return;
+  generating.value = true;
+  try {
+    await create();
+  }
+  finally {
+    generating.value = false;
+  }
+}
 </script>
 
 <template>
-  <form class="panel stack" :aria-busy="busy" @submit.prevent="create">
-    <h3>生成工作报告</h3>
-    <div class="toolbar">
-      <label>周期<SelectField
-        v-model="kind"
-        aria-label="周期"
-        :options="['日报', '周报', '月报', '自定义']"
-        :disabled="busy"
-        @update:model-value="align"
-      /></label>
-      <div class="report-date">
-        开始日期<WorkspaceDate v-model="range.from" label="开始日期" :disabled="busy" required @change="align" />
+  <form :aria-busy="busy" @submit.prevent="submit">
+    <h2>生成工作报告</h2>
+    <div class="dates">
+      <div class="field">
+        周期
+        <SelectField
+          v-model="kind"
+          aria-label="周期"
+          :options="['日报', '周报', '月报', '自定义']"
+          :disabled="busy"
+          @update:model-value="align"
+        />
       </div>
-      <div class="report-date">
-        结束日期<WorkspaceDate
+      <div class="field">
+        开始日期
+        <WorkspaceDate v-model="range.from" label="开始日期" :disabled="busy" required @change="align" />
+      </div>
+      <div class="field">
+        结束日期
+        <WorkspaceDate
           v-model="range.to"
           label="结束日期"
-
           :min="range.from"
           :disabled="busy || kind !== '自定义'"
           required
         />
       </div>
-      <label>生成方式<SelectField
-        v-model="mode"
-        aria-label="生成方式"
-        :options="[
-          { label: '整理提交说明', value: '提交' },
-          { label: '纯数据统计', value: '数据' },
-          { label: 'AI 总结', value: 'AI' },
-        ]"
-        :disabled="busy"
-      /></label>
     </div>
-    <div class="muted">
-      范围沿用当前筛选 ·
-      {{ range.ids.length ? `${range.ids.length} 个项目` : range.group || range.tag || '全部项目' }}
-      ·
-      {{ range.people.join('、') || range.team || '全部人员' }}
-    </div>
-    <div v-if="mode === 'AI'" class="notice">
-      将按「{{ state.config.aiMode }}」模式调用所配置的 AI 服务。当前提示词为「{{
-        state.config.template
-      }}」。<RouterLink to="/ai">查看 AI 配置</RouterLink>
-      <Button variant="outline" type="button" :disabled="busy" @click="sample">
-        预览 AI 输入
-      </Button>
-      <template v-if="aiSample">
-        <p>根据当前索引预览，同步后内容可能更新。</p>
-        <pre>{{ aiSample }}</pre>
+    <section>
+      <h3>统计范围</h3>
+      <ScopeFields :filter="range" />
+      <label v-if="mode !== '数据'" class="toolbar"><Checkbox v-model="includeNotes" />包含我的工作记录</label>
+    </section>
+    <section>
+      <h3>生成方式</h3>
+      <div class="toolbar method">
+        <SelectField
+          v-model="mode"
+          aria-label="生成方式"
+          :options="[
+            { label: '整理提交说明', value: '提交' },
+            { label: '纯数据统计', value: '数据' },
+            { label: 'AI 总结', value: 'AI' },
+          ]"
+          :disabled="busy"
+        />
+        <template v-if="mode === 'AI'">
+          <Button variant="outline" type="button" :disabled="busy" @click="sample">
+            {{ busy && !generating ? '正在读取…' : '预览 AI 输入' }}
+          </Button>
+          <RouterLink to="/ai">查看 AI 配置</RouterLink>
+        </template>
+        <span v-else-if="mode === '数据'">仅列出统计数据，省略提交说明和工作记录</span>
+        <span v-else-if="kind === '周报' || kind === '月报'">优先采用已确认的日报，其余日期用提交和工作记录补充</span>
+        <span v-else>按{{ state.config.groupBy === '分组' ? '分组' : '项目' }}整理提交说明，附上同期工作记录</span>
+      </div>
+      <template v-if="mode === 'AI'">
+        <p>将按「{{ state.config.aiMode }}」模式调用 AI 服务，使用提示词「{{ state.config.template }}」。</p>
+        <template v-if="aiSample">
+          <p>以下为当前索引的预览，同步后内容可能更新。</p>
+          <pre tabindex="0">{{ aiSample }}</pre>
+        </template>
       </template>
-    </div>
-    <label v-if="canInherit" class="toolbar"><Checkbox :model-value="!!inherit" :disabled="busy" @update:model-value="inherit = $event === true ? canInherit : ''" />继承手动补充内容，正文重新生成</label>
-    <div class="toolbar">
-      <Button :disabled="busy">
-        {{ busy ? '同步并生成中…' : '同步并生成' }}
-      </Button><Button
-        variant="outline"
-        type="button"
-        :disabled="busy"
-        @click="panel = ''"
-      >
+      <label v-if="canInherit">
+        <Checkbox :model-value="!!inherit" :disabled="busy" @update:model-value="inherit = $event === true ? canInherit : ''" />
+        继承手动补充内容，正文重新生成
+      </label>
+    </section>
+    <footer class="toolbar">
+      <span>报告保存在本机，不会自动发送</span>
+      <Button variant="outline" type="button" :disabled="busy" @click="panel = ''">
         取消
       </Button>
-    </div>
+      <Button type="submit" :disabled="busy">
+        {{ generating ? '同步并生成中…' : '同步并生成' }}
+      </Button>
+    </footer>
   </form>
 </template>
 
 <style scoped>
-form .toolbar label,
-.report-date {
+form {
+  container-type: inline-size;
+  margin: clamp(0px, 4vh - 20px, 36px) auto 0;
+  max-width: 680px;
+  overflow-wrap: anywhere;
+}
+h2 {
+  margin: 0;
+  font-size: 18px;
+}
+h3 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.dates,
+section {
+  border-bottom: 1px solid var(--line);
+  padding: 22px 0;
+}
+.dates {
   display: grid;
-  gap: 6px;
-  flex: 1;
-  min-width: min(150px, 100%);
+  grid-template-columns: 0.8fr 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+.field {
+  display: grid;
+  gap: 7px;
+}
+.field,
+.method span,
+footer span,
+li span,
+p {
   color: var(--sub);
   font-size: 12px;
 }
-form label :is(input, [role='combobox']) {
-  width: 100%;
-  min-width: 0;
+.field :deep([role='combobox']),
+.method :deep([role='combobox']) {
   color: var(--ink);
+  width: 100%;
 }
-form {
-  position: relative;
-  overflow: hidden;
+.method :deep([role='combobox']) {
+  width: max(158px, 27%);
 }
-form[aria-busy='true']::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--blue);
+.scope {
+  column-gap: 24px;
 }
-@media (prefers-reduced-motion: no-preference) {
-  form[aria-busy='true']::after {
-    width: 35%;
-    animation: progress 1.2s ease-in-out infinite;
+.scope-item,
+label,
+summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.scope-item svg {
+  flex: none;
+  color: var(--sub);
+}
+summary,
+a {
+  color: var(--blue);
+  font-size: 12px;
+}
+summary {
+  width: fit-content;
+  cursor: pointer;
+  margin-top: 12px;
+}
+details[open] svg {
+  transform: rotate(180deg);
+}
+ul {
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+  max-height: 168px;
+  overflow: auto;
+}
+li {
+  padding-block: 5px;
+}
+li span {
+  padding-left: 4px;
+}
+p {
+  margin: 10px 0 0;
+  line-height: 1.75;
+}
+label {
+  margin-top: 14px;
+}
+footer {
+  position: sticky;
+  bottom: 0;
+  padding: 18px 0;
+  justify-content: flex-end;
+  background: var(--paper);
+}
+footer span {
+  margin-right: auto;
+}
+@container (max-width: 480px) {
+  .dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  @keyframes progress {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(300%);
-    }
+  .field:first-child,
+  footer span {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+@container (max-width: 310px) {
+  .dates {
+    grid-template-columns: 1fr;
   }
 }
 </style>

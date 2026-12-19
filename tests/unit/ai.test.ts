@@ -4,6 +4,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '@gitpulse/database';
+import { stats as readStats } from '@gitpulse/git-engine';
+import { fingerprint } from '@gitpulse/report-engine';
 import { projectSchema, zero } from '@gitpulse/shared';
 import { execa } from 'execa';
 import fastify from 'fastify';
@@ -39,6 +41,7 @@ const project = projectSchema.parse({
   refs: [],
 });
 const f: Filter = {
+  includeNotes: true,
   from: '2026-01-01',
   to: '2026-01-01',
   ids: [],
@@ -147,6 +150,7 @@ it('requires a matching live preview and excludes confirmed daily inputs from we
       kind: '日报',
       filter: f,
       state: '已确认',
+      fingerprint: fingerprint(s, f, readStats(s, f), f.from),
       body: 'private daily note',
       manual: '',
     });

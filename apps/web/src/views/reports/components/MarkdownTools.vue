@@ -55,10 +55,11 @@ async function apply(before: string, after = '') {
 
 <style scoped>
 .toolbar {
-  gap: 3px;
+  gap: 1px;
 }
 button {
-  width: 30px;
+  width: 28px;
+  min-height: 28px;
   padding: 0;
   color: var(--sub);
 }

@@ -3,7 +3,9 @@ import type { Service } from './service';
 import { Buffer } from 'node:buffer';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import process from 'node:process';
 import { app } from 'electron';
+import { resource } from './dev-resources';
 import { webAsset } from './web-asset';
 
 const policy = 'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data: blob:; connect-src \'self\'; frame-ancestors \'none\'; object-src \'none\'; base-uri \'none\'';
@@ -30,6 +32,9 @@ export function registerResources(session: Session, service: Service, port: numb
       || !(method === 'GET' || method === 'POST')
     ) {
       return new Response(null, { status: 403 });
+    }
+    if (!app.isPackaged && process.env.GITPULSE_DEV_PORT && method === 'GET' && !url.pathname.startsWith('/api/')) {
+      return resource(url, policy);
     }
     // Bundled files never need to cross the service IPC boundary.
     const asset = method === 'GET' && webAsset(url.pathname);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useMediaQuery, useStorage } from '@vueuse/core';
+import { useElementSize, useMediaQuery, useStorage } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { detailsHidden } from './desktop';
@@ -8,6 +8,7 @@ const route = useRoute();
 const width = useStorage(`gp-detail-${route.path}`, 0);
 const root = ref<HTMLElement>();
 const detail = ref<HTMLElement>();
+const { width: renderedWidth } = useElementSize(detail, undefined, { box: 'border-box' });
 const small = useMediaQuery('(max-width: 1000px)');
 const dragging = ref(false);
 const size = computed(() =>
@@ -43,8 +44,11 @@ function move(e: PointerEvent) {
         role="separator"
         tabindex="0"
         aria-label="详情面板宽度"
+        :aria-valuenow="Math.round(renderedWidth)"
+        :aria-valuemin="272"
+        :aria-valuemax="440"
         aria-orientation="vertical"
-        title="拖动调整宽度，双击重置"
+        title="拖动调整宽度，双击或按 Home 重置"
         @pointerdown="
           dragging = true;
           ($event.currentTarget as HTMLElement).setPointerCapture($event.pointerId);
@@ -85,7 +89,7 @@ function move(e: PointerEvent) {
   padding: 24px;
   border-left: 1px solid var(--line);
   background: light-dark(#fcfcfe, #17181c);
-  animation: rise 170ms var(--ease-out);
+  animation: appear 130ms var(--ease-out);
 }
 .handle {
   position: absolute;

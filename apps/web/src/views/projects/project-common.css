@@ -1,7 +1,3 @@
-.dialog {
-  background: var(--surface);
-  border-radius: 14px;
-}
 .dialog label:not(.check) {
   display: grid;
   gap: 5px;

@@ -8,12 +8,14 @@ import { repositoryReader } from './stats';
 
 type Reader = ReturnType<typeof repositoryReader>;
 interface Window {
+  validOnly?: boolean
   offset: number
   capacity: number
 }
 
 interface Summary {
   metrics: Metrics
+  dailyMetrics: Stats['dailyMetrics']
   daily: Stats['daily']
 }
 interface Event {
@@ -38,10 +40,10 @@ const maxPart = 1024 * 1024;
 
 // Record each bin once at its most recent occurrence. Replaying these events
 // across repositories preserves first-seen ordering, including tied top files.
-function build({ read }: Reader, repo: string, classifyRow?: ReturnType<typeof classify>): Part {
+function build({ read }: Reader, repo: string, validOnly?: boolean, classifyRow?: ReturnType<typeof classify>): Part {
   if (!classifyRow) {
-    const { metrics, daily } = read(repo);
-    return { metrics, daily };
+    const { metrics, daily, dailyMetrics } = read(repo);
+    return { metrics, daily, dailyMetrics };
   }
   const seen = new Map<string, Map<string, Event['bins'][number]>>();
   const events: Event[] = [];
@@ -72,19 +74,21 @@ function build({ read }: Reader, repo: string, classifyRow?: ReturnType<typeof c
     bins.set(key, bin);
     event.bins.push(bin);
   }
-  const { metrics, daily } = read(repo, (row) => {
+  const { metrics, daily, dailyMetrics } = read(repo, (row) => {
     current = row;
     classifyRow(row, add);
+    if (validOnly && row.reason)
+      return false;
     if (retained.length >= prefixSize)
       return false;
     retained.push(row);
     return true;
   });
   const prefix = retained.map(({ pid, hash, ts, duplicate }) => ({ pid, hash, ts, duplicate }));
-  return { metrics, daily, detail: { events, prefix } };
+  return { metrics, daily, dailyMetrics, detail: { events, prefix } };
 }
 
-function combine(reader: Reader, result: Stats, details: Detail[], { offset, capacity }: Window) {
+function combine(reader: Reader, result: Stats, details: Detail[], { offset, capacity, validOnly }: Window) {
   const dimensions: Dimensions = {};
   for (const event of newestFirst(details.map(d => d.events))) {
     for (const [kind, key, count] of event.bins) {
@@ -110,7 +114,7 @@ function combine(reader: Reader, result: Stats, details: Detail[], { offset, cap
   for (const row of rows)
     row.duplicate = duplicates.get(`${row.pid}:${row.hash}`) ?? '';
   result.daily = Object.fromEntries(Object.entries(result.daily).sort(([a], [b]) => a.localeCompare(b)));
-  return { ...result, rows, total: result.metrics.raw, dimensions };
+  return { ...result, rows, total: validOnly ? result.metrics.count : result.metrics.raw, dimensions };
 }
 
 interface Write {
@@ -124,10 +128,10 @@ function collect(store: Store, filter: Filter, page: Window | undefined, writes:
   const summary = !page;
   const reader = repositoryReader(store, filter);
   const { config, projects: all } = reader;
-  if (config.smart || all.some(p => p.enabled && p.link))
+  if (config.smart || Object.values(config.overrides).some(x => x.smart) || all.some(p => p.enabled && p.link))
     return;
   const result = reader.select(new Map());
-  const context = JSON.stringify([1, filter.from, filter.to, filter.people, filter.team, config.zone, config.ignore, config.merges, result.people]);
+  const context = JSON.stringify([2, !!page?.validOnly, config.overrides, config.rules, config.ignored, config.includeBots, config.aliases, config.following, config.collections, filter.from, filter.to, filter.people, filter.team, config.zone, config.ignore, config.merges, result.people]);
   const details: Detail[] = [];
   const classifyRow = summary ? undefined : classify(config.zone);
   const read = store.db.prepare(`select summary, ${summary ? 'null' : 'detail'} as payload from stat_rollups
@@ -147,8 +151,8 @@ function collect(store: Store, filter: Filter, page: Window | undefined, writes:
       units += String(cached.summary).length + String(cached.payload).length;
     }
     else {
-      part = build(reader, repo, classifyRow);
-      const totals = JSON.stringify({ metrics: part.metrics, daily: part.daily });
+      part = build(reader, repo, page?.validOnly, classifyRow);
+      const totals = JSON.stringify({ metrics: part.metrics, daily: part.daily, dailyMetrics: part.dailyMetrics });
       const detail = part.detail ? JSON.stringify(part.detail) : null;
       const size = totals.length + (detail?.length ?? 0);
       units += size;
@@ -162,9 +166,17 @@ function collect(store: Store, filter: Filter, page: Window | undefined, writes:
       result.metrics[key] += part.metrics[key];
     for (const [date, value] of Object.entries(part.daily))
       result.daily[date] = (result.daily[date] || 0) + value;
+    for (const [date, m] of Object.entries(part.dailyMetrics ?? {})) {
+      const sum = result.dailyMetrics![date] ??= { count: 0, add: 0, del: 0, active: 0 };
+      sum.count += m.count;
+      sum.add += m.add;
+      sum.del += m.del;
+      sum.active += m.active;
+    }
     if (part.detail)
       details.push(part.detail);
   }
+  result.dailyMetrics = Object.fromEntries(Object.entries(result.dailyMetrics!).sort(([a], [b]) => a.localeCompare(b)));
   if (summary)
     return { ...result, total: 0, dimensions: {} };
   return combine(reader, result, details, page);

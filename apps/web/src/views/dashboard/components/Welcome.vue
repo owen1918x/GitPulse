@@ -1,10 +1,31 @@
 <script setup lang="ts">
 import { ArrowRight, CheckCircle2, FolderPlus, TerminalSquare, X } from 'lucide-vue-next';
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
 
 const { state, save } = useApp();
+const router = useRouter();
+const saving = ref(false);
+async function dismissReview(open: boolean) {
+  if (saving.value)
+    return;
+  saving.value = true;
+  state.config.reviewPeople = false;
+  try {
+    await save();
+  }
+  catch (error) {
+    state.config.reviewPeople = true;
+    throw error;
+  }
+  finally {
+    saving.value = false;
+  }
+  if (open)
+    await router.push('/people');
+}
 const guide = ref(false);
 const steps = [
   ['添加代码仓库', '/projects?scan=1', '选择目录并预览项目'],
@@ -20,7 +41,26 @@ async function finish() {
 </script>
 
 <template>
-  <section v-if="!state.config.onboard" class="welcome">
+  <section v-if="state.config.reviewPeople" class="welcome">
+    <Button variant="ghost" class="close" aria-label="关闭人员整理引导" @click="dismissReview(false)">
+      <X />
+    </Button>
+    <div class="copy">
+      <h2>升级后，请核对人员身份</h2>
+      <p>
+        同名邮箱已分开保留。请确认本人、合并自己的其他邮箱，并选择要关注的人员。
+        <template v-if="state.config.defaultScope === 'unresolved'">
+          原本人身份无法确定，请重新标记本人并检查定时日报设置。
+        </template>
+      </p>
+      <div class="toolbar">
+        <Button @click="dismissReview(true)">
+          整理人员<ArrowRight />
+        </Button>
+      </div>
+    </div>
+  </section>
+  <section v-else-if="!state.config.onboard" class="welcome">
     <Button variant="ghost" class="close" title="结束引导" @click="finish">
       <X />
     </Button>

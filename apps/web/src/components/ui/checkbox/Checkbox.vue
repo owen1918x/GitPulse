@@ -31,6 +31,11 @@ const checked = defineModel<boolean | 'indeterminate'>();
   min-height: 0;
   padding: 0;
   border-radius: 4px;
+  border-color: color-mix(in srgb, var(--sub) 64%, var(--edge));
+}
+[data-slot='checkbox']:not(:disabled):hover {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 10%, transparent);
 }
 [data-slot='checkbox']:is([data-state='checked'], [data-state='indeterminate']) {
   background: var(--blue);

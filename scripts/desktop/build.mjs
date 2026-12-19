@@ -13,7 +13,7 @@ const shim = [
   'const require=gpReq(import.meta.url),__filename=gpPath(import.meta.url),__dirname=gpDir(__filename);',
 ].join('\n');
 
-export async function buildApplication(dir) {
+export async function buildApplication(dir, { webDir = 'dist/web' } = {}) {
   const { version } = JSON.parse(await readFile('package.json', 'utf8'));
   const pkg = {
     name: 'gitpulse',
@@ -27,7 +27,8 @@ export async function buildApplication(dir) {
   };
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'package.json'), JSON.stringify(pkg));
-  await cp('dist/web', join(dir, 'web'), { recursive: true });
+  if (webDir)
+    await cp(webDir, join(dir, 'web'), { recursive: true });
   const outDir = join(dirname(dir), 'electron');
   await compile({
     configFile: 'electron.vite.config.mjs',
@@ -35,19 +36,7 @@ export async function buildApplication(dir) {
     ignoreConfigWarning: true,
     build: { outDir, emptyOutDir: false },
   });
-  // Fastify and SQLite are bundled in the service worker only.
-  await build({
-    entryPoints: ['apps/desktop/src/main/service-worker.ts'],
-    outfile: join(dir, 'service-worker.mjs'),
-    minify: true,
-    keepNames: true,
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    target: 'node22',
-    banner: { js: shim },
-    legalComments: 'eof',
-  });
+  await buildService(dir);
   await build({
     stdin: {
       contents: await readFile(join(outDir, 'main/main.mjs'), 'utf8'),
@@ -65,6 +54,23 @@ export async function buildApplication(dir) {
     legalComments: 'eof',
   });
   await cp(join(outDir, 'preload/preload.cjs'), join(dir, 'preload.cjs'));
+  return version;
+}
+
+export async function buildService(dir) {
+  // Fastify and SQLite are bundled in the service worker only.
+  await build({
+    entryPoints: ['apps/desktop/src/main/service-worker.ts'],
+    outfile: join(dir, 'service-worker.mjs'),
+    minify: true,
+    keepNames: true,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    banner: { js: shim },
+    legalComments: 'eof',
+  });
   await build({
     entryPoints: ['packages/git-engine/git-worker.ts'],
     platform: 'node',
@@ -75,5 +81,4 @@ export async function buildApplication(dir) {
     minify: true,
     keepNames: true,
   });
-  return version;
 }

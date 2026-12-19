@@ -9,14 +9,18 @@ import PrivacySettings from './components/PrivacySettings.vue';
 import StatisticsRules from './components/StatisticsRules.vue';
 
 const { tab, busy } = providePreferences(['基础设置', '统计规则', '数据管理', '隐私与权限']);
-watch(focusUpdates, (focus) => {
-  if (focus)
-    tab.value = '基础设置';
-}, { immediate: true });
+watch(
+  focusUpdates,
+  (focus) => {
+    if (focus)
+      tab.value = '基础设置';
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
-  <section class="desktop-page settings">
+  <section class="desktop-page settings system">
     <SettingsTabs title="系统设置">
       <div :key="tab" class="preferences-body" :inert="busy" :aria-busy="busy">
         <GeneralPreferences v-if="tab === '基础设置'" />
@@ -28,4 +32,6 @@ watch(focusUpdates, (focus) => {
   </section>
 </template>
 
-<style scoped src="../settings/preferences.css"></style>
+<style scoped src="./preferences.css"></style>
+
+<style scoped src="./system.css"></style>

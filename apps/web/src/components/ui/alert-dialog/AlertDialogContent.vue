@@ -26,7 +26,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
   <AlertDialogPortal>
     <AlertDialogOverlay
       data-slot="alert-dialog-overlay"
-      class="fixed inset-0 z-60 bg-black/35 backdrop-blur-[2px]"
+      class="fixed inset-0 z-60"
     />
     <AlertDialogContent
       data-slot="alert-dialog-content"
@@ -45,7 +45,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
 
 <style scoped>
 :global([data-slot='alert-dialog-content']) {
-  animation: pop 0.17s var(--ease-out);
+  animation: pop 0.19s var(--ease-out);
 }
 :global([data-slot='alert-dialog-overlay']) {
   animation: appear 0.14s ease-out;

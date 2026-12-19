@@ -22,7 +22,7 @@ export function createAssistant(store: Store, vault: Vault) {
     const selected = store.projects.find(p => p.id === project && p.enabled && p.ai && !p.link);
     if (!selected)
       throw new Error('请在项目管理中为主项目开启 AI');
-    const f = { from: date, to: date, ids: [project], people: [], team: '', group: '', tag: '' };
+    const f = { from: date, to: date, ids: [project], includeNotes: true, people: [], team: '', group: '', tag: '' };
     const parts = await prepare(cfg, store.projects, stats(store, f), selectNotes(store, f));
     if (!parts.length)
       throw new Error('当天没有可用的已授权提交或工作记录，请更换日期');
@@ -48,7 +48,7 @@ export function createAssistant(store: Store, vault: Vault) {
       .parse(body);
     const s = stats(store, f);
     const cfg = store.config;
-    const covered = confirmedDays(store, f, kind);
+    const covered = confirmedDays(store, f, kind, s);
     const parts = await prepare(
       cfg,
       store.projects,

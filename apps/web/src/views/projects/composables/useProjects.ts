@@ -19,8 +19,12 @@ export function useProjects() {
           || p.recent?.some(h => q.recent?.includes(h))),
     );
   }
-  async function sync(id?: string, rebuild = false) {
-    await post('/sync', { ids: id ? [id] : [], rebuild });
+  async function sync(target?: string | string[], rebuild = false) {
+    // Only an explicit call without a target should queue every enabled repository.
+    const ids = Array.isArray(target) ? target : target === undefined ? [] : [target];
+    if (target !== undefined && !ids.length)
+      return;
+    await post('/sync', { ids, rebuild });
     notify('任务已加入队列，可在任务中心查看');
   }
   const when = (ts: number | string) =>

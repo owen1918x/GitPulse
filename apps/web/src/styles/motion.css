@@ -1,3 +1,13 @@
+@keyframes dropdown-in {
+  from {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
 @keyframes appear {
   from {
     opacity: 0;
@@ -27,7 +37,7 @@
   }
 }
 .route-frame {
-  animation: rise 175ms var(--ease-out);
+  animation: appear 165ms var(--ease-out);
 }
 
 .overlay,
@@ -46,21 +56,31 @@
 }
 input,
 textarea,
-select,
-tbody tr {
+select {
   transition:
     background-color 0.14s,
     border-color 0.14s,
     box-shadow 0.14s;
+}
+tbody tr,
+.table-list .project {
+  transition: background-color 80ms;
 }
 input:not([type='checkbox'], [type='radio']):focus,
 textarea:focus,
 select:focus {
   border-color: var(--blue);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 13%, transparent);
+  box-shadow: var(--focus-ring);
 }
-a:focus-visible {
+input[aria-invalid='true']:focus,
+textarea[aria-invalid='true']:focus {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 15%, transparent);
+}
+a:focus-visible,
+summary:focus-visible,
+[role='separator']:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }

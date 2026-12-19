@@ -1,128 +1,198 @@
 <script setup lang="ts">
 import type { Person } from '../composables/usePeople';
-import { Bot, Pencil, Users, X } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { isSelf, personId } from '@gitpulse/shared';
+import { Bot, Pencil, RotateCcw, UserCheck, Users, X } from 'lucide-vue-next';
+import { computed, nextTick, ref } from 'vue';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
 
 const props = defineProps<{ person?: Person, people: Person[], selected: Person[] }>();
-defineEmits<{ edit: [person: Person], clear: [email: string], focus: [email: string] }>();
+const emit = defineEmits<{
+  merge: [list: Person[]]
+  edit: [person: Person]
+  clear: [email: string]
+  focus: [email: string]
+  setMe: [person: Person]
+  reset: [person: Person]
+}>();
 const { state } = useApp();
-const related = computed(() => props.people.filter(p => p.name === props.person?.name));
+const details = ref<HTMLElement>();
+const mine = computed(() => !!props.person && isSelf(state.config, props.person));
+const identities = computed(() => props.selected.length
+  ? props.selected
+  : props.people.filter(p => props.person && personId(state.config, p.email) === personId(state.config, props.person.email) && p.email !== props.person.email));
+
+const possible = computed(() => props.people.filter(p => props.person && !p.bot && !props.person.bot && personId(state.config, p.email) !== personId(state.config, props.person.email) && !!p.author && p.author.trim().toLowerCase() === props.person.author.trim().toLowerCase()));
+async function clear(email: string, index: number) {
+  emit('clear', email);
+  await nextTick();
+  const buttons = details.value?.querySelectorAll<HTMLButtonElement>('.remove');
+  (buttons?.[index] ?? buttons?.[index - 1] ?? details.value)?.focus({ preventScroll: true });
+}
 </script>
 
 <template>
-  <section class="details">
+  <section ref="details" class="details" aria-label="身份详情" tabindex="-1">
     <template v-if="person">
-      <div class="toolbar">
-        <span class="avatar"><Bot v-if="person.bot" /><template v-else>{{
-          person.name.slice(0, 2).toUpperCase()
-        }}</template></span>
-        <div class="grow" />
-        <Button variant="outline" @click="$emit('edit', person)">
+      <header>
+        <span class="avatar" aria-hidden="true">
+          <Bot v-if="person.bot" :size="20" />
+          <template v-else>{{ Array.from(person.name).slice(0, 2).join('').toUpperCase() }}</template>
+        </span>
+        <div>
+          <h2>{{ person.name }}</h2>
+          <small>{{ person.bot ? '自动化身份' : '开发者' }}<span v-if="mine" class="mine">本人</span></small>
+        </div>
+      </header>
+      <div class="actions">
+        <Button variant="outline" @click="emit('edit', person)">
           <Pencil />编辑身份
         </Button>
+        <Button v-if="!mine && !person.bot && !state.config.ignored.includes(personId(state.config, person.email))" variant="outline" @click="emit('setMe', person)">
+          <UserCheck />设为本人
+        </Button>
       </div>
-      <h2>{{ person.name }}</h2>
-      <small>{{ person.email }}</small>
-      <dl>
+      <slot :person="person" /><dl>
         <dt>原始作者</dt>
-        <dd>{{ person.author }}</dd>
-        <dt>身份类型</dt>
-        <dd>
-          {{ person.bot ? '自动化' : '开发者'
-          }}{{ person.name === state.config.me ? ' · 本人' : '' }}
-        </dd>
+        <dd>{{ person.author || '—' }}</dd>
+        <dt>提交邮箱</dt>
+        <dd>{{ person.email }}</dd>
         <dt>所属团队</dt>
         <dd>{{ person.team || '未分组' }}</dd>
       </dl>
-      <hr>
-    </template>
-    <div class="toolbar">
-      <h3>{{ selected.length ? '已勾选身份' : '同名身份' }}</h3>
-      <span class="pill">{{ selected.length || related.length }}</span>
-    </div>
-    <div v-for="p in selected.length ? selected : related" :key="p.email" class="toolbar identity">
-      <button
-        class="grow"
-        :class="{ current: p.email === person?.email }"
-        @click="$emit('focus', p.email)"
-      >
-        {{ p.author }}<small>{{ p.email }}</small>
-      </button>
-      <Button
-        v-if="selected.length"
-        variant="ghost"
-        :aria-label="`取消选择 ${p.email}`"
-        @click="$emit('clear', p.email)"
-      >
-        <X />
+      <Button v-if="Object.hasOwn(state.config.aliases, person.email)" variant="link" class="restore" @click="emit('reset', person)">
+        <RotateCcw />还原身份
       </Button>
-    </div>
-    <div v-if="!selected.length && !related.length" class="empty">
+    </template>
+    <template v-if="identities.length">
+      <h3>{{ selected.length ? '已勾选身份' : '关联身份' }} <small>{{ identities.length }}</small></h3>
+      <div v-for="(p, i) in identities" :key="p.email" class="identity">
+        <button
+          class="entry"
+          :aria-current="p.email === person?.email"
+          :title="`${p.author} · ${p.email}`"
+          @click="emit('focus', p.email)"
+        >
+          <span class="ellipsis">{{ p.author }}</span>
+          <small class="ellipsis">{{ p.email }}</small>
+        </button>
+        <Button
+          v-if="selected.length"
+          variant="ghost"
+          class="remove"
+          :aria-label="`取消选择 ${p.email}`"
+          @click="clear(p.email, i)"
+        >
+          <X />
+        </Button>
+      </div>
+    </template>
+    <template v-if="person && !selected.length && possible.length">
+      <h3>可能是同一人</h3>
+      <div v-for="p in possible" :key="p.email" class="identity">
+        <span class="grow ellipsis" :title="p.email">{{ p.email }}</span><Button variant="link" @click="emit('merge', [person, p])">
+          核对合并
+        </Button>
+      </div>
+    </template>
+    <div v-if="!identities.length && !person" class="empty">
       <Users />选择身份后查看详情
     </div>
-    <hr>
-    <h3>身份合并</h3>
-    <p>勾选同一开发者的多个邮箱，合并后按统一名称统计。还原单个邮箱可解除关联。</p>
   </section>
 </template>
 
 <style scoped>
 .details {
-  overflow-wrap: anywhere;
   font-size: 13px;
+  overflow-wrap: anywhere;
+}
+header,
+.actions,
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .avatar {
-  width: 44px;
-  height: 44px;
-  font-size: 16px;
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
 }
 h2 {
-  font-size: 20px;
-  margin: 14px 0 2px;
+  font-size: 17px;
+  margin: 0 0 3px;
+}
+small,
+dt,
+.restore {
+  color: var(--sub);
+  font-weight: 400;
+  font-size: 12px;
+}
+.mine {
+  margin-left: 8px;
+}
+.mine,
+.entry[aria-current='true'] {
+  color: var(--blue);
+}
+.actions {
+  margin: 18px 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.actions button {
+  flex: 1;
+  padding-inline: 7px;
+}
+dl,
+h3 {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
 }
 dl {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 16px;
-  margin-top: 24px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px 16px;
+  line-height: 1.55;
 }
 dd {
+  margin: 0;
   text-align: right;
-  font-weight: 500;
+  user-select: text;
 }
-dt,
-p {
-  color: var(--sub);
+.restore {
+  margin-top: 12px;
+  margin-left: -5px;
 }
-p {
-  line-height: 1.8;
-  margin-top: 10px;
+h3 {
+  margin: 20px 0 8px;
+  font-size: 13px;
 }
-hr {
-  margin: 24px 0;
-  border-color: var(--line);
+h3 small {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
 }
 .identity {
-  margin-top: 10px;
+  gap: 4px;
 }
-.identity .grow {
-  background: transparent;
-  display: block;
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
   text-align: left;
   border: none;
-  padding: 6px 8px;
+  padding: 7px 8px;
+  margin-left: -8px;
+  background: transparent;
 }
-.identity .grow.current {
+.entry[aria-current='true'] {
   background: var(--accent);
-  color: var(--blue);
 }
-.identity .grow:hover {
+.entry:hover {
   background: var(--soft);
-}
-small {
-  display: block;
-  margin-top: 2px;
 }
 </style>

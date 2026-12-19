@@ -7,6 +7,7 @@ import { Checkbox, SelectField } from '@/components/ui';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
 import { formatCount as fmt } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
+import { sumDates } from '../composables/buckets';
 import ContributionGrid from './ContributionGrid.vue';
 
 const {
@@ -15,41 +16,71 @@ const {
   prior,
   distribution,
   graph,
+  partialTrend,
   stats,
-  scroll,
+  compare: customComparison,
+  range,
+  known,
+  isFetching,
+  grain,
+  resolution,
+  selectProject,
   selectDate,
 } = useStatistics();
 
-const { state, filter } = useApp();
+const { state } = useApp();
+const grains = ['自动', '日', '周', '月', '季度'] as const;
 const bars = ref(analysis);
 const compare = ref(true);
-const multi = ref(false);
+const groupProjects = ref(false);
+const multi = computed(() => groupProjects.value && !partialTrend.value);
+const comparison = computed(() => customComparison.value ? '对比区间' : '上一周期');
+const emptyLabel = computed(() => {
+  if (!state.projects.some(project => project.enabled))
+    return '添加或启用项目后查看变更趋势';
+  if (isFetching.value)
+    return '正在读取每日变更…';
+  if (partialTrend.value)
+    return '覆盖范围不完整，暂无可展示的变更';
+  return known.value ? '当前范围暂无变更' : '每日变更暂不可用';
+});
 const byProject = computed(() =>
-  distribution.value.flatMap(({ key: series, id }) =>
-    graph.value.map(({ key }) => ({
-      series,
-      key,
-      value: stats.value.dimensions[`project:${id}`]?.[key] || 0,
-    })),
-  ),
+  distribution.value.flatMap(({ key: name, id }) => {
+    const series = distribution.value.some(p => p.key === name && p.id !== id)
+      ? `${name} · ${id.slice(0, 7)}`
+      : name;
+    return graph.value.map(({ key, end, label, dates }) => ({ end, label, series, projectId: id, key, value: sumDates(dates, stats.value.dimensions[`project:${id}`]) }));
+  }),
 );
+function selectProjectDate(date: string, id: string, end?: string) {
+  selectDate(date, end, id);
+}
+function selectPoint(date: string, end?: string) {
+  selectDate(date, end, undefined, prior.value.some(point => point.date === date && point.end === end));
+}
 </script>
 
 <template>
-  <section class="split">
+  <section class="split" :class="{ analysis }">
     <div>
       <div class="toolbar">
         <h2 class="grow">
-          {{ analysis ? '每日代码变更' : '代码变更趋势' }}
+          {{ analysis ? (grain === '日' ? '每日代码变更' : '代码变更趋势') : '代码变更趋势' }}
         </h2>
-        <label v-if="analysis"><Checkbox v-model="multi" />分项目</label>
+        <template v-if="analysis">
+          <SelectField aria-label="时间粒度" :model-value="resolution" :options="grains.map(value => ({ value, label: value === '自动' ? `自动 · ${grain}` : `按${value}` }))" @update:model-value="resolution = $event" />
+          <label v-if="!multi" :title="range.join(' 至 ')">
+            <Checkbox v-model="compare" />{{ comparison }}
+          </label>
+          <label v-if="!partialTrend"><Checkbox v-model="groupProjects" />分项目</label>
+        </template>
         <SelectField
           v-if="!analysis"
           v-model="days"
           aria-label="趋势区间"
           :options="[7, 14, 30, 90].map(value => ({ label: `近 ${value} 天`, value }))"
         />
-        <SelectionRail v-if="!multi" class="segment" aria-label="图表类型">
+        <SelectionRail v-if="!multi && !partialTrend" class="segment" aria-label="图表类型">
           <button aria-label="折线图" :aria-pressed="!bars" @click="bars = false">
             <ChartSpline />
           </button><button aria-label="柱状图" :aria-pressed="bars" @click="bars = true">
@@ -57,23 +88,35 @@ const byProject = computed(() =>
           </button>
         </SelectionRail>
       </div>
-      <div v-if="!multi" class="legend">
+      <div v-if="analysis && !multi && graph.length" class="legend">
+        <i />变更行数
+        <template v-if="compare && prior.length">
+          <i class="prior" />
+          <button v-if="prior.length === 1" class="prior-day" :aria-label="`查看 ${prior[0].date} 的对比提交`" @click="selectPoint(prior[0].date, prior[0].end)">
+            {{ prior[0].label }}
+          </button>
+          <span v-else>{{ range.join(' 至 ') }}</span>
+        </template>
+      </div>
+      <div v-else-if="!analysis" class="legend">
         <i />变更行数<label><Checkbox v-model="compare" />上一周期</label>
       </div>
+      <small v-if="partialTrend && graph.length" class="muted">仅展示已覆盖的日期与项目</small>
       <Chart
         v-if="multi && byProject.length"
         type="multi"
         :data="byProject"
-        @select="selectDate"
+        @project-date="selectProjectDate"
       /><Chart
-        v-else-if="graph.length"
+        v-else-if="!multi && graph.length"
+        :prior-label="analysis ? comparison : undefined"
         :data="graph"
         :prior="compare ? prior : undefined"
-        :type="bars ? 'bar' : 'line'"
-        @select="selectDate"
+        :type="bars || partialTrend ? 'bar' : 'line'"
+        @select="selectPoint"
       />
       <div v-else class="plot-empty">
-        <span>{{ state.projects.length ? '暂无可展示的变更' : '添加项目后查看变更趋势' }}</span>
+        <span>{{ analysis ? emptyLabel : state.projects.length ? '暂无可展示的变更' : '添加项目后查看变更趋势' }}</span>
       </div>
       <ContributionGrid v-if="analysis" />
     </div>
@@ -82,16 +125,13 @@ const byProject = computed(() =>
         <h2 class="grow">
           项目贡献
         </h2>
-        <router-link class="jump" to="/analytics">查看分析<ArrowRight :size="14" /></router-link>
+        <router-link class="jump" to="/analytics?source=home">查看分析<ArrowRight :size="14" /></router-link>
       </div>
       <div v-if="distribution.length" class="ranks">
         <button
           v-for="p in distribution.slice(0, 5)"
           :key="p.id"
-          @click="
-            filter.ids = [p.id];
-            scroll();
-          "
+          @click="selectProject(p.id)"
         >
           <Box :size="15" /><span class="ellipsis grow">{{ p.key }}</span>{{ fmt(p.value)
           }}<i><b :style="{ width: `${(p.value / distribution[0].value) * 100}%` }" /></i>
@@ -105,6 +145,43 @@ const byProject = computed(() =>
 </template>
 
 <style scoped>
+.analysis > div {
+  min-width: 0;
+}
+.toolbar {
+  flex-wrap: wrap;
+}
+.analysis .toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.analysis .legend {
+  margin: 6px 0 0;
+  flex-wrap: wrap;
+}
+.analysis .legend .prior {
+  background: none;
+  border-top: 2px dashed var(--weak);
+  margin-left: 12px;
+  border-radius: 0;
+}
+.prior-day {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font-size: inherit;
+}
+.prior-day:hover {
+  text-decoration: underline;
+  color: var(--blue);
+}
+.analysis .plot-empty {
+  min-height: 140px;
+}
 .legend,
 .jump {
   display: flex;

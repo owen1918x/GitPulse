@@ -1,8 +1,9 @@
 import type { Store } from '@gitpulse/database';
 import type { Change, Filter, Project, Row, Stats } from '@gitpulse/shared';
-import { bounds, day, names, zero } from '@gitpulse/shared';
+import { bounds, day, names, personId, zero } from '@gitpulse/shared';
 import { Minimatch } from 'minimatch';
 import { compareRows, newestFirst } from './merge-rows';
+import { compileRule, resolvePeople } from './rules';
 import { bucketFormatter } from './time-bucket';
 
 function patchKey(row: Row) {
@@ -41,11 +42,14 @@ function authors(store: Store) {
   // Seek straight to the next email in the covering index. Grouping over
   // every commit on each page load is much costlier than one seek per author.
   const list: [string, string][] = [];
+  const visible = store.db.prepare('select 1 from entries where kind=\'removed\' limit 1').get()
+    ? 'active=1 and repo not in (select id from entries where kind=\'removed\')'
+    : 'active=1';
   const next = store.db.prepare(
-    'select email,author from commits where active=1 and email>? order by email,author limit 1',
+    `select email,author from commits where ${visible} and email>? order by email,author limit 1`,
   );
   let row = store.db
-    .prepare('select email,author from commits where active=1 order by email,author limit 1')
+    .prepare(`select email,author from commits where ${visible} order by email,author limit 1`)
     .get();
   while (row) {
     list.push([String(row.email), String(row.author)]);
@@ -170,7 +174,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   if (!Number.isFinite(from) || !Number.isFinite(until) || from >= until)
     throw new Error('起止日期无效');
   const rows: Row[] = [];
-  const warnings: string[] = [];
+  const coverageIssues: NonNullable<Stats['coverageIssues']> = [];
   const projects: Stats['projects'] = {};
   const daily: Stats['daily'] = {};
   const metrics = zero();
@@ -180,8 +184,13 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   const kept = new Set(config.keep);
   const paths = new Set<string>();
   const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
-  const requested = new Set(filter.people);
-  const compact = summary && !config.smart;
+  const requested = resolvePeople(config, [...people.values()], filter.people);
+  const ignored = new Set(config.ignored);
+  const commitRules = config.rules.flatMap((rule, index) => rule.enabled ? [{ rule, index, test: compileRule(rule) }] : []);
+  const smart = config.smart || Object.values(config.overrides).some(x => x.smart);
+  const dailyMetrics: NonNullable<Stats['dailyMetrics']> = {};
+  const activeDays = new Set<string>();
+  const compact = summary && !smart && !commitRules.length;
   const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
   const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
   const sources: Iterable<Row>[] = [];
@@ -199,19 +208,24 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
       continue;
     }
     if (p.error || !p.signature) {
-      warnings.push(
-        `${p.name
-        }：${
-          p.error || '尚未完成首次索引'
-        }${p.last
-          ? `（上次成功 ${new Date(p.last).toLocaleString('zh-CN', { timeZone: config.zone })}）`
-          : ''}`,
-      );
+      const last = p.last ? `（上次成功 ${new Date(p.last).toLocaleString('zh-CN', { timeZone: config.zone })}）` : '';
+      coverageIssues.push({
+        projectId: p.id,
+        projectName: p.name,
+        kind: 'source',
+        reason: (p.error || '尚未完成首次索引') + last,
+      });
     }
     if (!p.signature)
       continue;
-    if (p.start > from)
-      warnings.push(`${p.name}：仅覆盖 ${day(p.start * 1000, config.zone)} 起的提交，请补充索引`);
+    if (p.start > from) {
+      coverageIssues.push({
+        projectId: p.id,
+        projectName: p.name,
+        kind: 'range',
+        reason: `仅覆盖 ${day(p.start * 1000, config.zone)} 起的提交，请补充索引`,
+      });
+    }
     if (p.start >= until)
       continue;
     if (Object.hasOwn(projects, pid))
@@ -220,7 +234,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
     sources.push(readRows(p, pid, primary.ignore));
   }
   // Only participating worktrees with overlapping ownership need primary precedence.
-  const streaming = visit && !config.smart && !linked.size;
+  const streaming = visit && !smart && !linked.size;
   if (!streaming) {
     for (const source of sources) {
       for (const row of source) {
@@ -231,6 +245,8 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
     }
   }
   function* readRows(p: Project, pid: string, rules: string) {
+    const custom = commitRules.filter(({ rule }) => !rule.projects.length || rule.projects.includes(pid));
+    const flags = config.overrides[pid];
     const hashes = selection?.get(pid);
     if (selection && !hashes?.length)
       return;
@@ -265,7 +281,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
       const author = String(name);
       const who = people.get(email)!;
       if (
-        (requested.size && !requested.has(who.name) && !requested.has(email))
+        !requested.has(email)
         || (filter.team && who.team !== filter.team)
       ) {
         continue;
@@ -279,14 +295,24 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
       }
       const merge = !!mer;
       const ts = Number(time);
-      const reason
-        = who.bot && !requested.size
-          ? '自动化提交'
-          : merge && !config.merges
-            ? '合并提交'
-            : !files.length
-                ? '无有效文件'
-                : '';
+      const reasons: string[] = [];
+      if (ignored.has(personId(config, email)))
+        reasons.push('已忽略人员');
+      if (who.bot && !(flags?.includeBots ?? config.includeBots))
+        reasons.push('自动化提交');
+      if (merge && !(flags?.merges ?? config.merges))
+        reasons.push('合并提交');
+      if (!files.length)
+        reasons.push('无有效文件');
+      let matchedRules: number[] | undefined;
+      for (const { rule, test, index } of custom) {
+        if (test(String(title), author, email)) {
+          reasons.push(`规则「${rule.name}」`);
+          matchedRules ??= [];
+          matchedRules.push(index);
+        }
+      }
+      const reason = reasons.join(' · ');
       const date = dateFor(ts);
       let add = 0;
       let del = 0;
@@ -308,6 +334,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
         person: who.name,
         team: who.team,
         reason,
+        matchedRules,
         date,
         add,
         del,
@@ -349,22 +376,31 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
     const m = projects[row.pid];
     m.raw++;
     metrics.raw++;
-    if (row.reason)
-      return;
-    if (!streaming && row.patch && (!summary || config.smart)) {
+    if (!streaming && row.patch && (!summary || smart) && (!row.reason || smart)) {
       const key = patchKey(row);
       row.duplicate = patches.get(key) || '';
       if (!row.duplicate) {
-        patches.set(key, row.hash);
+        if (!row.reason)
+          patches.set(key, row.hash);
       }
-      else if (config.smart && !kept.has(row.hash)) {
-        row.reason = `疑似重复 ${row.duplicate.slice(0, 10)}`;
-        return;
+      else if ((config.overrides[row.pid]?.smart ?? config.smart) && !kept.has(row.hash)) {
+        row.reason = [row.reason, `疑似重复 ${row.duplicate.slice(0, 10)}`].filter(Boolean).join(' · ');
       }
     }
+    if (row.reason)
+      return;
     if (!m.active) {
       metrics.active++;
       m.active = 1;
+    }
+    const dayMetrics = dailyMetrics[row.date] ??= { count: 0, add: 0, del: 0, active: 0 };
+    dayMetrics.count++;
+    dayMetrics.add += row.add;
+    dayMetrics.del += row.del;
+    const key = `${row.date}:${row.pid}`;
+    if (!activeDays.has(key)) {
+      activeDays.add(key);
+      dayMetrics.active++;
     }
     daily[row.date] = (daily[row.date] || 0) + row.add + row.del;
     for (const f of row.files) {
@@ -385,8 +421,10 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   return {
     metrics,
     rows: summary ? [] : rows,
-    warnings,
-    status: !sources.length ? '不可用' : warnings.length ? '部分完整' : '完整',
+    coverageIssues,
+    warnings: coverageIssues.map(item => `${item.projectName}：${item.reason}`),
+    status: !sources.length ? '不可用' : coverageIssues.length ? '部分完整' : '完整',
+    dailyMetrics: Object.fromEntries(Object.entries(dailyMetrics).sort(([a], [b]) => a.localeCompare(b))),
     daily: streaming ? Object.fromEntries(Object.entries(daily).reverse()) : daily,
     projects,
     people: [...people.values()],

@@ -1,19 +1,27 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
+import { DatabaseSync } from 'node:sqlite';
 import { Arch, build, Platform } from 'electron-builder';
 import { buildApplication } from './desktop/build.mjs';
 import { checkArchive } from './desktop/check-package.mjs';
+import { isCurrent, publishBuild, sourceDigest } from './desktop/freshness.mjs';
 import { createIcon } from './desktop/icon.mjs';
-import { mac, outputDir, target } from './desktop/output.mjs';
+import { executable, mac, outputDir, target } from './desktop/output.mjs';
 
-async function distribute(stage, dir) {
-  await buildApplication(dir);
+async function distribute(stage, dir, digest) {
   const require = createRequire(import.meta.url);
+  const webDir = join(stage, 'web');
+  const vite = join(dirname(require.resolve('vite/package.json')), 'bin/vite.js');
+  execFileSync(process.execPath, [vite, 'build', '--outDir', webDir], {
+    cwd: resolve('apps/web'),
+    env: { ...process.env, NODE_ENV: 'production' },
+    stdio: 'inherit',
+  });
+  await buildApplication(dir, { webDir });
   const output = join(stage, 'bundled');
   const signing = process.env.GITPULSE_PLATFORM_SIGN === 'true';
   const platform = mac ? Platform.MAC : Platform.WINDOWS;
@@ -68,35 +76,38 @@ async function distribute(stage, dir) {
   checkArchive(join(root, mac ? 'Contents/Resources' : 'resources', 'app.asar'));
   if (mac && !signing)
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', root], { stdio: 'inherit' });
-  // Publish only a complete build. Keep the previous version available for rollback.
-  const old = `${target}.previous-${Date.now()}`;
-  const exists = existsSync(target);
-  if (exists)
-    await rename(target, old);
-  try {
-    await rename(root, target);
-  }
-  catch (error) {
-    if (exists)
-      await rename(old, target);
-    throw error;
-  }
+  if (sourceDigest() !== digest)
+    throw new Error('构建期间源码已变化，已保留旧版，请重试');
+  await publishBuild({ root, target, stage, digest, automatic: process.argv.includes('--if-needed') });
   process.stdout.write(`GitPulse ${target}\n`);
 }
-if (!existsSync('dist/web/index.html'))
-  throw new Error('请先运行 pnpm build');
-await mkdir(outputDir, { recursive: true });
-const stage = await mkdtemp(join(outputDir, '.desktop-'));
-try {
-  // Keep the generated manifest outside this workspace so builder cannot inherit root dependencies.
-  const temp = await mkdtemp(join(tmpdir(), 'gitpulse-build-'));
+async function packageDesktop() {
+  const digest = sourceDigest();
+  if (process.argv.includes('--if-needed') && isCurrent({ target, executable }, digest))
+    return;
+  const stage = await mkdtemp(join(outputDir, '.desktop-'));
   try {
-    await distribute(stage, join(temp, 'application'));
+    // Prevent builder from inheriting workspace dependencies.
+    const temp = await mkdtemp(join(tmpdir(), 'gitpulse-build-'));
+    try {
+      await distribute(stage, join(temp, 'application'), digest);
+    }
+    finally {
+      await rm(temp, { recursive: true, force: true, maxRetries: 4 });
+    }
   }
   finally {
-    await rm(temp, { recursive: true, force: true, maxRetries: 4 });
+    await rm(stage, { recursive: true, force: true, maxRetries: 4 });
   }
 }
+
+// The OS releases SQLite locks even when the build process is interrupted.
+await mkdir(outputDir, { recursive: true });
+const lock = new DatabaseSync(join(outputDir, '.desktop-build.sqlite'));
+try {
+  lock.exec('PRAGMA busy_timeout=120000; BEGIN EXCLUSIVE');
+  await packageDesktop();
+}
 finally {
-  await rm(stage, { recursive: true, force: true, maxRetries: 4 });
+  lock.close();
 }

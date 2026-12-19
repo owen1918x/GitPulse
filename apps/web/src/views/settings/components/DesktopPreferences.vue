@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useColorMode } from '@vueuse/core';
-import { Monitor } from 'lucide-vue-next';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import { Button, Input, SelectField, Switch } from '@/components/ui';
 import { density, desktop, desktopInfo } from '@/layouts/desktop';
@@ -12,7 +11,12 @@ const theme = useColorMode({ emitAuto: true });
 const { notify } = useApp();
 const shortcut = ref('');
 const busy = ref(false);
-watch(desktopInfo, v => (shortcut.value = v?.shortcut || ''), { immediate: true });
+const shortcutDirty = computed(() => shortcut.value.trim() !== (desktopInfo.value?.shortcut || ''));
+watch(
+  () => desktopInfo.value?.shortcut,
+  v => (shortcut.value = v || ''),
+  { immediate: true },
+);
 async function configure(quitOnClose: boolean, keys: string) {
   if (!desktop?.configure || busy.value)
     return;
@@ -33,7 +37,10 @@ async function configure(quitOnClose: boolean, keys: string) {
 
 <template>
   <section class="panel stack">
-    <h2><Monitor class="symbol" />桌面与外观</h2>
+    <div class="section-title">
+      <h2>桌面与外观</h2>
+      <small>仅在本机生效</small>
+    </div>
     <label class="setting">外观<SelectField
       v-model="theme"
       aria-label="外观"
@@ -57,22 +64,34 @@ async function configure(quitOnClose: boolean, keys: string) {
         :model-value="desktopInfo.quitOnClose"
         @update:model-value="configure($event, desktopInfo.shortcut)"
       /></label>
-      <label class="setting">快速记录快捷键<Input
-        v-model="shortcut"
-        class="grow"
-        placeholder="留空禁用"
-        aria-label="快速记录快捷键"
-      /></label>
-      <small>例如 Ctrl+Shift+N。清空后应用可禁用全局快捷键。</small>
-      <Button
-        variant="outline"
-        :disabled="busy || shortcut === desktopInfo.shortcut"
-        @click="configure(desktopInfo.quitOnClose, shortcut)"
-      >
-        应用快捷键
-      </Button>
+      <div class="setting">
+        <label for="shortcut">快速记录快捷键<small>示例 Ctrl+Shift+N，留空并应用即可禁用。</small></label>
+        <div class="shortcut">
+          <Input
+            id="shortcut"
+            v-model="shortcut"
+            :disabled="busy"
+            placeholder="留空禁用"
+            aria-label="快速记录快捷键"
+            @keydown.enter.prevent="
+              shortcutDirty
+                && configure(desktopInfo.quitOnClose, shortcut)
+            "
+          />
+          <Button
+            variant="outline"
+            :disabled="busy || !shortcutDirty"
+            @click="configure(desktopInfo.quitOnClose, shortcut)"
+          >
+            应用快捷键
+          </Button>
+        </div>
+      </div>
     </template>
-    <small>桌面与外观设置单独保存，仅在本机生效。</small>
-    <SystemHealth v-if="desktop?.health" :shortcut-dirty="busy || shortcut !== desktopInfo?.shortcut" />
+
+    <SystemHealth
+      v-if="desktop?.health"
+      :shortcut-dirty="busy || shortcutDirty"
+    />
   </section>
 </template>

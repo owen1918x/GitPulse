@@ -9,6 +9,7 @@ import {
   Undo2,
 } from 'lucide-vue-next';
 import { Button } from '@/components/ui';
+import { moveCategoryFocus } from '@/components/ui/categoryFocus';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
 import { usePreferences } from '@/views/settings/composables/usePreferences';
 
@@ -18,9 +19,9 @@ const { state, tabs, tab, busy, save, dirty, discard } = usePreferences();
 </script>
 
 <template>
-  <div class="page-head">
+  <div class="page-head preference-head">
     <h1>{{ title }}</h1>
-    <div class="toolbar">
+    <div class="toolbar preference-actions">
       <slot name="actions" />
       <template v-if="dirty">
         <small role="status">有未保存的更改</small>
@@ -38,7 +39,13 @@ const { state, tabs, tab, busy, save, dirty, discard } = usePreferences();
     </div>
   </div>
   <div class="preference-layout" :class="{ vertical: title === '系统设置' }">
-    <div v-if="title === '系统设置'" role="group" class="categories" aria-label="设置分组">
+    <div
+      v-if="title === '系统设置'"
+      role="group"
+      class="categories"
+      aria-label="设置分组"
+      @keydown="moveCategoryFocus"
+    >
       <Button
         v-for="(item, index) in tabs"
         :key="item"
@@ -50,7 +57,12 @@ const { state, tabs, tab, busy, save, dirty, discard } = usePreferences();
       </Button>
     </div>
     <div class="content">
-      <SelectionRail v-if="title !== '系统设置'" class="tab-strip" :aria-label="title">
+      <SelectionRail
+        v-if="title !== '系统设置'"
+        class="tab-strip"
+        :aria-label="title"
+        @keydown="moveCategoryFocus"
+      >
         <Button
           v-for="item in tabs"
           :key="item"

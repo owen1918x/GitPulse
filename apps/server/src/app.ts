@@ -1,7 +1,7 @@
 import type { Desktop } from './config/context';
 import { resolve } from 'node:path';
 import { Store } from '@gitpulse/database';
-import { day } from '@gitpulse/shared';
+import { day, defaultPeople } from '@gitpulse/shared';
 import fastify from 'fastify';
 import { schedule } from 'node-cron';
 import { registerAI } from './modules/ai/ai.route';
@@ -57,7 +57,7 @@ export async function buildApplication(
           from: today(),
           to: today(),
           ids: [],
-          people: store.config.me ? [store.config.me] : [],
+          people: defaultPeople(store.config),
           team: '',
           group: '',
           tag: '',

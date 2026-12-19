@@ -61,7 +61,8 @@ beforeEach(() => {
   clock('2026-12-14T08:00');
   store = new Store(mkdtempSync(join(tmpdir(), 'gitpulse-jobs-')));
   jobs = new Jobs(store, {} as Vault);
-  configure({ zone: 'UTC', time: '18:30', auto: true });
+  configure({ zone: 'UTC', time: '18:30', auto: true, meId: 'me@test', me: '本人' });
+  store.db.exec('insert into commits values (\'one\',\'old\',1,\'本人\',\'me@test\',\'旧提交\',0,\'[]\',\'\',1)');
   vi.mocked(sync).mockReset().mockResolvedValue();
   vi.mocked(summarize).mockReset().mockResolvedValue('模型摘要');
   vi.stubGlobal(
@@ -160,7 +161,7 @@ it('默认无项目不生成虚假零数据，无提交跳过，记录模式保�
   expect(store.logs.some(x => x.type === '跳过')).toBe(true);
   expect(store.reports).toHaveLength(0);
   note('2026-12-16');
-  configure({ empty: '工作记录' });
+  configure({ empty: '工作记录', me: '本人' });
   clock('2026-12-16T20:00');
   await jobs.tick();
   expect(store.reports[0].body).toContain('评审 2026-12-16');
@@ -225,6 +226,7 @@ it('取消生成不重试，不中断其他调用共享的同步', async () => {
 it('周报保留已确认日报，仅对未覆盖的记录调用 AI', async () => {
   note('2026-12-14');
   note('2026-12-15');
+  configure({ meId: '', me: '' });
   const { stats } = await import('@gitpulse/git-engine');
   const r = createReport(store, stats(store, filter), filter, '日报', '提交');
   store.put('report', r.id, { ...r, state: '已确认', manual: '额外事项' });
@@ -232,4 +234,53 @@ it('周报保留已确认日报，仅对未覆盖的记录调用 AI', async () =
   expect(week?.body).toContain('额外事项');
   expect(week?.body).toContain('模型摘要');
   expect(vi.mocked(summarize).mock.calls[0][4].map(n => n.date)).toEqual(['2026-12-15']);
+});
+
+it('多个计划独立触发，超范围只生成本地报告，移除项目后暂停', async () => {
+  project('p');
+  const plans = ['甲', '乙'].map((name, i) => ({ name, id: `df70dbbf-3e07-4cac-a035-41092910311${i}`, enabled: true, weekdays: true, template: store.config.template, time: '18:30', ids: ['p'], people: [], group: '', tag: '', team: '', ai: !i, issue: '' }));
+  configure({ auto: false, plans, empty: '草稿' });
+  clock('2026-12-14T19:00');
+  await jobs.tick();
+  await jobs.tick();
+  expect(store.reports.map(r => r.title)).toEqual(['乙 · 2026-12-14', '甲 · 2026-12-14']);
+  expect(summarize).not.toHaveBeenCalled();
+  expect(store.config.plans[0].issue).toContain('授权');
+  store.remove('project', 'p');
+  clock('2026-12-15T19:00');
+  await jobs.tick();
+  expect(store.config.plans.every(p => !p.enabled)).toBe(true);
+  expect(store.reports).toHaveLength(2);
+});
+
+it('未标记本人时团队日报不自动带入私人记录', async () => {
+  project('a');
+  note('2026-12-14');
+  configure({ empty: '工作记录', meId: '', me: '' });
+  clock('2026-12-14T20:00');
+  await jobs.tick();
+  expect(store.reports).toHaveLength(0);
+});
+
+it.each([{ meId: '', me: '' }, { meId: 'gone@test' }, { ignored: ['me@test'] }])('本人身份失效时暂停日报，不生成含私人记录的草稿 %j', async (patch) => {
+  project('one');
+  note('2026-12-14');
+  configure({ ...patch, autoAI: true, empty: '草稿' });
+  clock('2026-12-14T20:00');
+  await jobs.tick();
+  expect(store.config.auto).toBe(false);
+  expect(store.config.autoAI).toBe(false);
+  expect(store.reports).toHaveLength(0);
+  expect(summarize).not.toHaveBeenCalled();
+  expect(store.logs.some(x => x.type === '计划异常')).toBe(true);
+});
+
+it('主项目停用时关联副本不进入同步队列，显式指定副本也不绕过停用', async () => {
+  project('main');
+  project('copy');
+  for (const p of store.projects)
+    store.put('project', p.id, { ...p, enabled: p.id === 'copy', link: p.id === 'copy' ? 'main' : '' });
+  await jobs.synchronize();
+  await jobs.synchronize(['copy']);
+  expect(sync).not.toHaveBeenCalled();
 });

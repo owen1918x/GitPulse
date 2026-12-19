@@ -1,5 +1,6 @@
 export * from './config';
 export * from './dates';
+export * from './people';
 export * from './project';
 export * from './state';
 export * from './statistics';

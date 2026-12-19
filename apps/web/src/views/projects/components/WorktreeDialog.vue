@@ -45,9 +45,11 @@ defineExpose({ inspect });
     @close="work = undefined"
   >
     <pre>{{ content || '工作区干净' }}</pre>
-    <Button v-if="content" variant="default" @click="toNote">
-      加入工作记录
-    </Button>
+    <template v-if="content" #footer>
+      <Button variant="default" @click="toNote">
+        加入工作记录
+      </Button>
+    </template>
   </ProjectDialog>
 </template>
 
@@ -56,7 +58,6 @@ defineExpose({ inspect });
 <style scoped>
 pre {
   white-space: pre-wrap;
-  max-height: 55vh;
-  overflow: auto;
+  overflow-wrap: anywhere;
 }
 </style>

@@ -6,6 +6,11 @@ test('快捷操作支持键盘筛选、切换页面与退出', async ({ page }) 
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: '搜索页面与操作' });
   await expect(input).toBeFocused();
+  await page.getByRole('dialog').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
+  const position = await input.boundingBox();
+  await input.fill('不匹配任何命令的测试关键词');
+  await expect(page.getByText('没有匹配的页面或操作')).toBeVisible();
+  expect((await input.boundingBox())?.y).toBe(position?.y);
   await input.fill('工作');
   await input.press('ArrowDown');
   await input.press('Enter');

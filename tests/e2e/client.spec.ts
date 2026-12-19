@@ -32,3 +32,23 @@ test('桌面布局记忆、紧凑模式和快捷窗口', async ({ page }) => {
   await page.getByRole('button', { name: '收起', exact: true }).click();
   await expect(page.locator('.tray-panel')).toBeHidden();
 });
+test('浅色与深色的侧栏命令和扫描弹窗', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/projects');
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
+    await page.getByTitle('快捷操作', { exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('combobox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    const add = page.getByRole('button', { name: '添加项目', exact: true }).first();
+    await add.click();
+    await expect(dialog).toHaveAccessibleName('扫描本地仓库');
+    await expect(dialog.getByRole('button', { name: '开始扫描' })).toBeInViewport();
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(add).toBeFocused();
+  }
+});

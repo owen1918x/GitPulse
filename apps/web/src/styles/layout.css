@@ -59,9 +59,15 @@
   gap: 5px;
 }
 .warning {
-  color: light-dark(#905314, #f9c572);
-  background: light-dark(#fff6df, #372b17);
-  padding: 11px 15px;
-  border-radius: 9px;
+  color: var(--sub);
+  border-inline-start: 2px solid var(--caution);
+  padding: 2px 0 2px 11px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
   font-size: 13px;
+}
+.warning summary {
+  color: var(--caution);
+  cursor: pointer;
+  font-weight: 500;
 }

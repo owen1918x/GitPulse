@@ -2,7 +2,7 @@ import type { VariantProps } from 'class-variance-authority';
 import { cva } from 'class-variance-authority';
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors focus-visible:ring-2 disabled:pointer-events-none',
+  'inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors disabled:pointer-events-none',
   {
     variants: {
       variant: {

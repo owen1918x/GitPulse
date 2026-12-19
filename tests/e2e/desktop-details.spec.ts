@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
 
+test('首次打开根路径显示工作台标题', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle('工作台 · GitPulse');
+});
+
 test('折叠详情后从时间线切回日历会显示月历', async ({ page }) => {
   await page.goto('/notes');
   await page.getByTitle('切换详情面板').click();
@@ -13,6 +18,7 @@ test('长邮箱和团队名称不撑高人员行', async ({ page }) => {
   const person = { name: '小王', email: 'developer-with-long-name@example.test', author: '王', team: '开发团队'.repeat(10), bot: false };
   await page.route('**/api/stats', route => route.fulfill({ json: { people: [person] } }));
   await page.goto('/people');
+  await page.getByRole('button', { name: '全部人员', exact: true }).click();
   const row = page.locator('tbody tr').filter({ hasText: person.email });
   await expect(row).toBeVisible();
   const height = await row.evaluate(node => (node as HTMLElement).offsetHeight);

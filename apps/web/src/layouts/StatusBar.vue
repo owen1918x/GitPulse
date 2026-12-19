@@ -1,46 +1,17 @@
 <script setup lang="ts">
-import { useNow } from '@vueuse/core';
 import { FolderGit2, HardDrive, Keyboard, RefreshCw } from 'lucide-vue-next';
-import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import { useDiscovery } from '@/stores/discovery';
 import { desktopInfo, openQuick } from './desktop';
 
-const { state, post, refresh, notify } = useApp();
+import { useSyncStatus } from './useSyncStatus';
+
+const { state, notify } = useApp();
 const discovery = useDiscovery();
-const now = useNow({ interval: 30000 });
-const submitting = ref(false);
-const syncing = computed(
-  () => submitting.value || state.tasks.some(t => /^(?:同步|重建) /.test(t.name) && !t.paused),
-);
-const latest = computed(() => {
-  if (syncing.value)
-    return '同步中…';
-  const time = Math.max(0, ...state.projects.filter(p => p.enabled).map(p => p.last));
-  if (!time)
-    return '同步数据';
-  const m = Math.floor((now.value.getTime() - time) / 60000);
-  return m < 1
-    ? '刚刚同步'
-    : m < 60
-      ? `${m} 分钟前同步`
-      : m < 1440
-        ? `${Math.floor(m / 60)} 小时前同步`
-        : `${Math.floor(m / 1440)} 天前同步`;
-});
-async function sync() {
-  if (syncing.value)
-    return;
-  submitting.value = true;
-  try {
-    await post('/sync');
-    void discovery.check();
-    await refresh();
+const { failed, syncing, syncStatus, sync, enabled } = useSyncStatus('status');
+async function synchronize() {
+  if (await sync(() => void discovery.check()))
     notify('已提交同步请求，可在任务中心查看');
-  }
-  finally {
-    submitting.value = false;
-  }
 }
 </script>
 
@@ -49,20 +20,22 @@ async function sync() {
     <span><i />本地运行</span><RouterLink to="/projects"><FolderGit2 />{{ state.projects.length }} 个项目</RouterLink>
     <button
       title="同步 Git 数据"
-      :disabled="syncing || !state.projects.some(p => p.enabled)"
-      @click="sync"
+      :class="{ danger: failed && !syncing }"
+      :disabled="syncing || !enabled.length"
+      @click="synchronize"
     >
-      <RefreshCw :class="{ spin: syncing }" />{{ latest }}
+      <RefreshCw :class="{ spin: syncing }" />{{ syncStatus }}
     </button>
     <RouterLink v-if="state.tasks.length" to="/tasks">{{ state.tasks.length }} 项任务</RouterLink>
-    <div class="grow" /><RouterLink v-if="state.config.provider" to="/ai">AI 已配置</RouterLink>
-    <button @click="openQuick">
+    <div class="grow" />
+    <RouterLink v-if="state.config.provider" to="/ai">AI 已配置</RouterLink>
+    <button class="record" @click="openQuick">
       <Keyboard />快速记录
-      {{
-        desktopInfo?.shortcut
+      <kbd v-if="desktopInfo?.shortcut">{{
+        desktopInfo.shortcut
           .replace('CommandOrControl', desktopInfo.platform === 'darwin' ? '⌘' : 'Ctrl')
           .replaceAll('+', ' + ')
-      }}
+      }}</kbd>
     </button>
     <span><HardDrive />本地存储</span>
   </footer>
@@ -81,6 +54,7 @@ async function sync() {
   padding: 0 6px;
   color: var(--sub);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .status :is(button, a, span) {
   font-size: 11px;
@@ -98,7 +72,21 @@ async function sync() {
 .status :is(button, a, span) + :is(button, a, span) {
   border-left: 1px solid var(--line);
 }
+.status .danger {
+  color: var(--danger);
+}
+.status :is(button, a) {
+  height: 100%;
+  outline-offset: -2px;
+}
+.record kbd {
+  font: inherit;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .status :is(button, a):hover {
+  background: var(--soft);
   color: var(--blue);
 }
 svg {
@@ -110,6 +98,15 @@ i {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+}
+@media (max-width: 1000px) {
+  .status :is(button, a, span) {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .record kbd {
+    display: none;
+  }
 }
 @media (max-width: 800px) {
   .status {

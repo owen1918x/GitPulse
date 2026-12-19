@@ -199,3 +199,23 @@ html[data-density='compact'] .settings :deep(.preferences-body .panel) {
     overflow: visible;
   }
 }
+
+.settings :deep(.preference-head) {
+  gap: 8px;
+}
+.settings :deep(.preference-actions) {
+  margin-left: auto;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.settings :deep(.preference-actions small) {
+  color: var(--sub);
+}
+@media (max-width: 840px) {
+  .settings :deep(.preference-actions) {
+    gap: 5px;
+  }
+  .settings :deep(.preference-actions button) {
+    padding-inline: 8px;
+  }
+}

@@ -30,6 +30,7 @@ it('隔离系统操作异常，不向请求方回传敏感上下文', async () =
 it('异常后台消息无法触发系统操作或传入任务列表', async () => {
   const sent: unknown[] = [];
   const client = channel(business, platform, msg => sent.push(msg), {
+    directory: () => {},
     pick: () => '',
     isEnabled: () => true,
     startup: () => {},

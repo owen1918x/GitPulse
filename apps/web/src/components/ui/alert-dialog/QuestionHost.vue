@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { TriangleAlert } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import {
@@ -62,7 +63,10 @@ function submit() {
   <template v-if="question">
     <AlertDialog v-if="question.initial === undefined" :open="open" @update:open="close">
       <AlertDialogContent class="question" @close-auto-focus="restore">
-        <AlertDialogTitle>{{ question.title }}</AlertDialogTitle>
+        <AlertDialogTitle class="question-title">
+          <TriangleAlert v-if="question.destructive" :size="19" class="danger" aria-hidden="true" />
+          {{ question.title }}
+        </AlertDialogTitle>
         <AlertDialogDescription class="description">
           {{ question.message }}
         </AlertDialogDescription>
@@ -78,7 +82,7 @@ function submit() {
     </AlertDialog>
     <Dialog v-else :open="open" @update:open="close">
       <DialogContent class="question" :show-close="false" @close-auto-focus="restore">
-        <DialogTitle class="text-lg">
+        <DialogTitle class="question-title">
           {{ question.title }}
         </DialogTitle>
         <DialogDescription class="sr-only">
@@ -112,19 +116,31 @@ function submit() {
 
 <style scoped>
 :global(.question) {
-  width: min(424px, calc(100vw - 32px));
-  max-height: 90dvh;
-  overflow: auto;
-  padding: 22px;
-  gap: 12px;
-  border-radius: 12px;
+  --dialog-inset: 22px;
+  width: min(432px, calc(100vw - 32px));
+  padding: 0;
+  gap: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.question-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  padding: 21px var(--dialog-inset) 0;
 }
 .description {
   white-space: pre-line;
   overflow-wrap: anywhere;
+  text-wrap: balance;
+  color: var(--sub);
   font-size: 14px;
   line-height: 1.7;
-  margin: 0 0 8px;
+  padding: 0 var(--dialog-inset);
+  margin: 10px 0 21px;
+  max-height: 45dvh;
+  overflow: auto;
 }
 .destructive.primary {
   background: #bc3934;
@@ -137,9 +153,10 @@ function submit() {
 label {
   display: grid;
   gap: 7px;
+  padding: 14px var(--dialog-inset) 0;
 }
 #template-name-error {
   min-height: 25px;
-  padding-top: 3px;
+  padding: 3px var(--dialog-inset) 7px;
 }
 </style>

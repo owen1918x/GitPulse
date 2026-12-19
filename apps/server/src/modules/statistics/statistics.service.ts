@@ -34,8 +34,8 @@ export function queryStatistics(store: Store, query: StatisticsQuery): Result {
       return structuredClone({ ...cached.result, rows: cached.result.rows.slice(start, start + limit) });
   }
   recent.delete(db);
-  const result = (!query.search && !query.dimension
-    ? rollup(store, filter, { offset, capacity: limit * 2 })
+  const result = (!query.search && !query.dimension && !query.sort && !query.excluded
+    ? rollup(store, filter, { offset, capacity: limit * 2, validOnly: query.excluded === false })
     : undefined) ?? page(store, query, limit * 2);
   const after = store.changeToken;
   if (prior?.data_version === after?.data_version && result.rows.reduce((n, row) => n + row.files.length, 0) <= 8192 && JSON.stringify(result).length <= 512 * 1024)
@@ -61,14 +61,25 @@ function page(store: Store, query: StatisticsQuery, capacity: number, cutoff?: s
   const result = visitStats(store, filter, (row) => {
     match = !dimension;
     classifyRow(row, add);
+    if (query.excluded !== undefined && !!row.reason !== query.excluded)
+      return false;
+    if ((query.sort === 'add' || query.sort === 'del') && !row[query.sort])
+      return false;
     if (!match || (search && ![row.pid, row.hash, row.person, row.date, row.subject, row.reason, ...row.files.map(f => f.path)].some(s => s.toLowerCase().includes(search))))
       return false;
     total++;
-    if (total <= offset || rows.length >= capacity)
+    if (!query.sort && (total <= offset || rows.length >= capacity))
       return false;
     rows.push(row);
     return true;
   }, cutoff);
+  if (query.sort) {
+    const sort = query.sort;
+    const value = (r: Row) => sort === 'total' ? r.add + r.del : r[sort];
+    rows.sort((a, b) => value(b) - value(a));
+    rows.splice(0, offset);
+    rows.length = Math.min(rows.length, capacity);
+  }
   topFiles(dimensions);
   return { ...result, rows, total, dimensions };
 }

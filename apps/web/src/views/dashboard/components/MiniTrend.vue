@@ -6,31 +6,27 @@ import { useChart } from '@/components/charts/useChart';
 const props = defineProps<{ values: number[], color: string }>();
 const target = ref<HTMLDivElement>();
 const motion = usePreferredReducedMotion();
+let first = true;
 let visible = false;
 const { draw, dispose } = useChart(target, (Chart, container) => {
   const color = getComputedStyle(document.documentElement).getPropertyValue(props.color).trim();
-  const chart = new Chart({ container, autoFit: true, inset: 0, margin: 0, padding: 2 });
+  const chart = new Chart({ container, autoFit: false, width: container.clientWidth, height: container.clientHeight, inset: 0, margin: 0, padding: 2 });
   chart.axis(false).legend(false).interaction('tooltip', false);
-  if (motion.value === 'reduce')
+  if (!first || motion.value === 'reduce')
     chart.animate(false);
   else chart.animate({ enter: { duration: 320 } });
+  first = false;
   chart.data(props.values.map((value, index) => ({ index, value })));
   chart.scale('y', { domain: [0, Math.max(1, ...props.values)] });
-  chart
-    .area()
-    .encode('x', 'index')
-    .encode('y', 'value')
-    .style('fill', color)
-    .style('fillOpacity', 0.1);
   chart
     .line()
     .encode('x', 'index')
     .encode('y', 'value')
     .style('stroke', color)
-    .style('lineWidth', 1.8);
+    .style('lineWidth', 1.6);
   return chart;
 }, () => visible);
-// The metrics container hides sparklines on narrow layouts. G2 handles positive resizes itself.
+// The metrics container hides sparklines on narrow layouts. useChart redraws after the width settles.
 useResizeObserver(target, ([entry]) => {
   const { width, height } = entry.contentRect;
   const next = width > 0 && height > 0;

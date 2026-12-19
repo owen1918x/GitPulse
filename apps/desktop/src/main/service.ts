@@ -1,14 +1,53 @@
 import type { Business, Job, Platform, RequestData } from './service-contract';
 import { Buffer } from 'node:buffer';
+import { unwatchFile, watchFile } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
 import { app, utilityProcess } from 'electron';
 import { recordHealth } from './health';
 import { desktop } from './platform';
+import { reloadable } from './reloadable';
 import { business, channel, platform, taskFrame } from './service-contract';
 
 export type Service = ReturnType<typeof launchService>;
 export function launchService(port: number, onCrash: () => void) {
+  const jobs = {
+    tasks: new Map<string, Job>(),
+    listeners: new Set<() => void>(),
+  };
+  const start = () => startWorker(port, onCrash, jobs);
+  if (app.isPackaged || !process.env.GITPULSE_DEV_PORT)
+    return start();
+
+  const signal = join(app.getAppPath(), 'service.reload');
+  const service = reloadable(start);
+  watchFile(signal, { interval: 200, persistent: false }, (current) => {
+    if (current.nlink) {
+      void service.restart().then(
+        () => process.stdout.write('[desktop] 后台服务已重启\n'),
+        () => process.stderr.write('[desktop] 后台重启失败，修复后请再次保存\n'),
+      );
+    }
+  });
+  return {
+    jobs,
+    get ready() { return service.ready; },
+    synchronize: () => service.run(worker => worker.synchronize()),
+    generate: () => service.run(worker => worker.generate()),
+    prepareUpdate: () => service.run(worker => worker.prepareUpdate()),
+    request: (input: RequestData) => service.run(worker => worker.request(input)),
+    terminate: () => {
+      unwatchFile(signal);
+      return service.close(true);
+    },
+    close: () => {
+      unwatchFile(signal);
+      return service.close();
+    },
+  };
+}
+
+function startWorker(port: number, onCrash: () => void, jobs: { tasks: Map<string, Job>, listeners: Set<() => void> }) {
   const root = app.getAppPath();
   const worker = utilityProcess.fork(join(root, 'service-worker.mjs'), [String(port)], {
     serviceName: 'GitPulse service',
@@ -20,6 +59,7 @@ export function launchService(port: number, onCrash: () => void) {
     await exited;
   }
   const rpc = channel<Business, Platform>(business, platform, msg => worker.postMessage(msg), {
+    directory: desktop.directory,
     pick: desktop.pick,
     isEnabled: desktop.isEnabled,
     startup(enabled) {
@@ -31,10 +71,6 @@ export function launchService(port: number, onCrash: () => void) {
     encrypt: value => Uint8Array.from(desktop.codec.encryptString(value)),
     decrypt: value => desktop.codec.decryptString(Buffer.from(value)),
   });
-  const jobs = {
-    tasks: new Map<string, Job>(),
-    listeners: new Set<() => void>(),
-  };
   let stopping = false;
   let started = false;
   let failed = false;
@@ -62,8 +98,7 @@ export function launchService(port: number, onCrash: () => void) {
     fail();
     rpc.close();
   });
-  // Let the renderer load while the worker initializes. Only dispatch business
-  // calls after the worker has acknowledged the ready handshake.
+  // Dispatch business calls only after the worker acknowledges the ready handshake.
   const ready = rpc.call('ready', undefined).then((pid) => {
     if (!pid || pid === process.pid || pid !== worker.pid || failed)
       throw new Error('后台服务启动失败');

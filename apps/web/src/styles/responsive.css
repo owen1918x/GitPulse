@@ -1,17 +1,59 @@
 .narrow {
   --rail: 66px;
 }
-.narrow :is(nav span, nav i, .profile div, .account .icon) {
-  display: none;
-}
-.narrow :is(nav a, .account) {
-  justify-content: center;
-  padding-inline: 0;
-}
-.narrow .group-label {
-  font-size: 0;
-  margin: 20px 5px;
-  border-top: 1px solid var(--line);
+/* Keep icon anchors and group heights stable while the rail clips labels. */
+@media (min-width: 801px) {
+  .sidebar nav {
+    overflow-x: hidden;
+  }
+  .sidebar nav a {
+    overflow: hidden;
+  }
+  .sidebar nav a svg,
+  .sidebar .avatar {
+    flex: none;
+  }
+  .sidebar .group-label {
+    white-space: nowrap;
+    line-height: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .sidebar .command-trigger {
+    max-width: none;
+    width: calc(var(--custom-rail, 216px) - 25px);
+    height: var(--control);
+    animation: appear 100ms 90ms backwards;
+  }
+  .narrow .sidebar::before {
+    content: '';
+    flex: none;
+    height: calc(var(--control) + 12px);
+  }
+  .sidebar :is(nav a span, nav i, .profile div, .account .icon, .group-label) {
+    transition:
+      opacity 110ms 85ms,
+      visibility 0s 85ms;
+  }
+  .narrow .sidebar :is(nav a span, nav i, .profile div, .account .icon, .group-label) {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s, 80ms;
+    transition-duration: 80ms, 0s;
+  }
+  .narrow .sidebar .account {
+    gap: 0;
+  }
+  .narrow .sidebar .profile {
+    overflow: visible;
+  }
+  .sidebar .account {
+    padding-inline: 4px;
+  }
+  .sidebar nav a:not(.frequent) {
+    padding-inline: 12px;
+  }
 }
 @media (max-width: 1100px) {
   .shell {

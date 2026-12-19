@@ -1,0 +1,134 @@
+.system .preferences-body {
+  --setting-pad: 10px;
+  padding-inline: max(var(--page-x), calc((100% - 790px) / 2));
+  overflow-wrap: anywhere;
+}
+:root[data-density='compact'] .system .preferences-body {
+  --setting-pad: 6px;
+}
+.system.settings :deep(.preferences-body .panel) {
+  gap: 0;
+  padding-bottom: 22px;
+}
+.system.settings :deep(.preferences-body .panel + .panel) {
+  padding-top: 23px;
+}
+.system :deep(.section-title) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+}
+.system :deep(.panel > .section-title),
+.system :deep(.panel > h2),
+.system :deep(.panel > .toolbar) {
+  padding: 0 0 9px;
+}
+.system :deep(.panel h2) {
+  font-size: 15px;
+  font-weight: 600;
+}
+.system :deep(.panel small),
+.system :deep(.panel p.muted) {
+  display: block;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--sub);
+}
+.system :deep(.panel > p.muted) {
+  padding: 0;
+  background: transparent;
+}
+.system :deep(.panel > .setting),
+.system :deep(.panel > label:has(> [role='switch'])),
+.system :deep(.panel > .row) {
+  flex-direction: row;
+  justify-content: space-between;
+  min-height: calc(32px + 2 * var(--setting-pad));
+  padding-block: var(--setting-pad);
+  gap: 12px;
+  font-size: 13.5px;
+}
+.system :deep(.panel > .setting + .setting),
+.system :deep(.panel > .row) {
+  border-top: 1px solid var(--hairline);
+}
+.system :deep(.panel > .setting + small) {
+  margin-top: 2px;
+}
+.system :deep(.panel > .setting [role='combobox']),
+.system :deep(.shortcut) {
+  width: min(254px, 100%);
+}
+.system :deep(.shortcut) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.system :deep(.shortcut input) {
+  flex: 1;
+}
+.system :deep(.panel > .setting small),
+.system :deep(.row p) {
+  margin: 3px 0 0;
+}
+.system :deep(.panel > .row) {
+  gap: 22px;
+  padding-block: 18px;
+}
+.system :deep(.setting-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--blue);
+  min-height: 28px;
+}
+.system :deep(.setting-link:hover) {
+  text-decoration: underline;
+}
+.system :deep(.panel > textarea) {
+  margin-top: 0;
+}
+.system :deep(.panel > small + .toolbar),
+.system :deep(.copies) {
+  margin-top: 12px;
+}
+.system :deep(.preview) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+  padding: 12px 16px;
+  background: var(--side);
+  border-inline-start: 2px solid var(--blue);
+  font-size: 13px;
+}
+.system :deep(.preview pre) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+.system :deep(.preview .toolbar) {
+  justify-content: flex-end;
+}
+.system :deep(.preview p) {
+  margin: 0;
+}
+.system :deep(.panel .health) {
+  padding-top: var(--setting-pad);
+  margin-top: var(--setting-pad);
+}
+.system :deep(.panel > .setting:has(+ textarea)) {
+  padding-bottom: 6px;
+}
+@media (max-width: 620px) {
+  .system :deep(.panel > .setting [role='combobox']) {
+    width: min(52%, 230px);
+  }
+  .system :deep(.panel > .row) {
+    gap: 10px;
+  }
+}

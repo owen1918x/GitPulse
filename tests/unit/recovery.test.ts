@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '@gitpulse/database';
+import { needsAttention } from '@gitpulse/shared';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildApplication } from '../../apps/server/src/app';
 import { Jobs } from '../../apps/server/src/modules/tasks/jobs';
@@ -112,6 +113,7 @@ it('未确认的 Slack 发送保留去重记录，重启及恢复备份后均不
     expect(store.get('report', id)).toEqual({ id, delivery: '结果待核实', details: ['保留明细'] });
     expect(store.get('sent', 'fingerprint')).toBe(id);
     expect(store.logs.filter(log => log.type === 'Slack')).toHaveLength(1);
+    expect(store.logs.filter(needsAttention)).toContainEqual(expect.objectContaining({ type: 'Slack' }));
     expect(fetch).not.toHaveBeenCalled();
   }
   finally {

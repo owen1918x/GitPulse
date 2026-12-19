@@ -1,10 +1,38 @@
 <script setup lang="ts">
 import type { Metrics } from '@gitpulse/shared';
 
+import { computed } from 'vue';
+import { useApp } from '@/client';
 import { formatCount as fmt } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
+import { peopleLabel } from './useFilterOptions';
 
-const { analysis, prev, known, metrics, range, selected, compare, scroll } = useStatistics();
+const { analysis, prev, enabled, isFetching, known, stats, metrics, range, selected, compare, showDetail } = useStatistics();
+
+const { state, filter } = useApp();
+const recentSync = computed(() => state.projects
+  .filter(p => p.enabled && p.last > 0 && Object.hasOwn(stats.value.projects, p.link || p.id))
+  .sort((a, b) => b.last - a.last)
+  .slice(0, 3));
+const scopeDescription = computed(() => [
+  `${filter.from} 至 ${filter.to}`,
+  state.config.zone,
+  peopleLabel(filter.people, state.config, stats.value.people),
+  filter.team && `团队 ${filter.team}`,
+  filter.ids.length ? filter.ids.map(id => state.projects.find(p => p.id === id)?.name ?? '失效项目').join('、') : '全部项目',
+  filter.group && `分组 ${filter.group}`,
+  filter.tag && `标签 ${filter.tag}`,
+  `${Object.keys(stats.value.projects).length} 个可用项目`,
+].filter(Boolean).join(' · '));
+const comparisonHint = computed(() => {
+  if (enabled.value && !isFetching.value && !known.value)
+    return '当前统计不可用，暂不对比';
+  if (stats.value.status === '部分完整' || prev.data.value?.status === '部分完整')
+    return '统计范围不完整，暂不对比';
+  if (prev.error.value || prev.data.value?.status === '不可用')
+    return '对比数据不可用';
+  return '';
+});
 
 const cards = [
   ['有效提交', 'count', ''],
@@ -18,7 +46,7 @@ function value(m: Metrics, k: keyof Metrics | 'total') {
 }
 function change(k: keyof Metrics | 'total') {
   const s = prev.data.value;
-  if (!known.value || !s || s.status === '不可用')
+  if (!known.value || !s || comparisonHint.value || isFetching.value)
     return '—';
   const n = value(metrics.value, k);
   const old = value(s.metrics, k);
@@ -38,23 +66,72 @@ function change(k: keyof Metrics | 'total') {
       class="metric"
       :class="k"
       :title="`${range.join(' ~ ')} · ${change(k)}`"
-      @click="scroll"
+      @click="showDetail({ title: `${label}明细`, sort: k === 'count' || k === 'active' ? undefined : k, active: k === 'active' })"
     >
-      <span>{{ label }}</span><b :key="value(metrics, k)">{{
+      <span>{{ label }}</span><b>{{
         known ? prefix + fmt(value(metrics, k)) : '—'
-      }}</b><small>{{ selected === '今日' && !compare ? '较昨日' : '较上期' }}
+      }}</b><small>{{ selected === '今日' && !compare ? '较昨日' : compare ? '较对比区间' : '较上期' }}
         <span>{{ change(k) }}</span></small>
     </button>
   </section>
-  <div v-if="analysis" class="toolbar muted small">
-    原始提交 {{ known ? metrics.raw : '—' }} · 净增行数
-    {{ known ? metrics.add - metrics.del : '—' }} · 变更文件 {{ known ? metrics.files : '—' }} ·
-    累计文件变更 {{ known ? metrics.touches : '—' }} <span class="grow" />对比
-    {{ range.join(' ~ ') }}
+  <div v-if="analysis" class="facts">
+    <details>
+      <summary>统计口径</summary><div class="rules">
+        <small>{{ scopeDescription }}</small>
+        <span>有效提交 {{ known ? fmt(metrics.count) : '—' }}</span>
+        <span>原始提交 {{ known ? fmt(metrics.raw) : '—' }}</span>
+        <span>净增行数 {{ known ? fmt(metrics.add - metrics.del) : '—' }}</span>
+        <span>变更文件 {{ known ? fmt(metrics.files) : '—' }}</span>
+        <span>累计文件变更 {{ known ? fmt(metrics.touches) : '—' }}</span>
+        <button @click="showDetail({ title: '已排除提交', excluded: true })">
+          已排除提交 {{ known ? fmt(metrics.raw - metrics.count) : '—' }}
+        </button>
+        <router-link to="/settings?tab=统计规则">查看统计规则</router-link>
+        <small v-if="state.config.changes?.length || recentSync.length">以下变动可能影响统计结果</small>
+        <small v-for="(entry, i) in state.config.changes?.slice(0, 5)" :key="i">{{ entry }}</small>
+        <small v-for="p in recentSync" :key="p.id">{{ new Date(p.last).toLocaleString('zh-CN', { timeZone: state.config.zone }) }} · 最近同步 · {{ p.name }}</small>
+      </div>
+    </details>
+    <span v-if="comparisonHint" role="status">{{ comparisonHint }}</span>
+    <span v-else-if="range[0] && range[0] <= range[1]">对比 {{ range[0] }}<template v-if="range[0] !== range[1]"> 至 {{ range[1] }}</template></span>
   </div>
+  <small v-else-if="comparisonHint" class="muted" role="status">{{ comparisonHint }}</small>
 </template>
 
 <style scoped>
+.facts {
+  display: flex;
+  gap: 5px 16px;
+  padding-inline: clamp(6px, 1.5cqw, 16px);
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+summary {
+  cursor: pointer;
+}
+.rules {
+  display: flex;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.rules button,
+.rules a {
+  font: inherit;
+  color: var(--blue);
+  background: none;
+  padding: 0;
+  border: 0;
+}
+.rules small {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+.facts > span {
+  margin-left: auto;
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -106,17 +183,6 @@ button.metric:first-child {
 }
 .metric:is(:focus-visible, :hover) > span {
   color: var(--blue);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .metric b {
-    animation: rise 0.24s ease-out;
-  }
-  @keyframes rise {
-    from {
-      opacity: 0.4;
-      transform: translateY(4px);
-    }
-  }
 }
 @media (max-width: 720px) {
   .metrics {

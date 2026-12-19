@@ -124,6 +124,12 @@ function navigate(e: KeyboardEvent) {
   justify-content: flex-start;
   font-weight: 400;
 }
+.activity .line button:hover {
+  background: transparent;
+}
+.activity .line button:active {
+  transform: none;
+}
 .activity button:focus-visible {
   outline-offset: -2px;
 }
@@ -146,11 +152,11 @@ function navigate(e: KeyboardEvent) {
   --hash: 76px;
   --num: 46px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(108px, 14cqw, 156px) auto;
+  grid-template-columns: minmax(0, 1fr) clamp(108px, 19cqw, 174px) auto;
   align-items: stretch;
-  height: 35px;
+  height: 36px;
   padding-inline: 16px;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--hairline);
   transition: background 0.12s;
 }
 html[data-density='compact'] .activity .line {
@@ -162,7 +168,7 @@ html[data-density='compact'] .activity .line {
 }
 .line.selected {
   background: var(--accent);
-  box-shadow: inset 3px 0 var(--blue);
+  box-shadow: inset 2px 0 var(--blue);
 }
 .line .entry {
   display: grid;
@@ -170,6 +176,7 @@ html[data-density='compact'] .activity .line {
   gap: 0;
   text-align: left;
   padding-right: 8px;
+  font-size: 13.5px;
 }
 time,
 .hash,
@@ -179,7 +186,7 @@ time,
   color: var(--sub);
 }
 .entry svg {
-  color: var(--weak);
+  color: var(--sub);
 }
 .selected svg {
   color: var(--blue);
@@ -194,7 +201,7 @@ time,
 .project i {
   height: 8px;
   width: 8px;
-  border-radius: 50%;
+  border-radius: 2px;
   flex: none;
 }
 .project:hover,

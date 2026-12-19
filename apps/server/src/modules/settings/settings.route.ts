@@ -2,8 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import type { Context } from '../../config/context';
 import { agents } from '@gitpulse/ai-provider';
 import { gitVersion } from '@gitpulse/git-engine';
-import { configSchema } from '@gitpulse/shared';
+import { compileRule } from '@gitpulse/git-engine/rules';
+import { configSchema, ruleSchema } from '@gitpulse/shared';
 import { z } from 'zod';
+import { registerPlans } from '../tasks/plan';
 
 export function registerSettings(app: FastifyInstance, { jobs, store, desktop, vault }: Context) {
   const env = Promise.all([gitVersion().catch(() => ''), agents().catch(() => [])]);
@@ -15,6 +17,8 @@ export function registerSettings(app: FastifyInstance, { jobs, store, desktop, v
       keys: await vault.list(),
       config: store.config,
       projects: store.projects,
+      removedProjects: store.all('removed'),
+      pastProjects: store.all('past-project'),
       notes: store.notes,
       reports: store.reportSummaries(),
       logs: store.logs,
@@ -24,15 +28,49 @@ export function registerSettings(app: FastifyInstance, { jobs, store, desktop, v
       backups: store.list(),
     };
   });
+  app.post('/api/rule-preview', async (req) => {
+    const rule = ruleSchema.parse(req.body);
+    const match = compileRule(rule);
+    const projects = store.projects;
+    const selected = new Set(projects.filter(p => p.enabled && !p.link && (!rule.projects.length || rule.projects.includes(p.id))).map(p => p.id));
+    const sources = projects.filter(p => p.enabled && p.signature && selected.has(p.link || p.id))
+      .sort((a, b) => Number(!!a.link) - Number(!!b.link))
+      .map(p => [p.id, p.link || p.id]);
+    // Resolve duplicate hashes before matching, with the same primary precedence as statistics.
+    const preview = store.db.prepare(`
+      select subject,author,email from (
+        select subject,author,email,ts,
+          row_number() over (partition by json_extract(s.value,'$[1]'),hash order by s.key) as priority
+        from json_each(?) s join commits on repo=json_extract(s.value,'$[0]') where active=1
+      ) where priority=1 order by ts desc
+    `);
+    let count = 0;
+    const samples: string[] = [];
+    for (const row of preview.iterate(JSON.stringify(sources))) {
+      if (!match(String(row.subject), String(row.author), String(row.email)))
+        continue;
+      count++;
+      if (samples.length < 3)
+        samples.push(String(row.subject));
+    }
+    return { count, samples };
+  });
   app.post('/api/config', async (req) => {
     const c = configSchema.parse(req.body);
     const old = store.config;
+    for (const rule of c.rules)compileRule(rule);
+    const groups = { 提交过滤: ['rules', 'merges', 'smart', 'ignore', 'bots', 'overrides', 'includeBots', 'keep'], 人员范围: ['me', 'meId', 'defaultScope', 'aliases', 'collections', 'following', 'ignored'], 统计时区: ['zone'] } as const;
+    const changed = Object.entries(groups).filter(([,keys]) => keys.some(k => JSON.stringify(old[k]) !== JSON.stringify(c[k]))).map(([label]) => label);
+    c.changes = changed.length ? [`${new Date().toLocaleString('zh-CN', { timeZone: c.zone })} · ${changed.join('、')}`, ...old.changes].slice(0, 20) : old.changes;
     // Only the dedicated Slack endpoint may change these fields after validating the webhook.
     c.slack = old.slack;
     c.target = old.target;
-    if (!old.auto && c.auto)
-      jobs.enableDaily(c);
-    store.put('config', 'main', c);
+    store.transaction(() => {
+      registerPlans(store, c, old);
+      if (!old.auto && c.auto)
+        jobs.enableDaily(c);
+      store.put('config', 'main', c);
+    });
     return { ok: true };
   });
   app.post('/api/startup', async (req) => {

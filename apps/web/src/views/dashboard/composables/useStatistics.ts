@@ -1,20 +1,38 @@
 import type { InjectionKey } from 'vue';
+import type { Grain } from './buckets';
 import type { ViewStats } from '@/client';
 import { day, iso, period } from '@gitpulse/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { useDebounce, useNow } from '@vueuse/core';
 import {
-  addDays,
+
   differenceInCalendarDays,
-  eachDayOfInterval,
+
   parseISO,
+  startOfQuarter,
   subDays,
   subMonths,
 } from 'date-fns';
 import { computed, inject, nextTick, provide, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { empty, revision, useApp } from '@/client';
+import { usePageFilters } from '@/stores/workspace';
+
 import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
+import { buckets, defaultGrain } from './buckets';
+
+interface Detail {
+  title: string
+  from?: string
+  to?: string
+  project?: string
+  sort?: 'add' | 'del' | 'total'
+  excluded?: boolean
+  sameProgress?: boolean
+  active?: boolean
+  dimension?: string
+  match?: string
+}
 
 function createStatistics(analysis: boolean) {
   const { state, post, filter } = useApp();
@@ -22,7 +40,7 @@ function createStatistics(analysis: boolean) {
   const active = computed(() => route.meta.statistics === (analysis ? 'analytics' : 'dashboard'));
   const now = useNow({ interval: 30000 });
   const today = computed(() => day(now.value, state.config.zone));
-  const choices = ['今日', '昨日', '近七天', '本周', '上周', '本月', '上月', '今年', '自定义'];
+  const choices = ['今日', '昨日', '近七天', '本周', '上周', '本月', '上月', '本季度', '今年', '自定义'];
   const selected = ref(
     choices
       .slice(0, -1)
@@ -32,9 +50,37 @@ function createStatistics(analysis: boolean) {
   const expanded = ref(false);
   const compare = ref(false);
   const custom = ref<string[]>([]);
-  const search = ref('');
-  const term = useDebounce(search, 300);
-  const offset = ref(0);
+  const { resetPage } = usePageFilters(analysis, selected, setPeriod, compare, custom);
+  const router = useRouter();
+  const details = new Map<string, Detail>();
+  const drill = computed(() => active.value && typeof route.query.drill === 'string' ? details.get(route.query.drill) : undefined);
+  const pageSearch = ref('');
+  const detailSearch = ref('');
+  const search = computed({
+    get: () => drill.value ? detailSearch.value : pageSearch.value,
+    set: (value: string) => {
+      if (drill.value)
+        detailSearch.value = value;
+      else pageSearch.value = value;
+    },
+  });
+  const sorting = ref<Detail['sort']>();
+  const detailFilter = computed(() => {
+    const d = drill.value;
+    return { ...filter, from: d?.from ?? filter.from, to: d?.to ?? filter.to, ids: d?.project ? [d.project] : filter.ids };
+  });
+  const pageTerm = useDebounce(pageSearch, 300);
+  const detailTerm = useDebounce(detailSearch, 300);
+  const pageOffset = ref(0);
+  const detailOffset = ref(0);
+  const offset = computed({
+    get: () => drill.value ? detailOffset.value : pageOffset.value,
+    set: (value: number) => {
+      if (drill.value)
+        detailOffset.value = value;
+      else pageOffset.value = value;
+    },
+  });
   const list = ref<HTMLElement>();
   const pick = ref('');
   const key = ref('');
@@ -50,11 +96,13 @@ function createStatistics(analysis: boolean) {
       return [iso(subMonths(first, 1)), iso(subDays(first, 1))];
     if (selected.value === '本月')
       return [iso(subMonths(first, 1)), iso(subMonths(last, 1))];
+    if (selected.value === '本季度')
+      return [iso(subMonths(first, 3)), iso(subMonths(last, 3))];
     if (selected.value === '今年')
       return [iso(subMonths(first, 12)), iso(subMonths(last, 12))];
     return [iso(subDays(first, gap)), iso(subDays(last, gap))];
   });
-  watch(today, () => {
+  watch([today, active], () => {
     if (active.value)
       setPeriod(selected.value);
   });
@@ -62,6 +110,11 @@ function createStatistics(analysis: boolean) {
     selected.value = s;
     if (/^\d+ 天$/.test(s)) {
       filter.from = iso(subDays(parseISO(today.value), Number.parseInt(s) - 1));
+      filter.to = today.value;
+      return;
+    }
+    if (s === '本季度') {
+      filter.from = iso(startOfQuarter(parseISO(today.value)));
       filter.to = today.value;
       return;
     }
@@ -76,32 +129,54 @@ function createStatistics(analysis: boolean) {
       && filter.to >= filter.from
       && state.projects.some(p => p.enabled),
   );
-  const { data, error, isFetching } = useQuery({
+  // A refresh can reuse rows only while project membership and settings stay unchanged.
+  function scope() {
+    return JSON.stringify([state.config, state.projects.map(p => [p.id, p.enabled, p.link, p.group, p.tags, p.ignore, p.selected, p.branch])]);
+  }
+  let previousScope = scope();
+  let safeRevision = revision.value;
+  watch(revision, (value) => {
+    const next = scope();
+    if (next !== previousScope)
+      safeRevision = value;
+    previousScope = next;
+  }, { flush: 'sync' });
+  const { data, error, isFetching, refetch, isPlaceholderData } = useQuery<ViewStats>({
+    // Detail search and pagination do not change the aggregate metrics.
+    // Retain only non-interactive aggregates during a range change, never stale rows.
+    placeholderData(previous, query) {
+      if (!previous || !query || !enabled.value || Number(query.queryKey[1]) < safeRevision)
+        return undefined;
+      const sameFilter = JSON.stringify(query.queryKey[2]) === JSON.stringify(filter);
+      if (sameFilter && query.queryKey[3] === pageTerm.value && query.queryKey[4] === pageOffset.value)
+        return previous;
+      if (query.queryKey[1] !== revision.value || (!analysis && !sameFilter))
+        return undefined;
+      return { ...previous, rows: [], total: 0 };
+    },
     queryKey: computed(() => [
       'stats',
       revision.value,
       { ...filter },
-      term.value,
-      offset.value,
-      pick.value,
-      key.value,
+      pageTerm.value,
+      pageOffset.value,
     ]),
     queryFn: () =>
       post<ViewStats>('/stats', {
         filter,
-        offset: offset.value,
+        offset: pageOffset.value,
         limit: 50,
-        search: term.value,
-        dimension: pick.value,
-        key: key.value,
+        excluded: false,
+        search: pageTerm.value,
       }),
-    enabled,
+    enabled: computed(() => enabled.value && (!drill.value || !!drill.value.active)),
     retry: false,
     ...statisticsCache,
   });
   const summary = (from: string, to: string, sameProgress = false) =>
     post<ViewStats>('/stats', { filter: { ...filter, from, to }, summary: true, sameProgress });
   // A same-progress comparison depends on the current second. Refresh it on remount.
+  const sameProgress = computed(() => !compare.value && ['今日', '本周', '本月', '本季度', '今年', '近七天', '14 天', '30 天', '90 天'].includes(selected.value));
   const prev = useQuery({
     queryKey: computed(() => [
       'compare',
@@ -115,7 +190,7 @@ function createStatistics(analysis: boolean) {
       summary(
         range.value[0],
         range.value[1],
-        !compare.value && ['今日', '本周', '本月', '今年', '近七天'].includes(selected.value),
+        sameProgress.value,
       ),
     enabled: computed(() => enabled.value && (analysis || expanded.value) && !!range.value[0] && range.value[0] <= range.value[1]),
     retry: false,
@@ -132,7 +207,25 @@ function createStatistics(analysis: boolean) {
     enabled: computed(() => enabled.value && !analysis && expanded.value),
     ...statisticsCache,
   });
-  const stats = computed(() => data.value || empty());
+  const detailQuery = useQuery({
+    queryKey: computed(() => ['drill', revision.value, detailFilter.value, detailTerm.value, detailOffset.value, sorting.value, drill.value]),
+    queryFn: () => post<ViewStats>('/stats', { filter: detailFilter.value, sameProgress: drill.value?.sameProgress, offset: detailOffset.value, limit: 50, search: detailTerm.value, sort: sorting.value, excluded: !!drill.value?.excluded, dimension: drill.value?.dimension, key: drill.value?.match }),
+    enabled: computed(() => enabled.value && !!drill.value && !drill.value.active),
+    retry: false,
+    ...statisticsCache,
+  });
+  const stats = computed(() => !error.value && data.value ? data.value : empty());
+  const detailStats = computed(() => drill.value && !drill.value.active ? detailQuery.data.value ?? empty() : stats.value);
+  const detailsPending = computed(() => drill.value ? detailQuery.isFetching.value || detailSearch.value !== detailTerm.value : (isPlaceholderData.value && !data.value?.rows.length) || pageSearch.value !== pageTerm.value || (isFetching.value && !data.value));
+  const detailCount = computed(() => detailsPending.value || detailStats.value.status === '不可用' ? '—' : detailStats.value.total);
+  function retry() {
+    if (drill.value) {
+      void detailQuery.refetch();
+      return;
+    }
+    if (enabled.value && !isFetching.value)
+      void refetch();
+  }
   const known = computed(() => stats.value.status !== '不可用');
   const metrics = computed(() => stats.value.metrics);
   const projects = computed(() => new Map(state.projects.map(project => [project.id, project])));
@@ -149,51 +242,74 @@ function createStatistics(analysis: boolean) {
       .filter(v => v.value > 0)
       .sort((a, b) => b.value - a.value),
   );
+  const seriesData = computed(() => analysis ? stats.value : trend.error.value ? undefined : trend.data.value);
+  const partialTrend = computed(() => seriesData.value?.status === '部分完整');
+  const resolution = ref<Grain | '自动'>('自动');
+  const graphStart = computed(() => analysis ? filter.from : trendStart.value);
+  const grain = computed(() => resolution.value === '自动' ? defaultGrain(differenceInCalendarDays(parseISO(filter.to), parseISO(graphStart.value)) + 1) : resolution.value);
   const graph = computed(() => {
-    const values = analysis ? stats.value.daily : trend.data.value?.daily || {};
-    if (!enabled.value || !Object.keys(values).length)
+    const dataset = seriesData.value;
+    if (!enabled.value || !dataset || dataset.status === '不可用')
       return [];
-    const start = analysis ? filter.from : trendStart.value;
-    if (differenceInCalendarDays(parseISO(filter.to), parseISO(start)) > 730)
-      return Object.entries(values).map(([key, value]) => ({ key, value }));
-    return eachDayOfInterval({ start: parseISO(start), end: parseISO(filter.to) }).map(d => ({
-      key: iso(d),
-      value: values[iso(d)] || 0,
-    }));
+    return buckets(graphStart.value, filter.to, grain.value, dataset.daily, partialTrend.value);
   });
   const prior = computed(() => {
     const dataset = analysis ? prev.data.value : trend.data.value;
-    if (!dataset || dataset.status === '不可用' || !range.value[0])
+    if (!dataset || dataset.status !== '完整' || seriesData.value?.status !== '完整' || (analysis && prev.error.value) || !range.value[0])
       return [];
-    const start = analysis ? parseISO(range.value[0]) : subDays(parseISO(trendStart.value), days.value);
-    const origin = parseISO(analysis ? filter.from : trendStart.value);
-    return graph.value.flatMap(({ key }) => {
-      const date = iso(addDays(start, differenceInCalendarDays(parseISO(key), origin)));
-      if (analysis && date > range.value[1])
-        return [];
-      return [{ key, value: dataset.daily[date] || 0 }];
-    });
+    const start = analysis ? range.value[0] : iso(subDays(parseISO(trendStart.value), days.value));
+    const end = analysis ? range.value[1] : iso(subDays(parseISO(trendStart.value), 1));
+    const groups = buckets(start, end, grain.value, Object.keys(dataset.daily).length ? dataset.daily : { [start]: 0 }, false);
+    return groups.slice(0, graph.value.length).map((g, i) => ({ key: graph.value[i].key, date: g.key, end: g.end, value: g.value, label: g.label }));
   });
-  watch([() => JSON.stringify(filter), term, pick, key], () => {
-    offset.value = 0;
+  watch([() => JSON.stringify(filter), pageTerm], () => {
+    pageOffset.value = 0;
   });
-  function scroll() {
-    nextTick(() =>
-      list.value?.scrollIntoView({
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        block: 'start',
-      }),
-    );
+  watch([detailTerm, sorting, pick, key], () => {
+    detailOffset.value = 0;
+  });
+  let position = 0;
+  let anchor: HTMLElement | null = null;
+  function showDetail(info: Detail) {
+    if (!drill.value) {
+      const body = list.value?.closest('.split-body');
+      position = body?.scrollTop ?? 0;
+      anchor = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    const id = crypto.randomUUID();
+    details.set(id, info);
+    if (details.size > 100)
+      details.delete(details.keys().next().value!);
+    void router.push({ query: { ...route.query, drill: id } });
   }
-  function selectDate(d: string) {
-    selected.value = '自定义';
-    filter.from = filter.to = d;
-    pick.value = '';
-    scroll();
+  function back() {
+    router.back();
   }
-  function selectProject(s: string) {
-    filter.ids = distribution.value.filter(d => d.key === s).map(p => p.id);
-    scroll();
+  watch(drill, async (d, old) => {
+    if (!active.value)
+      return;
+    sorting.value = d?.sort;
+    detailOffset.value = 0;
+    detailSearch.value = '';
+    pick.value = d?.dimension ?? '';
+    key.value = d?.match ?? '';
+    await nextTick();
+    if (d) {
+      list.value?.focus({ preventScroll: true });
+    }
+    else if (old) {
+      const body = list.value?.closest('.split-body');
+      if (body)
+        body.scrollTop = position;
+      anchor?.focus({ preventScroll: true });
+    }
+  });
+  function selectDate(d: string, end = d, project?: string, comparison = false) {
+    const cutoff = comparison && analysis && sameProgress.value && end === range.value[1];
+    showDetail({ title: project ? name(project) : '提交明细', from: d, to: end, project, sameProgress: cutoff });
+  }
+  function selectProject(id: string) {
+    showDetail({ title: name(id), project: id });
   }
   function reset() {
     compare.value = false;
@@ -202,10 +318,20 @@ function createStatistics(analysis: boolean) {
     filter.people = [];
     filter.team = filter.tag = filter.group = '';
     search.value = pick.value = key.value = '';
-    setPeriod('今日');
+    resetPage();
   }
 
   return {
+    drill,
+    isPlaceholderData,
+    showDetail,
+    back,
+    detailStats,
+    detailFilter,
+    sorting,
+    detailError: computed(() => drill.value ? detailQuery.error.value : error.value),
+    grain,
+    resolution,
     days,
     expanded,
     prior,
@@ -226,9 +352,13 @@ function createStatistics(analysis: boolean) {
     enabled,
     error,
     isFetching,
+    detailsPending,
+    detailCount,
+    retry,
     summary,
     prev,
     graph,
+    partialTrend,
     stats,
     known,
     metrics,
@@ -236,7 +366,7 @@ function createStatistics(analysis: boolean) {
     clock,
     projects,
     distribution,
-    scroll,
+
     selectDate,
     selectProject,
     reset,

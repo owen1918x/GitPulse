@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '@gitpulse/database';
 import { createReport } from '@gitpulse/report-engine';
-import { zero } from '@gitpulse/shared';
+import { configSchema, includeWorkNotes, zero } from '@gitpulse/shared';
 import Fastify from 'fastify';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { registerNotes } from '../../apps/server/src/modules/notes/notes.route';
@@ -37,6 +37,26 @@ const stats: Stats = {
 function post(path: string, payload: Record<string, unknown>) {
   return app.inject({ method: 'POST', url: `/api/${path}`, payload });
 }
+it('已确认本人的工作记录按人员标识匹配，同名和团队范围须主动纳入', () => {
+  const config = configSchema.parse({ me: 'Lin', meId: 'one' });
+  const mine = { ...filter, people: ['id:one'] };
+  expect(includeWorkNotes(mine, config, false)).toBe(true);
+  expect(includeWorkNotes({ ...mine, people: ['Lin'] }, config, false)).toBe(false);
+  expect(includeWorkNotes({ ...mine, team: 'web' }, config, false)).toBe(false);
+  expect(includeWorkNotes({ ...mine, team: 'web', includeNotes: true }, config, false)).toBe(true);
+});
+
+it('同名项目在报告快照中按项目 ID 独立保留', () => {
+  const projects = { a: { ...zero(), count: 2 }, b: { ...zero(), count: 1 } };
+  for (const id of Object.keys(projects))
+    store.put('project', id, { id, name: 'web', enabled: true });
+  const report = createReport(store, { ...stats, projects }, filter, '日报', '数据');
+  expect(report.projectSources).toEqual([
+    { id: 'a', name: 'web', count: 2 },
+    { id: 'b', name: 'web', count: 1 },
+  ]);
+});
+
 async function generate() {
   return (await post('reports/generate', { filter, kind: '日报', mode: '提交' })).json<Report>();
 }
@@ -96,6 +116,10 @@ it('汇总已确认日报并保留人工补充，按日期避免重复', async (
   ).json<Report>();
   expect(regen.manual).toBe('额外说明');
   expect(regen.version).toBe(3);
+  store.put('config', 'main', { ...store.config, merges: !store.config.merges });
+  const revised = createReport(store, stats, { ...filter, to: '2026-12-20' }, '周报', '提交');
+  expect(revised.body).not.toContain('额外说明');
+  expect(store.get<Report>('report', updated.id)?.manual).toBe('额外说明');
 });
 it('数据不可用时不显示零提交，可导出三种格式', async () => {
   const r = createReport(store, { ...stats, status: '不可用' }, filter, '日报', '数据');

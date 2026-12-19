@@ -29,19 +29,20 @@ function restore(event: Event) {
     "
   >
     <DialogContent
-      class="repo stack"
+      class="repo"
       :class="[wide ? 'w-[min(830px,94vw)]!' : '']"
       @open-auto-focus="remember"
       @close-auto-focus="restore"
       @pointer-down-outside.prevent
     >
-      <DialogTitle class="pr-9 text-base font-semibold wrap-anywhere">
-        {{ title }}
-      </DialogTitle>
-      <DialogDescription class="muted small wrap-anywhere">
-        {{ description }}
-      </DialogDescription>
+      <template #header>
+        <DialogTitle>{{ title }}</DialogTitle>
+        <DialogDescription>{{ description }}</DialogDescription>
+      </template>
       <slot />
+      <template v-if="$slots.footer" #footer>
+        <slot name="footer" />
+      </template>
     </DialogContent>
   </Dialog>
 </template>

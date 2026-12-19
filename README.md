@@ -21,7 +21,7 @@
 - AI 默认不自动调用。在「AI 管理」添加兼容 API 或 Codex，配置模型与推理等级。在「项目管理」对需要的项目单独开启 AI 授权。标准模式包含文件路径和文件统计。深度模式另需勾选项目差异授权。预览反映当前索引，生成前同步可能引入新提交。请先确认模型服务和授权范围。过滤规则无法识别所有敏感信息。
 - Cursor 可检测和配置。当前无法确保其只读取指定文件，因此不调用 Cursor，也不开放 Agent 自由遍历项目目录。Codex 使用临时目录、只读沙箱和工具限制，需要本机 CLI 支持相应参数。调用本机 Agent 也可能消耗云端额度。
 - 报告默认只在本地保存。Slack 使用 Incoming Webhook，实际频道由 Webhook 绑定。先核对频道、最终消息和目标指纹，再点击「确认发送」。本地确认报告、定时任务、补执行均不会发送。发送超时后先核对频道，再决定是否手动重试。
-- 仅在可信电脑和可信仓库中使用。桌面版不监听网络端口，不提供远程账号和多用户隔离。仓库自定义 Git 配置和本机 Agent 由本机用户负责信任。
+- 仅在可信电脑和可信仓库中使用。正式桌面版不监听网络端口，不提供远程账号和多用户隔离。仓库自定义 Git 配置和本机 Agent 由本机用户负责信任。
 
 ## 开发
 
@@ -36,22 +36,24 @@ pnpm hooks
 
 | 命令 | 用途 | 默认数据目录 |
 | --- | --- | --- |
-| `pnpm dev:desktop` | 从源码构建并打开 Electron 窗口。改代码后退出并重跑，无须生成安装包 | `.local/dev-desktop` |
-| `pnpm start:desktop` | 直接启动已有的客户端构建。首次执行前依次运行 `pnpm build`、`pnpm build:desktop` | 用户目录下的 `.gitpulse` |
+| `pnpm dev:desktop` | 启动 Electron 和 Vite。Vue、CSS 支持热更新，预加载脚本变化时重载窗口，主进程变化时重启应用，服务和领域包变化时重启后台 | `.local/dev-desktop` |
+| `pnpm start:desktop` | 检查源码、依赖锁文件、构建配置与应用归档。缺失或过期时先构建，未变化时直接启动 | 用户目录下的 `.gitpulse` |
 | `pnpm dev:web` 或 `pnpm dev` | 先启动 API，再启动 Vite。访问 http://127.0.0.1:5173 ，前端热更新，服务端改动自动重启 | `.local/dev-web` |
 | `pnpm start:web` 或 `pnpm start` | 用本地服务托管已构建的页面。先运行 `pnpm build`，再启动并访问 http://127.0.0.1:43127 | 用户目录下的 `.gitpulse` |
 
-开发 Web 的 API 默认使用 43128，构建后的 Web 服务默认使用 43127。若被占用，启动前设置 `GITPULSE_PORT`，开发代理会同步使用该端口。桌面程序无需 HTTP 端口。显式设置 `GITPULSE_HOME` 会覆盖表中默认值。请避免多个进程同时使用同一数据目录。开发模式首次启动显示空工作区，原数据保留在原目录。
+开发 Web 的 API 默认使用 43128，构建后的 Web 服务默认使用 43127。若被占用，启动前设置 `GITPULSE_PORT`，开发代理会同步使用该端口。正式桌面版无需 HTTP 端口。桌面开发的 Vite 仅监听本机 5174，可用 `GITPULSE_DEV_PORT` 修改。业务 API 仍走桌面内部通道。桌面与 Web 开发使用各自固定的数据目录，忽略继承的 `GITPULSE_HOME`。桌面开发同时隔离 Electron 配置并禁用系统开机自启。`pnpm start:desktop` 支持自定义 `GITPULSE_HOME`，会拒绝指向开发目录的数据和配置路径。请避免多个进程同时使用同一数据目录。开发模式首次启动显示空工作区，原数据保留在原目录。
+
+运行 `pnpm test:desktop-dev` 可在临时工作区验证桌面开发热更新，详见[桌面启动验收](docs/development-plan.md#桌面启动与热更新)。首次编译失败时保留监听，修正源码并保存即可重试。修改构建工具、依赖或环境变量后请重新启动开发命令。
 
 ### 构建与安装
 
 | 命令 | 用途 | Windows x64 默认产物 |
 | --- | --- | --- |
 | `pnpm build` | 编译 Web 界面和本地服务 | `dist/web`、`dist/server.mjs` |
-| `pnpm build:desktop` | 使用已编译界面构建可直接运行的 Electron 程序，需保留整个目录 | `release/GitPulse-win-x64/` |
+| `pnpm build:desktop` | 从源码独立构建可直接运行的 Electron 程序，需保留整个目录 | `release/GitPulse-win-x64/` |
 | `pnpm build:installer` | 读取上一步的目录，生成可分发的安装向导，支持安装、覆盖升级和卸载 | `release/GitPulse-Setup-版本号-x64.exe` |
 
-只想运行桌面程序时，构建目录后执行 `pnpm start:desktop` 即可。旧命令 `pnpm desktop` 和 `pnpm installer` 分别保留为后两条构建命令的别名。
+运行正式客户端直接执行 `pnpm start:desktop`。如有旧版运行，请先从托盘退出，避免文件锁或单实例机制唤起旧窗口。构建失败时命令会停止。设置 `GITPULSE_RELEASE_DIR` 可切换构建与启动目录。旧命令 `pnpm desktop` 和 `pnpm installer` 分别保留为后两条构建命令的别名。
 
 ```sh
 pnpm exec playwright install chromium

@@ -1,5 +1,5 @@
 @theme inline {
-  --color-popover: var(--surface);
+  --color-popover: var(--raised);
   --color-popover-foreground: var(--ink);
   --color-muted-foreground: var(--sub);
   --color-accent: var(--soft);
@@ -32,6 +32,8 @@ button[data-slot='select-trigger'] {
   pointer-events: none;
 }
 [data-slot='select-trigger'] svg:last-child {
+  opacity: 1;
+  width: 14px;
   transition: transform 160ms var(--ease-out);
 }
 [data-slot='select-trigger'][data-state='open'] svg:last-child {
@@ -40,18 +42,16 @@ button[data-slot='select-trigger'] {
 button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
   outline: 0;
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 14%, transparent);
+  box-shadow: var(--focus-ring);
 }
 [data-slot='select-content'],
 [data-slot='popover-content'] {
-  background: var(--surface);
+  background: var(--raised);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 1px solid var(--edge);
   border-radius: 9px;
-  box-shadow:
-    0 5px 18px #10182814,
-    0 2px 4px #1018280d;
-  animation: pop 0.14s var(--ease-out);
+  box-shadow: var(--floating-shadow);
+  animation: dropdown-in 120ms var(--ease-out);
   font-size: 13px;
 }
 [data-slot='select-content'] {
@@ -60,16 +60,24 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
   max-width: min(max(420px, var(--reka-select-trigger-width)), calc(100vw - 22px));
   overscroll-behavior: contain;
 }
+[data-slot='select-content'] [data-slot='select-item'] > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 [data-slot='select-item'] {
-  padding: 6px 32px 6px 9px;
+  padding: 7px 32px 7px 10px;
   font-size: 13px;
   line-height: 20px;
   border-radius: 5px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+[data-slot='select-item'][data-state='checked'] {
+  color: var(--blue);
+  font-weight: 600;
+}
 [data-slot='select-item'][data-highlighted] {
-  background: var(--soft);
+  background: var(--accent);
   outline: none;
 }
 [data-slot='select-label'] {
@@ -85,7 +93,7 @@ button[data-slot='switch'] {
   justify-content: flex-start;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--weak);
+  background: color-mix(in srgb, var(--sub) 80%, var(--edge));
 }
 button[data-slot='switch'][data-state='checked'] {
   background: var(--blue);

@@ -11,7 +11,8 @@
     "@gitpulse/shared": "workspace:*",
     "date-fns": "catalog:",
     "execa": "catalog:",
-    "minimatch": "catalog:"
+    "minimatch": "catalog:",
+    "re2js": "^2.11.0"
   },
   "devDependencies": {
     "@gitpulse/tsconfig": "workspace:*",

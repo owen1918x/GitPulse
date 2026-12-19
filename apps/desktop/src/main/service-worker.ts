@@ -55,6 +55,7 @@ service = start(
   Number(process.argv[2]),
   join(dirname(fileURLToPath(import.meta.url)), 'web'),
   {
+    directory: path => rpc.call('directory', path),
     pick: () => rpc.call('pick', undefined),
     startup: enabled => rpc.call('startup', enabled),
     isEnabled: () => rpc.call('isEnabled', undefined),

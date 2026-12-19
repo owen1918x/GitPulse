@@ -199,8 +199,10 @@ export async function summarize(
   notes: Note[],
   signal?: AbortSignal,
   progress?: (s: string) => void,
+  template?: string,
 ) {
   const cfg = store.config;
+  const promptConfig = template ? { ...cfg, template } : cfg;
   const projects = store.projects;
   const batches = await prepare(cfg, projects, stats, notes, signal);
   if (!batches.length)
@@ -229,7 +231,7 @@ export async function summarize(
   for (const [i, b] of batches.entries()) {
     check();
     progress?.(`分析 ${b.project} · ${i + 1}/${batches.length}`);
-    const prompt = instruction(cfg, filter, [b]);
+    const prompt = instruction(promptConfig, filter, [b]);
     const digest = createHash('sha256')
       .update(JSON.stringify([cfg.providers, cfg.provider, cfg.fallback, prompt]))
       .digest('hex');
@@ -261,7 +263,7 @@ export async function summarize(
         ...b,
         items: b.items.map(i => ({ ...i, diff: undefined, files: undefined })),
       }));
-      const prompt = instruction(cfg, filter, grouped)
+      const prompt = instruction(promptConfig, filter, grouped)
         .split('\n')
         .slice(0, -1)
         .join('\n')

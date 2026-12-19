@@ -1,23 +1,15 @@
 import type { Store } from '@gitpulse/database';
 import type { Filter, Metrics, Report, Stats } from '@gitpulse/shared';
 import { createHash, randomUUID } from 'node:crypto';
+import { includeWorkNotes } from '@gitpulse/shared';
 
 export type Snapshot = Report & { details?: (string | number)[][], projectStats?: [string, Metrics][] };
 export function scope(f: Filter) {
-  return JSON.stringify([[...f.ids].sort(), [...f.people].sort(), f.team, f.group, f.tag]);
+  return JSON.stringify([[...f.ids].sort(), [...f.people].sort(), f.team, f.group, f.tag, f.includeNotes]);
 }
 export function selectNotes(store: Store, f: Filter) {
-  const { me, aliases } = store.config;
-  if (f.people.length && !f.people.includes(me) && !f.people.includes(aliases[me]?.name))
+  if (!includeWorkNotes(f, store.config, !store.projects.some(p => p.enabled)))
     return [];
-  if (
-    f.team
-    && !Object.entries(aliases).some(
-      ([email, user]) => (email === me || user.name === me) && user.team === f.team,
-    )
-  ) {
-    return [];
-  }
   const projects = store.projects.filter(
     p =>
       p.enabled
@@ -42,7 +34,14 @@ function dailyContents(r: Report) {
     .replace(/^## 代码统计$(?:\n(?!## ).*)*/gm, '');
   return [body.trim(), r.manual].filter(Boolean).join('\n\n');
 }
-export function confirmedDays(store: Store, filter: Filter, kind: string) {
+export function fingerprint(store: Store, filter: Filter, data: Stats, date: string) {
+  const c = store.config;
+  const entries = data.rows.filter(r => r.date === date && !r.reason).map(r => [r.pid, r.hash, r.person, r.team, r.source, r.add, r.del, r.subject]);
+  const projects = store.projects.filter(p => p.enabled).map(p => [p.id, p.link, p.name, p.group, p.tags, p.selected, p.ignore]);
+  const notes = selectNotes(store, { ...filter, from: date, to: date });
+  return createHash('sha256').update(JSON.stringify([scope(filter), c.zone, c.smart, c.merges, c.bots, c.keep, c.ignore, c.aliases, c.groupBy, c.following, c.ignored, c.collections, c.rules, c.overrides, c.includeBots, c.meId, c.me, projects, entries, notes])).digest('hex');
+}
+export function confirmedDays(store: Store, filter: Filter, kind: string, data: Stats) {
   const days = new Map<string, Report>();
   if (!['周报', '月报'].includes(kind))
     return days;
@@ -55,6 +54,7 @@ export function confirmedDays(store: Store, filter: Filter, kind: string) {
       && d <= filter.to
       && scope(r.filter) === scope(filter)
       && !days.has(d)
+      && r.fingerprint && r.fingerprint === fingerprint(store, filter, data, d)
       && dailyContents(r)
     ) {
       days.set(d, r);
@@ -103,7 +103,7 @@ export function createReport(
   if (stats.status !== '完整')
     parts.push(`> 数据状态：${stats.status}。请查看本地完整性提示。`);
   if (mode !== '数据' && ['周报', '月报'].includes(kind)) {
-    for (const [d, r] of [...confirmedDays(store, filter, kind)].sort(([a], [b]) =>
+    for (const [d, r] of [...confirmedDays(store, filter, kind, stats)].sort(([a], [b]) =>
       a.localeCompare(b),
     )) {
       const text = dailyContents(r);
@@ -155,6 +155,12 @@ export function createReport(
     ignore,
     aliases,
     groupBy,
+    rules: config.rules,
+    overrides: config.overrides,
+    includeBots: config.includeBots,
+    ignored: config.ignored,
+    following: config.following,
+    collections: config.collections,
     projects: projects
       .filter(p => p.enabled && (!filter.ids.length || filter.ids.includes(p.link || p.id)))
       .map(({ id, name, selected, ignore, link }) => ({ id, name, selected, ignore, link })),
@@ -175,8 +181,12 @@ export function createReport(
     warnings: stats.warnings,
     status: stats.status,
     rules,
+    fingerprint: kind === '日报' ? fingerprint(store, filter, stats, from) : undefined,
     refs: [...refs, ...rows.map(r => `${name(r.pid)} ${r.hash}`)],
     kind,
+    projectSources: Object.entries(stats.projects)
+      .filter(([, m]) => m.count > 0)
+      .map(([id, m]) => ({ id, name: name(id), count: m.count })),
     projectStats,
     details: rows.map(r => [
       r.date,

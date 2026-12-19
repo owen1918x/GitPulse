@@ -60,7 +60,16 @@ export function useProviders(tab: Ref<string>) {
   watch(tab, () => {
     key.value = '';
   });
-  function add(kind: Provider['kind']) {
+  async function canSwitch() {
+    return !key.value || await confirmAction('切换服务会清空未保存的密钥。', '切换模型服务？', '切换', true);
+  }
+  async function switchProvider(id: string | number) {
+    if (current.value !== id && await canSwitch())
+      current.value = String(id);
+  }
+  async function add(kind: Provider['kind']) {
+    if (!(await canSwitch()))
+      return;
     const id = crypto.randomUUID();
     c.value.providers.push({
       name: kind === 'API' ? '兼容接口' : kind,
@@ -149,6 +158,7 @@ export function useProviders(tab: Ref<string>) {
     models,
     detected,
     add,
+    switchProvider,
     detect,
     detecting,
     saveSettings,

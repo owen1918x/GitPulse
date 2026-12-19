@@ -1,5 +1,6 @@
 import type { Note } from '@gitpulse/shared';
 import { day } from '@gitpulse/shared';
+import { useNow } from '@vueuse/core';
 import { formatInTimeZone } from 'date-fns-tz';
 import { computed, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
@@ -11,7 +12,8 @@ export function useNotes() {
   const { state, post, refresh, notify } = useApp();
   const route = useRoute();
   const router = useRouter();
-  const today = () => day(Date.now(), state.config.zone);
+  const now = useNow({ interval: 30000 });
+  const today = () => day(now.value, state.config.zone);
   const date = ref(today());
   const calendar = ref(true);
   const query = ref('');
@@ -36,28 +38,35 @@ export function useNotes() {
     if (await allowDiscard())
       editing.value = undefined;
   }
+  watch(today, (current, previous) => {
+    if (date.value === previous && !editing.value)
+      date.value = current;
+  });
+  const projects = computed(() => new Map([...(state.pastProjects ?? []), ...(state.removedProjects ?? []), ...state.projects].map(p => [p.id, p.name])));
+  const search = computed(() => query.value.trim().toLowerCase());
   const records = computed(() =>
     state.notes.filter(
       n =>
         (!calendar.value || n.date === date.value)
-        && [n.text, n.category, project(n.pid)]
+        && [n.text, n.category, project(n.pid), n.date, n.time]
           .join(' ')
           .toLowerCase()
-          .includes(query.value.toLowerCase()),
+          .includes(search.value),
     ),
   );
   function project(pid: string) {
-    return state.projects.find(p => p.id === pid)?.name || '';
+    return pid ? projects.value.get(pid) || '原项目已移除' : '';
   }
   async function edit(n?: Note) {
     if (busy.value || (editing.value && !(await allowDiscard())))
       return;
+    const at = Date.now();
     editing.value = n
       ? { ...n }
       : {
           id: '',
-          time: formatInTimeZone(Date.now(), state.config.zone, 'HH:mm'),
-          date: calendar.value ? date.value : today(),
+          time: formatInTimeZone(at, state.config.zone, 'HH:mm'),
+          date: calendar.value ? date.value : day(at, state.config.zone),
           category: '开发',
           text: '',
           pid: '',
@@ -80,7 +89,7 @@ export function useNotes() {
     if (
       remove
       && !(await confirmAction(
-        `将永久删除 ${n.date} 的这条记录。已生成的报告不受影响。`,
+        `将永久删除 ${n.date} ${n.time} 的「${n.text.slice(0, 48)}${n.text.length > 48 ? '…' : ''}」。已生成的报告不受影响。`,
         '删除工作记录？',
         '删除记录',
         true,

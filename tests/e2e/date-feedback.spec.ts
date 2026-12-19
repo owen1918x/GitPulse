@@ -25,10 +25,12 @@ test('保存出现可关闭提示，取消删除保留记录', async ({ page }) 
   await expect(toast).toBeVisible();
   await toast.getByRole('button').click();
   await expect(toast).toBeHidden();
-  await page.getByRole('button', { name: '删除记录' }).first().click();
+  const remove = page.getByRole('button', { name: '删除记录' }).first();
+  await remove.click();
   const dialog = page.getByRole('alertdialog');
   await expect(dialog.getByRole('button', { name: '取消' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(remove).toBeFocused();
   await expect(page.getByText(text, { exact: true })).toBeVisible();
 });

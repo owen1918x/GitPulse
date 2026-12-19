@@ -1,5 +1,6 @@
 import type { InjectionKey } from 'vue';
 import { inject, onBeforeUnmount, provide, ref, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useApp } from '@/client';
 import { confirm as confirmAction } from '@/services/dialog';
 import { useProviders } from './useProviders';
@@ -8,7 +9,8 @@ import { useTemplateEditor } from './useTemplateEditor';
 function buildWorkspace() {
   const { state, post, notify, refresh } = useApp();
   const tabs = ['模型服务', '输入与授权', '提示词', '写作偏好', '调用记录'];
-  const tab = ref(tabs[0]);
+  const route = useRoute();
+  const tab = ref(tabs.find(name => name === route.query.tab) || tabs[0]);
   const providers = useProviders(tab);
   const editor = useTemplateEditor(tab, providers.saveSettings, providers.c);
   const { current, p, persist } = providers;

@@ -1,17 +1,24 @@
 :root {
   --paper: #fff;
-  --side: #f8f9fb;
-  --ink: #171922;
-  --sub: #646a78;
-  --weak: #a5adbc;
-  --line: #e6e8ed;
-  --soft: #f0f2f6;
-  --blue: #5351d6;
-  --accent: #eaeafe;
+  --side: #f6f7f9;
+  --ink: #20232b;
+  --sub: #5b6372;
+  --weak: #87909f;
+  --line: #e5e7eb;
+  --hairline: #eff0f3;
+  --edge: #d7dbe4;
+  --soft: #f0f2f7;
+  --blue: #5156be;
+  --brand: #555bc9;
+  --accent: #e8ebf5;
   --mine: #181b23;
   --inverse: white;
-  --green: #138456;
-  --red: #cc5145;
+  --caution: #87500e;
+  --green: #116d4e;
+  --red: #ad363e;
+  --raised: #fff;
+  --veil: rgb(15 19 29 / 28%);
+  --floating-shadow: 0 2px 5px #18253a0b, 0 12px 36px #18253a1c;
   --w: 208px;
   --gap: 34px;
   color: var(--ink);
@@ -20,23 +27,32 @@
   font-variant-numeric: tabular-nums;
 }
 :root.dark {
-  --paper: #141518;
-  --side: #101114;
-  --ink: #f1f2f5;
-  --sub: #a2a6b2;
-  --weak: #656978;
-  --line: #2d3037;
-  --soft: #24262d;
-  --blue: #a7a5ff;
-  --accent: #2b2a4b;
+  --paper: #191b20;
+  --side: #14161a;
+  --ink: #ebecef;
+  --sub: #b1b7c4;
+  --weak: #878e9d;
+  --line: #30333b;
+  --hairline: #272a31;
+  --edge: #464b57;
+  --soft: #282c35;
+  --blue: #a3a8ff;
+  --accent: #2b3040;
   --mine: #eaeaf0;
   --inverse: #15161a;
-  --green: #58c492;
-  --red: #ef8276;
+  --caution: #efba75;
+  --green: #69cfaa;
+  --red: #ff9090;
+  --raised: #22252c;
+  --veil: rgb(8 10 16 / 48%);
+  --floating-shadow: 0 2px 6px #05070a40, 0 14px 42px #06071065;
   color-scheme: dark;
 }
 :root {
   --surface: var(--paper);
+  --control: 32px;
+  --control-radius: 6px;
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--blue) 14%, transparent);
   --bg: var(--paper);
   --sidebar: var(--side);
   --muted: var(--sub);
@@ -46,7 +62,7 @@
   --rad: 10px;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   font:
-    14px/1.5 Inter,
+    14px/1.5 'Segoe UI Variable Text',
     'Segoe UI',
     'Microsoft YaHei UI',
     'PingFang SC',

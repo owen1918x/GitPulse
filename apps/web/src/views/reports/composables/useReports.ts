@@ -1,10 +1,12 @@
 import type { Filter, Report } from '@gitpulse/shared';
 import type { InjectionKey } from 'vue';
-import { fullPeriod } from '@gitpulse/shared';
+import { day, defaultPeople, fullPeriod } from '@gitpulse/shared';
 import { computed, inject, provide, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { useApp } from '@/client';
+import { detailsHidden } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
+import { reportFilter } from '@/stores/workspace';
 import { useReportExport } from './useReportExport';
 import { useSlackReview } from './useSlackReview';
 
@@ -61,14 +63,15 @@ function createWorkspace() {
   );
   const recent = computed(() => {
     const seen = new Set<string>();
+    const search = query.value.trim().toLowerCase();
     return state.reports.filter((r) => {
       if (status.value === '待审核' && (r.delivery !== '待审核' || r.state === '已归档'))
         return false;
       if (status.value === '已发送' && r.delivery !== '已发送')
         return false;
-      if (status.value === '已确认' && r.state !== '已确认')
+      if (['已确认', '草稿', '已归档'].includes(status.value) && r.state !== status.value)
         return false;
-      if (![r.title, r.body, r.manual].join(' ').includes(query.value) || seen.has(r.series))
+      if (seen.has(r.series) || (search && ![r.title, r.body, r.manual, r.kind, r.filter.from, r.filter.to].some(field => field.toLowerCase().includes(search))))
         return false;
       seen.add(r.series);
       return true;
@@ -87,6 +90,7 @@ function createWorkspace() {
       return;
     }
     loadReport(r);
+    return true;
   }
   function loadReport(r: Report) {
     id.value = r.id;
@@ -99,7 +103,16 @@ function createWorkspace() {
   }
   if (current.value)
     loadReport(current.value);
-  async function generate(base?: Report) {
+  watch([current, panel, () => state.reports[0]], ([selected, activePanel, first]) => {
+    if (!selected && !activePanel && first)
+      loadReport(first);
+  });
+  async function generate(base?: Report, daily = false) {
+    const { project, source } = route.query;
+    if (route.query.new && panel.value) {
+      notify('请先完成当前操作，再生成报告。', 'info');
+      return;
+    }
     if (busy.value)
       return;
     if (
@@ -115,8 +128,13 @@ function createWorkspace() {
     }
     if (changed.value && current.value)
       loadReport(current.value);
-    range.value = { ...(base?.filter || filter) };
-    kind.value = base?.kind || (filter.from === filter.to ? '日报' : '自定义');
+    range.value = base ? JSON.parse(JSON.stringify(base.filter)) : reportFilter(source, project);
+    kind.value = base?.kind || (range.value.from === range.value.to ? '日报' : '自定义');
+    if (daily) {
+      const today = day(Date.now(), state.config.zone);
+      kind.value = '日报';
+      range.value = { from: today, to: today, ids: [], people: defaultPeople(state.config), team: '', group: '', tag: '' };
+    }
     inherit.value = base?.id || '';
     canInherit.value = inherit.value;
     aiSample.value = '';
@@ -131,9 +149,37 @@ function createWorkspace() {
     Object.assign(range.value, { from, to });
   }
   watch(
+    () => route.query.report,
+    async (target) => {
+      if (typeof target !== 'string' || route.path !== '/reports')
+        return;
+      const report = state.reports.find(r => r.id === target);
+      if (busy.value || panel.value) {
+        notify('请先完成当前操作，再打开报告通知。', 'info');
+      }
+      else if (!report) {
+        notify('找不到该报告版本。', 'warning');
+      }
+      else if (id.value === target || await open(report)) {
+        query.value = '';
+        status.value = '全部';
+        detailsHidden.value = false;
+      }
+      if (route.path === '/reports' && route.query.report === target)
+        await router.replace('/reports');
+    },
+    { immediate: true },
+  );
+  watch(
     () => route.query,
     (q) => {
-      if (q.slack || q.new) {
+      if (q.daily === '1') {
+        if (busy.value || panel.value)
+          notify('请先完成当前操作，再生成日报。', 'info');
+        else void generate(undefined, true);
+        void router.replace('/reports');
+      }
+      else if (q.slack || q.new) {
         if (q.new)
           generate();
         else delivery.slack();

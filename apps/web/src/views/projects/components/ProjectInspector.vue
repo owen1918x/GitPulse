@@ -5,26 +5,37 @@ import { useQuery } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import {
   ArrowUpRight,
+  CircleAlert,
   Files,
-  FolderOpen,
   Layers,
+  Pin,
+  PinOff,
   RefreshCw,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useRouter } from 'vue-router';
 import { post, revision, useApp } from '@/client';
 import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui';
+import { useLifecycle } from '../composables/useLifecycle';
 import { useProjects } from '../composables/useProjects';
 import ProjectWeek from './ProjectWeek.vue';
 
 const props = defineProps<{ project: Project }>();
-defineEmits<{ edit: [], inspect: [] }>();
-const { sync, projects } = useProjects();
-const { state, filter } = useApp();
+defineEmits<{ edit: [], inspect: [], remove: [] }>();
+const { pin, busy } = useLifecycle();
+const { sync, projects, when } = useProjects();
+const { state } = useApp();
 const router = useRouter();
 const now = useNow({ interval: 30000 });
 const main = computed(() => projects.value.find(p => p.id === props.project.link) ?? props.project);
+const enabled = computed(() => props.project.enabled && main.value.enabled);
+const branches = computed(() => new Set([...props.project.refs, ...props.project.selected]));
+function additionalWarning(stats: Stats) {
+  const { name, error } = props.project;
+  return stats.warnings.find(message => !error || (message !== error && !message.startsWith(`${name}：${error}`)));
+}
 const range = computed(() => {
   const [from, to] = period('近七天', day(now.value, state.config.zone));
   return { from, to, ids: [main.value.id], people: [], team: '', group: '', tag: '' };
@@ -32,7 +43,7 @@ const range = computed(() => {
 const today = computed(() => day(now.value, state.config.zone));
 const { data, error, isPending } = useQuery({
   queryKey: computed(() => ['inspector', revision.value, main.value.id, today.value]),
-  enabled: computed(() => main.value.enabled && props.project.enabled),
+  enabled,
   queryFn: () =>
     post<Stats>('/stats', {
       filter: { ...range.value, from: today.value },
@@ -52,43 +63,45 @@ const clock = computed(
     }),
 );
 function analyze() {
-  Object.assign(filter, range.value);
-  router.push('/analytics');
+  router.push({ path: '/analytics', query: { project: main.value.id } });
 }
 </script>
 
 <template>
   <aside class="inspector" aria-label="项目详情">
-    <div class="toolbar">
-      <Layers class="tile" :style="{ color: project.color }" :size="44" /><span
-        class="grow"
-      /><Button
-        variant="ghost"
-        :aria-label="`工作区 ${project.name}`"
-        title="工作区变更"
-        @click="$emit('inspect')"
-      >
+    <header>
+      <Layers :style="{ color: project.color }" :size="20" />
+      <h2>{{ project.name }}</h2><Button v-if="!project.link" variant="ghost" :title="project.pinned ? '取消置顶' : '置顶项目'" :aria-label="project.pinned ? '取消置顶' : '置顶项目'" :disabled="busy" @click="pin(project)">
+        <PinOff v-if="project.pinned" /><Pin v-else />
+      </Button>
+      <Button variant="ghost" :aria-label="`工作区 ${project.name}`" title="工作区变更" @click="$emit('inspect')">
         <Files :size="16" />
       </Button>
-    </div>
-    <h2>{{ project.name }}</h2>
-    <p class="muted small">
-      <FolderOpen :size="15" /> {{ project.path }}
+    </header>
+    <p class="path" :title="project.path">
+      {{ project.path }}
     </p>
-    <div class="toolbar controls">
-      <Button variant="outline" @click="sync(project.id)">
+    <p v-if="project.link" class="muted small">
+      合并统计至 {{ main.name }}
+    </p>
+    <div class="controls">
+      <Button variant="outline" :disabled="!project.enabled" @click="sync(project.id)">
         <RefreshCw :size="14" />同步
       </Button>
       <Button variant="outline" @click="$emit('edit')">
         <SlidersHorizontal :size="16" />项目设置
       </Button>
+      <Button variant="ghost" :disabled="busy" :title="project.link ? '移除仓库副本' : '移除项目'" :aria-label="project.link ? '移除仓库副本' : '移除项目'" @click="$emit('remove')">
+        <Trash2 />
+      </Button>
     </div>
-    <p v-if="project.error" class="warning">
-      {{ project.error }}
-    </p>
-    <p v-if="project.link" class="muted small">
-      合并统计至 {{ main.name }}
-    </p>
+    <div v-if="project.error" class="sync-error" role="status">
+      <CircleAlert :size="15" />
+      <div>
+        {{ project.error }}
+        <small v-if="project.last">上次成功 {{ when(project.last) }}</small>
+      </div>
+    </div>
     <Tabs default-value="概览">
       <TabsList class="inspector-tabs" aria-label="项目信息">
         <TabsTrigger v-for="tab in ['概览', '分支', '规则', '近七天']" :key="tab" :value="tab">
@@ -98,10 +111,10 @@ function analyze() {
       <TabsContent value="概览">
         <h3>统计配置</h3>
         <p class="pair">
-          项目分组<span>{{ project.group || '未分组' }}</span>
+          统计分组<span>{{ main.group || '未分组' }}</span>
         </p>
         <p class="pair">
-          参与统计<span>{{ project.enabled && main.enabled ? '已启用' : '已停用' }}</span>
+          参与统计<span>{{ enabled ? '已启用' : '已停用' }}</span>
         </p>
         <p class="pair">
           分支范围<span>{{
@@ -113,32 +126,34 @@ function analyze() {
             project.deep && project.ai ? '允许差异' : project.ai ? '允许分析' : '未授权'
           }}</span>
         </p>
-        <div class="actions">
+        <section>
           <h3>今日提交</h3>
-          <p v-if="!project.enabled || !main.enabled" class="muted">
+          <p v-if="!enabled" class="muted">
             已停用统计
           </p>
-          <p v-else-if="isPending" class="muted">
-            加载中…
+          <p v-else-if="isPending" class="muted" role="status">
+            正在读取提交…
           </p>
-          <p v-else-if="error || !data || data.status === '不可用'" class="warning">
-            {{ error?.message || data?.warnings[0] || '暂无可用统计' }}
+          <p v-else-if="error || !data || data.status === '不可用'" class="muted" role="status">
+            {{ error?.message || (data && additionalWarning(data)) || '今日统计不可用' }}
           </p>
           <template v-else>
-            <p v-if="data.warnings.length" class="warning">
-              {{ data.warnings[0] }}
+            <p v-if="additionalWarning(data)" class="warning">
+              {{ additionalWarning(data) }}
             </p>
             <p v-if="!data.rows.length" class="muted">
-              今天暂无有效提交
+              {{ data.status === '完整' ? '今天暂无有效提交' : '当前索引中暂无今日提交' }}
             </p>
             <p v-for="r in data.rows" :key="r.hash" class="snapshot">
-              <small>{{ clock.format(r.ts * 1000) }} · {{ r.hash.slice(0, 7) }}</small>{{ r.subject }}
+              <small>{{ clock.format(r.ts * 1000) }}<code>{{ r.hash.slice(0, 7) }}</code></small>
+              {{ r.subject }}
             </p>
           </template>
-        </div>
-      </TabsContent><TabsContent value="近七天">
-        <ProjectWeek v-if="project.enabled && main.enabled" :range="range" />
-        <p v-else>
+        </section>
+      </TabsContent>
+      <TabsContent value="近七天">
+        <ProjectWeek v-if="enabled" :range="range" :additional-warning="additionalWarning" />
+        <p v-else class="muted">
           已停用统计
         </p>
       </TabsContent>
@@ -149,14 +164,13 @@ function analyze() {
         <p class="pair">
           获取远程分支<span>{{ project.sync ? '已开启' : '已关闭' }}</span>
         </p>
-        <div class="branches">
-          <p
-            v-for="branch in new Set([...project.refs, ...project.selected])"
-            :key="branch"
-            class="pair"
-          >
+        <section>
+          <p v-if="!branches.size" class="muted">
+            暂无分支记录，可同步后查看。
+          </p>
+          <p v-for="branch in branches" :key="branch" class="pair branch">
             {{ branch.replace('refs/heads/', '本地 / ').replace('refs/remotes/', '远程 / ') }}
-            <span>{{
+            <span :class="{ invalid: !project.refs.includes(branch) }">{{
               !project.refs.includes(branch)
                 ? '失效'
                 : !project.selected.length || project.selected.includes(branch)
@@ -164,7 +178,7 @@ function analyze() {
                   : '排除'
             }}</span>
           </p>
-        </div>
+        </section>
       </TabsContent>
       <TabsContent value="规则">
         <p class="pair">
@@ -176,111 +190,156 @@ function analyze() {
         <p class="pair">
           标签<span>{{ project.tags || '无' }}</span>
         </p>
-        <p>附加文件过滤规则</p>
-        <p class="rules muted">
-          {{ main.ignore || '无' }}
-        </p>
-        <Button variant="link" @click="$emit('edit')">
-          编辑项目设置
-        </Button>
+        <section>
+          <h3>附加文件过滤规则</h3>
+          <p class="rules muted">
+            {{ main.ignore || '无' }}
+          </p>
+          <Button variant="link" @click="$emit('edit')">
+            编辑项目设置
+          </Button>
+        </section>
       </TabsContent>
     </Tabs>
-    <div class="toolbar actions">
-      <Button variant="outline" :disabled="!project.enabled || !main.enabled" @click="analyze">
+    <footer>
+      <Button variant="link" :disabled="!enabled" @click="analyze">
         查看分析<ArrowUpRight :size="14" />
       </Button>
-    </div>
+    </footer>
   </aside>
 </template>
 
 <style scoped>
 .inspector {
   overflow-wrap: anywhere;
-
+  font-size: 13px;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+  --space: 16px;
+}
+:root[data-density='compact'] .inspector {
+  --space: 12px;
+}
+header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 9px;
+}
+h2 {
+  font-size: 17px;
+  line-height: 1.4;
+}
+h3 {
   font-size: 13px;
 }
-.tile {
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-radius: 11px;
-  padding: 10px;
+.path {
+  font-size: 12px;
+  color: var(--sub);
+  user-select: text;
+  line-height: 1.55;
 }
 .controls {
-  margin-top: 18px;
+  display: grid;
+  grid-template-columns: 2fr 3fr auto;
+  gap: 8px;
+  margin-top: var(--space);
 }
 .controls button {
-  flex: 1;
+  padding-inline: 6px;
 }
-.small svg {
-  display: inline;
-  vertical-align: middle;
-  margin-right: 5px;
+.sync-error {
+  margin-top: var(--space);
+  display: flex;
+  gap: 7px;
+  font-size: 12px;
 }
-.snapshot {
-  margin-top: 15px;
-  line-height: 1.7;
+.sync-error svg {
+  margin-top: 3px;
 }
-.snapshot small {
+.sync-error small {
   display: block;
 }
-.inspector h2 {
-  margin: 12px 0 6px;
-  font-size: 20px;
+.sync-error,
+.branch span.invalid {
+  color: var(--danger);
 }
 .inspector .inspector-tabs {
   display: flex;
   width: 100%;
+  justify-content: space-between;
   padding: 0;
-  gap: 16px;
-  margin: 19px 0;
+  gap: 4px;
+  margin: var(--space) 0;
   background: transparent;
   border-radius: 0;
   border-bottom: 1px solid var(--line);
 }
+.inspector-tabs button:focus-visible {
+  outline-offset: -2px;
+}
 .inspector-tabs button[data-slot] {
   border: none;
   border-radius: 0;
-  padding: 0 0 7px;
+  padding: 4px 3px 8px;
   font-size: 13px;
 }
 .inspector-tabs button[data-state='active'] {
-  box-shadow: inset 0 -2px var(--ink);
-  font-weight: 550;
+  background: transparent;
+  box-shadow: inset 0 -2px var(--blue);
+  font-weight: 600;
+}
+[role='tabpanel']:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
 }
 .pair {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: space-between;
-  margin: 10px 0;
+  margin-top: calc(var(--space) / 2);
   color: var(--sub);
 }
 .pair span {
   color: var(--ink);
-  max-width: 65%;
+  max-width: 60%;
   text-align: right;
 }
-.branches {
-  max-height: 35vh;
-  overflow: auto;
+.branch span {
+  flex-shrink: 0;
 }
 .rules {
   white-space: pre-wrap;
-  max-height: 30vh;
-  overflow: auto;
+  user-select: text;
 }
-.actions {
+section,
+footer {
   border-top: 1px solid var(--line);
-  padding-top: 20px;
-  margin-top: 18px;
+  padding-top: var(--space);
+  margin-top: var(--space);
+}
+footer {
+  padding-top: 8px;
+  text-align: right;
+}
+.snapshot {
+  padding-block: 6px;
+}
+.snapshot + .snapshot {
+  border-top: 1px solid var(--hairline);
+}
+.snapshot small {
+  display: flex;
+  justify-content: space-between;
+  color: var(--sub);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .inspector,
   [role='tabpanel'] {
-    animation: reveal 0.2s ease-out;
+    animation: reveal 0.12s ease-out;
   }
   @keyframes reveal {
     from {
       opacity: 0;
-      transform: translateY(4px);
     }
   }
 }

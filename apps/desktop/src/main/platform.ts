@@ -1,7 +1,8 @@
+import { stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import process from 'node:process';
-import { app, dialog, safeStorage } from 'electron';
+import { app, dialog, safeStorage, shell } from 'electron';
 
 export function preparePlatform() {
   if (process.platform !== 'darwin')
@@ -17,14 +18,35 @@ export function preparePlatform() {
 }
 
 export const desktop = {
+  async directory(path: string) {
+    if (!isAbsolute(path) || !(await stat(path)).isDirectory() || await shell.openPath(path))
+      throw new Error('无法打开项目目录');
+  },
   pick: async () =>
     (await dialog.showOpenDialog({ properties: ['openDirectory'] })).filePaths[0] || '',
   codec: safeStorage,
   startup(enabled: boolean) {
+    if (!app.isPackaged)
+      throw new Error('开发模式不支持开机自启动');
     app.setLoginItemSettings({ openAtLogin: enabled });
   },
-  isEnabled: () => app.getLoginItemSettings().openAtLogin,
+  isEnabled: () => app.isPackaged && app.getLoginItemSettings().openAtLogin,
 };
+
+export async function showStartupRecovery() {
+  const dir = resolve(process.env.GITPULSE_HOME || join(homedir(), '.gitpulse'));
+  const { response } = await dialog.showMessageBox({
+    type: 'error',
+    title: 'GitPulse · 启动恢复',
+    message: '本地服务未能启动',
+    detail: `请先检查磁盘空间和目录读写权限。若刚升级过，请保留整个数据目录，核对升级前的 copy-*.sqlite 备份。请勿删除或覆盖 data.sqlite。\n\n${dir}`,
+    buttons: ['打开数据目录并退出', '退出'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0)
+    await desktop.directory(dir);
+}
 
 export function reportError(error: unknown) {
   const occupied = error instanceof Error && 'code' in error && error.code === 'EADDRINUSE';

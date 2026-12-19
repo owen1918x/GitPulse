@@ -5,21 +5,129 @@
   z-index: 20;
 }
 .overlay {
-  background: #09191f60;
+  background: var(--veil);
   display: grid;
   place-items: center;
   padding: 20px;
   z-index: 35;
-  backdrop-filter: blur(2px);
+}
+[data-slot='dialog-overlay'],
+[data-slot='alert-dialog-overlay'] {
+  background: var(--veil);
+}
+.dialog,
+[data-slot='alert-dialog-content'] {
+  --dialog-inset: clamp(16px, 3vw, 24px);
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--floating-shadow);
+  scrollbar-width: thin;
 }
 .dialog {
-  background: var(--surface);
-  border-radius: var(--rad);
-  width: min(690px, 100%);
-  max-height: 90vh;
+  width: min(640px, calc(100vw - 32px));
+  padding: var(--dialog-inset);
+  grid-template-columns: minmax(0, 1fr);
+}
+.dialog > h2:not(.sr-only) {
+  padding-right: 32px;
+  font-size: 17px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dialog > h2 + p:not(.sr-only) {
+  color: var(--sub);
+  line-height: 1.65;
+  margin: -8px 0 0;
+  overflow-wrap: anywhere;
+}
+.dialog > [data-slot='dialog-close'] {
+  top: 16px;
+  right: 16px;
+  min-height: 30px;
+  width: 30px;
+}
+.dialog.framed {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+.dialog.form-dialog {
+  width: min(520px, calc(100vw - 32px));
+}
+.dialog-heading {
+  padding: 19px 56px 16px var(--dialog-inset);
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  overflow-wrap: anywhere;
+  max-height: 28dvh;
   overflow: auto;
-  padding: 25px;
-  box-shadow: 0 14px 90px #12232b26;
+}
+.dialog-heading h2,
+[data-slot='alert-dialog-title'] {
+  font-size: 17px;
+  line-height: 1.45;
+  letter-spacing: -0.15px;
+}
+.dialog-heading p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--sub);
+}
+.dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  padding: 20px var(--dialog-inset);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 16px;
+}
+.dialog-body .toolbar {
+  column-gap: 18px;
+}
+.dialog-body label:has(> [data-slot='checkbox']) {
+  gap: 7px;
+  cursor: pointer;
+  min-height: 24px;
+}
+.dialog-actions,
+[data-slot='alert-dialog-footer'] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 13px var(--dialog-inset);
+  background: var(--side);
+  border-top: 1px solid var(--line);
+}
+.dialog-actions button:not(.link),
+[data-slot='alert-dialog-footer'] button {
+  min-width: 72px;
+  margin: 0;
+}
+.dialog-actions .link {
+  padding-inline: 0;
+  white-space: normal;
+}
+@media (max-height: 620px) {
+  .dialog.framed {
+    max-height: calc(100dvh - 20px);
+  }
+  .dialog-heading,
+  .dialog-actions,
+  .dialog-body {
+    padding-block: 12px;
+  }
 }
 .spin {
   animation: spin 1.2s linear infinite;

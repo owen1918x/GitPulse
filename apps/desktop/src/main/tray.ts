@@ -1,10 +1,11 @@
+import type { Point, Rectangle } from 'electron';
 import { app, Menu, Tray } from 'electron';
 import { pulse } from './icon';
 import { desktop, reportError } from './platform';
 
 interface TrayActions {
   open: (path?: '/' | '/reports' | '/tasks') => Promise<void>
-  panel: () => Promise<void>
+  panel: (bounds: Rectangle, position: Point) => Promise<void>
   synchronize: () => Promise<void>
   generate: () => Promise<unknown>
 }
@@ -41,7 +42,8 @@ export function createTray(actions: TrayActions) {
       },
       { type: 'separator' },
       {
-        label: '开机自启动',
+        label: app.isPackaged ? '开机自启动' : '开机自启动（开发模式不可用）',
+        enabled: app.isPackaged,
         type: 'checkbox',
         checked: desktop.isEnabled(),
         click: (item) => {
@@ -59,8 +61,8 @@ export function createTray(actions: TrayActions) {
   // Re-read login settings after the web preferences have changed.
   const popup = () => tray.popUpContextMenu(menu());
   tray.on('right-click', popup);
-  tray.on('click', () => {
-    void actions.panel().catch(reportError);
+  tray.on('click', (_, bounds, position) => {
+    void actions.panel(bounds, position).catch(reportError);
   });
   return { tray, menu, home };
 }

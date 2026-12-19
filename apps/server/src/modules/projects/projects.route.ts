@@ -1,19 +1,50 @@
 import type { Project } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
 import type { Context } from '../../config/context';
+import { randomUUID } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
 import { diff, scan, workspace } from '@gitpulse/git-engine';
 import { projectSchema } from '@gitpulse/shared';
 import { z } from 'zod';
-import { saveProjects } from './projects.service';
+import { lifecycleSchema, pathKey, saveProjects, updateLifecycle } from './projects.service';
 
 export function registerProjects(app: FastifyInstance, { store, jobs, desktop }: Context) {
+  async function discover(roots: string[]) {
+    const found = await scan(roots);
+    const removed = store.all<Project>('removed');
+    for (const p of found) {
+      const known = removed.find(q => pathKey(q.path) === pathKey(p.path));
+      if (known) {
+        p.id = known.id;
+        p.removed = true;
+      }
+      else if (store.get('retired-id', p.id) || removed.some(q => q.id === p.id)) {
+        p.id = randomUUID();
+      }
+    }
+    return found;
+  }
+  app.post('/api/projects/lifecycle', async (req) => {
+    const op = lifecycleSchema.parse(req.body);
+    if (op.action !== 'pin' && (jobs.running.size || jobs.tasks.size))
+      throw new Error('请等当前任务完成后再调整项目');
+    updateLifecycle(store, op);
+    return { ok: true };
+  });
+  app.post('/api/projects/directory', async (req) => {
+    const { id } = z.object({ id: z.string().min(1) }).parse(req.body);
+    const p = store.get<Project>('project', id);
+    if (!desktop?.directory || !p)
+      throw new Error('请在桌面客户端中打开已添加的项目');
+    await desktop.directory(await realpath(p.path));
+    return { ok: true };
+  });
   app.post('/api/scan', async (req) => {
     const { roots, includeRoots } = z.object({ roots: z.array(z.string().min(1)).min(1), includeRoots: z.boolean().optional() }).parse(req.body);
     if (!includeRoots)
-      return scan(roots);
+      return discover(roots);
     const resolved = [...new Set(await Promise.all(roots.map(root => realpath(root))))];
-    return { roots: resolved, projects: await scan(resolved) };
+    return { roots: resolved, projects: await discover(resolved) };
   });
   app.post('/api/pick', async () => {
     if (!desktop)

@@ -1,8 +1,8 @@
 import process from 'node:process';
-import { app, protocol, session } from 'electron';
+import { app, BrowserWindow, protocol, session } from 'electron';
 import { monitorService } from './health';
 import { attachLifecycle } from './lifecycle';
-import { preparePlatform, reportError } from './platform';
+import { preparePlatform, reportError, showStartupRecovery } from './platform';
 import { setupProbe } from './probe';
 import { origin, registerResources } from './protocol';
 import { launchService } from './service';
@@ -25,6 +25,18 @@ protocol.registerSchemesAsPrivileged([
 preparePlatform();
 const probe = setupProbe();
 
+if (!app.isPackaged && process.env.GITPULSE_DEV_PORT) {
+  process.on('message', (message) => {
+    if (message === 'quit')
+      app.quit();
+    if (message === 'preload' && app.isReady()) {
+      for (const window of BrowserWindow.getAllWindows())
+        window.reload();
+    }
+  });
+  process.on('disconnect', () => app.quit());
+}
+
 async function boot() {
   const port = Number(process.env.GITPULSE_PORT || 43127);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
@@ -42,6 +54,17 @@ async function boot() {
     await service.terminate();
     return;
   }
+  // Keep the workspace and tray unavailable until migrations have succeeded.
+  if (!probe) {
+    try {
+      await service.ready;
+    }
+    catch {
+      await showStartupRecovery();
+      app.exit(1);
+      return;
+    }
+  }
   const local = session.fromPartition('persist:gitpulse');
   const unregister = registerResources(local, service, port);
   let shellTray: ReturnType<typeof createTray>;
@@ -51,8 +74,8 @@ async function boot() {
     open: async (path = '/') => {
       await windows.open(path === '/reports' ? 'reports' : path === '/tasks' ? 'tasks' : 'main');
     },
-    panel: async () => {
-      await windows.open('tray');
+    panel: async (bounds, position) => {
+      await windows.toggleTray(bounds, position);
     },
     synchronize: () => service.synchronize(),
     generate: () => service.generate(),
@@ -67,7 +90,6 @@ async function boot() {
   }
   else {
     shellTray.home();
-    await service.ready;
   }
 }
 

@@ -1,26 +1,75 @@
 <script setup lang="ts">
+import type { Note } from '@gitpulse/shared';
 import { iso } from '@gitpulse/shared';
 import { addDays, parseISO } from 'date-fns';
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  List,
-  NotebookPen,
-  Pencil,
-  Plus,
-  Trash2,
-} from 'lucide-vue-next';
+import { CalendarDays, ChevronLeft, ChevronRight, List, NotebookPen, Plus, Search } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
 import { Button, Input } from '@/components/ui';
+import EmptyState from '@/components/ui/EmptyState.vue';
 import SelectionRail from '@/components/ui/SelectionRail.vue';
 import { detailsHidden } from '@/layouts/desktop';
 import DetailSplit from '@/layouts/DetailSplit.vue';
 import NoteCalendar from './components/NoteCalendar.vue';
 import NoteEditor from './components/NoteEditor.vue';
+import NoteEntry from './components/NoteEntry.vue';
 import { useNotes } from './composables/useNotes';
 
 const { cancel, today, date, calendar, query, busy, editing, records, project, edit, save }
   = useNotes();
+const searchLabel = ref<HTMLLabelElement>();
+const journal = ref<HTMLElement>();
+const heading = ref<HTMLElement>();
+const shortDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' });
+const fullDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' });
+function describe(value: string) {
+  const now = today();
+  const format = now.slice(0, 4) === value.slice(0, 4) ? shortDate : fullDate;
+  const day = parseISO(value);
+  return [now === value ? '今天' : '', format.format(day), weekday.format(day)].filter(Boolean).join(' · ');
+}
+const groups = computed(() => {
+  const dates = new Map<string, Note[]>();
+  for (const note of records.value) {
+    const items = dates.get(note.date);
+    if (items)
+      items.push(note);
+    else
+      dates.set(note.date, [note]);
+  }
+  return Array.from(dates, ([day, items]) => ({ day, items }));
+});
+function choose(day: string) {
+  date.value = day;
+  calendar.value = true;
+  detailsHidden.value = false;
+  void nextTick(() => heading.value?.scrollIntoView({ block: 'nearest' }));
+}
+function shift(days: number) {
+  date.value = iso(addDays(parseISO(date.value), days));
+}
+let opener: HTMLElement | null = null;
+function start(note?: Note) {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  void edit(note);
+}
+watch(() => Boolean(editing.value || busy.value), async (locked) => {
+  if (locked)
+    return;
+  await nextTick();
+  const target = opener?.isConnected && opener !== document.body ? opener : heading.value;
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: 'nearest' });
+  opener = null;
+});
+function move(event: KeyboardEvent, direction: number) {
+  const rows = Array.from(journal.value?.querySelectorAll<HTMLButtonElement>('.edit-record') ?? []);
+  const index = rows.indexOf(event.target as HTMLButtonElement);
+  if (index >= 0) {
+    event.preventDefault();
+    rows[index + direction]?.focus();
+  }
+}
 </script>
 
 <template>
@@ -36,72 +85,61 @@ const { cancel, today, date, calendar, query, busy, editing, records, project, e
           <List :size="15" />时间线
         </Button>
       </SelectionRail>
-      <Button :disabled="busy || !!editing" @click="edit()">
+      <Button :disabled="busy || !!editing" @click="start()">
         <Plus :size="16" />添加记录
       </Button>
     </div>
     <DetailSplit>
-      <section class="journal">
+      <section ref="journal" class="journal">
         <NoteEditor v-model="editing" :busy="busy" @cancel="cancel" @save="save" />
-        <div class="toolbar">
-          <Button
-            v-if="calendar"
-            variant="ghost"
-            aria-label="前一天"
-            @click="date = iso(addDays(parseISO(date), -1))"
-          >
-            <ChevronLeft />
-          </Button><strong>{{ calendar ? date : '全部记录' }}</strong><Button
-            v-if="calendar"
-            variant="ghost"
-            aria-label="后一天"
-            @click="date = iso(addDays(parseISO(date), 1))"
-          >
-            <ChevronRight />
-          </Button>
-          <small class="count" aria-live="polite">{{ records.length }} 条</small>
+        <div ref="heading" class="toolbar heading" tabindex="-1">
+          <h2>{{ calendar ? describe(date) : '全部记录' }}</h2>
+          <small aria-live="polite">{{ records.length }} 条</small>
+          <div v-if="calendar" class="pager">
+            <Button variant="ghost" aria-label="前一天" title="前一天" @click="shift(-1)">
+              <ChevronLeft />
+            </Button>
+            <Button variant="ghost" aria-label="后一天" title="后一天" @click="shift(1)">
+              <ChevronRight />
+            </Button>
+          </div>
           <div class="grow" />
-          <Input v-model="query" type="search" placeholder="搜索记录" aria-label="搜索记录" />
+          <label ref="searchLabel" class="query">
+            <Search :size="15" />
+            <Input v-model="query" type="search" :placeholder="calendar ? '搜索当天记录' : '搜索全部记录'" aria-label="搜索记录" @keydown.esc="query = ''" />
+          </label>
         </div>
-        <div v-if="!records.length" class="empty">
-          <NotebookPen :size="24" />
-          <strong>{{
-            query ? '没有匹配的记录' : calendar ? '当天还没有工作记录' : '还没有工作记录'
-          }}</strong>
-          <Button v-if="query" variant="link" @click="query = ''">
+        <EmptyState
+          v-if="!records.length && !editing"
+          :icon="query.trim() ? Search : NotebookPen"
+          :title="query.trim() ? '没有匹配的记录' : calendar ? '当天还没有工作记录' : '还没有工作记录'"
+        >
+          <Button v-if="query.trim() && calendar" variant="outline" @click="calendar = false; searchLabel?.control?.focus()">
+            在全部记录中搜索
+          </Button>
+          <Button v-else-if="query.trim()" variant="outline" @click="query = ''; searchLabel?.control?.focus()">
             清除搜索
           </Button>
-          <Button v-else-if="!editing" variant="link" @click="edit()">
+          <Button v-else variant="outline" :disabled="busy" @click="start()">
             写一条记录
           </Button>
-        </div>
-        <TransitionGroup name="record" tag="div" class="timeline">
-          <article v-for="n in records" :key="n.id">
-            <div class="toolbar muted">
-              <time>{{ calendar ? '' : n.date }} {{ n.time }}</time>
-              <span class="category">{{ n.category }}</span>
-              {{ project(n.pid) }}
-              <div class="grow" />
-              <Button
-                variant="ghost"
-                :disabled="busy || !!editing"
-                aria-label="编辑记录"
-                @click="edit(n)"
-              >
-                <Pencil :size="14" />
-              </Button>
-              <Button
-                variant="ghost"
-                aria-label="删除记录"
-                :disabled="busy || !!editing"
-                @click="save(n, true)"
-              >
-                <Trash2 :size="14" />
-              </Button>
+        </EmptyState>
+        <div class="timeline" @keydown.up="move($event, -1)" @keydown.down="move($event, 1)">
+          <section v-for="group in groups" :key="group.day" class="day">
+            <div v-if="!calendar" class="day-label">
+              <button :title="`查看 ${group.day} 的日历`" @click="choose(group.day)">
+                <time :datetime="group.day">{{ describe(group.day) }}</time>
+                <ChevronRight :size="14" />
+              </button>
+              <small>{{ group.items.length }} 条</small>
             </div>
-            <p>{{ n.text }}</p>
-          </article>
-        </TransitionGroup>
+            <NoteEntry
+              v-for="n in group.items" :key="n.id" :note="n" :project="project(n.pid)"
+              :disabled="busy || !!editing" :active="editing?.id === n.id"
+              @edit="start(n)" @remove="save(n, true)"
+            />
+          </section>
+        </div>
       </section>
       <template #detail>
         <NoteCalendar v-model="date" :today="today" @choose="calendar = true" />
@@ -113,103 +151,76 @@ const { cancel, today, date, calendar, query, busy, editing, records, project, e
 <style scoped>
 .journal {
   padding: var(--page-y) var(--page-x);
+  min-width: 0;
+  container-type: inline-size;
 }
-.count,
-.category {
-  padding: 2px 7px;
-  border-radius: 5px;
+.heading {
+  gap: 9px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.heading h2 {
+  font-size: 15px;
+}
+small {
+  color: var(--sub);
   font-size: 12px;
-  background: var(--soft);
+}
+.pager {
+  display: flex;
+  gap: 1px;
+}
+.pager button {
+  height: 28px;
+  width: 28px;
   color: var(--sub);
 }
-.timeline {
+.query {
+  display: flex;
   position: relative;
+  align-items: center;
+  max-width: 100%;
 }
-time {
-  font-size: 12px;
-  color: var(--ink);
-  font-weight: 550;
-}
-article::before {
-  content: '';
+.query svg {
   position: absolute;
-  left: -4px;
-  top: 12px;
-  width: 7px;
-  height: 7px;
-  background: var(--weak);
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--paper);
+  left: 11px;
+  pointer-events: none;
+  color: var(--sub);
 }
-article:hover::before {
-  background: var(--blue);
+.query input {
+  padding-left: 34px;
+  width: 202px;
 }
-article .toolbar {
-  font-size: 12px;
+.day-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 18px;
+  padding-block: 4px;
 }
-article button:last-child:hover {
-  color: var(--red);
-}
-.empty strong {
-  color: var(--ink);
-}
-.empty svg {
-  color: var(--weak);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .record-enter-active,
-  .record-move {
-    transition:
-      transform 0.2s ease-out,
-      opacity 0.2s;
-  }
-  .record-enter-from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  article::before {
-    transition: background 0.15s;
-  }
-}
-.empty {
-  text-align: center;
-  padding: 65px 0;
-}
-article {
-  position: relative;
-  margin-left: 4px;
-  border-left: 1px solid var(--line);
-  padding: 0 0 12px 18px;
-}
-article:first-child {
-  margin-top: 20px;
-}
-article:last-child {
-  border-color: transparent;
-}
-article p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin: 8px 0;
-  line-height: 1.8;
+.day-label button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   font-size: 14px;
+  font-weight: 600;
+  background: transparent;
+  border: 0;
+  padding: 3px 0;
 }
-input[type='search'] {
-  max-width: 180px;
-}
-
-.category {
+.day-label button:hover {
   color: var(--blue);
-  background: var(--accent);
-  overflow-wrap: anywhere;
 }
-article .toolbar {
-  overflow-wrap: anywhere;
+.day-label svg {
+  color: var(--sub);
 }
-html[data-density='compact'] article {
-  padding-bottom: 4px;
+@container (max-width: 510px) {
+  .query,
+  .query input {
+    width: 100%;
+  }
 }
-html[data-density='compact'] article p {
-  margin-block: 3px;
+html[data-density='compact'] .day-label {
+  margin-top: 9px;
 }
 </style>

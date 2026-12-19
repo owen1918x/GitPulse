@@ -1,80 +1,112 @@
 <script setup lang="ts">
-import { ArrowUpRight, FolderGit2 } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { ArrowUpRight, ChevronDown, FolderGit2 } from 'lucide-vue-next';
+import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import Chart from '@/components/charts/Chart.vue';
+import { Button } from '@/components/ui';
 import { formatCount as fmt } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 
-const { distribution, metrics, stats, scroll, known } = useStatistics();
-const { filter, state } = useApp();
+const { distribution, metrics, stats, selectProject, known, projects, isFetching } = useStatistics();
+const { state } = useApp();
 const total = computed(() => metrics.value.add + metrics.value.del);
 const slices = computed(() => {
   const used = new Set<string>();
   const labels = new Set<string>();
   return distribution.value.map((p, index) => {
-    let color = state.projects.find(item => item.id === p.id)?.color;
+    const project = projects.value.get(p.id);
+    let color = project?.color;
     if (!color || used.has(color))
       color = `hsl(${(index * 137 + 240) % 360} 53% 55%)`;
     used.add(color);
     let key = p.key;
     for (let i = 2; labels.has(key); i++) key = `${p.key} · ${i}`;
     labels.add(key);
-    return { ...p, color, key };
+    const share = total.value ? 100 * p.value / total.value : 0;
+    return { ...p, color, key, path: project?.path, share };
   });
 });
+const expanded = ref(false);
+const limit = 8;
+const visible = computed(() => expanded.value ? slices.value : slices.value.slice(0, limit));
+const ring = computed(() => slices.value.length <= 5);
+function percentage(share: number) {
+  if (share > 0 && share < 1)
+    return '<1%';
+  if (share > 99 && share < 100)
+    return '>99%';
+  return `${Math.round(share)}%`;
+}
 function pickSlice(label: string) {
   const slice = slices.value.find(p => p.key === label);
   if (slice)
     select(slice.id);
 }
 function select(id: string) {
-  filter.ids = [id];
-  scroll();
+  selectProject(id);
 }
 </script>
 
 <template>
-  <div class="toolbar">
-    <h2 class="grow">
-      项目贡献
-    </h2>
-    <RouterLink to="/projects">管理项目 <ArrowUpRight :size="14" /></RouterLink>
-  </div>
-  <div v-if="distribution.length" class="contribution">
-    <div class="project-ring">
-      <Chart :data="slices" type="ring" :height="180" @select="pickSlice" />
-      <div>
-        <strong>{{ fmt(total) }}</strong>变更行数
-      </div>
+  <section class="contribution" aria-label="项目贡献">
+    <div class="toolbar">
+      <h2 class="grow">
+        项目贡献
+      </h2>
+      <RouterLink to="/projects">管理项目 <ArrowUpRight :size="14" /></RouterLink>
     </div>
-    <button v-for="p in slices" :key="p.id" @click="select(p.id)">
-      <i :style="{ background: p.color }" /><span class="ellipsis grow">{{ p.key }}</span>{{ fmt(p.value) }}<small>{{ Math.round((100 * p.value) / total) }}%</small>
-    </button>
-  </div>
-  <div v-else class="empty">
-    <FolderGit2 />{{ known ? '暂无代码变更' : '当前范围无可用统计' }}
-  </div>
+    <template v-if="known && slices.length">
+      <div v-if="ring" class="project-ring">
+        <Chart :data="slices" type="ring" :height="164" @select="pickSlice" />
+        <div>
+          <strong>{{ slices.length }}</strong>个项目
+        </div>
+      </div>
+      <p class="summary">
+        <span>变更行数</span><b>{{ fmt(total) }}</b>
+      </p>
+      <button
+        v-for="p in visible"
+        :key="p.id"
+        class="project"
+        :title="[p.key, p.path, '查看关联提交'].filter(Boolean).join(' · ')"
+        :aria-label="`查看 ${p.key} 的提交，变更 ${fmt(p.value)} 行，${p.path || ''}`"
+        @click="select(p.id)"
+      >
+        <span class="name"><i v-if="ring" :style="{ background: p.color }" /><span class="ellipsis">{{ p.key }}</span></span>
+        <span>{{ fmt(p.value) }}</span>
+        <small>{{ percentage(p.share) }}</small>
+        <span v-if="!ring" class="track"><i :style="{ width: `${p.share}%` }" /></span>
+      </button>
+      <Button v-if="slices.length > limit" variant="link" class="toggle" :aria-expanded="expanded" @click="expanded = !expanded">
+        {{ expanded ? '收起项目' : `查看全部 ${slices.length} 个项目` }}<ChevronDown />
+      </Button>
+    </template>
+    <p v-else class="no-data" role="status">
+      <FolderGit2 :size="18" />{{ isFetching ? '正在读取项目贡献…' : known ? '暂无代码变更' : '当前范围无可用统计' }}
+    </p>
+  </section>
   <hr>
   <h2>增删比例</h2>
   <div class="ratio">
-    <i v-if="known && total" :style="{ width: `${(metrics.add / total) * 100}%` }" /><b
-      v-if="known && total"
-      class="grow"
-    />
+    <template v-if="known && total">
+      <i v-if="metrics.add" :style="{ flex: metrics.add }" />
+      <b v-if="metrics.del" :style="{ flex: metrics.del }" />
+    </template>
   </div>
-  <div class="toolbar change">
-    <span class="grow">新增 {{ known ? fmt(metrics.add) : '—' }}</span>删除 {{ known ? fmt(metrics.del) : '—' }}
+  <div class="change">
+    <span>新增 {{ known ? `+${fmt(metrics.add)}` : '—' }}</span>
+    <span>删除 {{ known ? `−${fmt(metrics.del)}` : '—' }}</span>
   </div>
   <hr>
-  <h2>统计口径</h2>
+  <h2>数据来源</h2>
   <dl>
     <dt>时间归属</dt>
     <dd>作者时间</dd>
     <dt>时区</dt>
     <dd>{{ state.config.zone }}</dd>
     <dt>数据覆盖</dt>
-    <dd>{{ stats.status }}</dd>
+    <dd>{{ isFetching && !known ? '读取中…' : stats.status }}</dd>
     <dt>统计规则</dt>
     <dd>
       <RouterLink to="/settings?tab=统计规则">查看设置<ArrowUpRight :size="14" /></RouterLink>
@@ -95,80 +127,134 @@ a:hover {
 }
 .project-ring {
   position: relative;
-  margin-block: 14px;
+  margin-top: 8px;
 }
-.project-ring div:last-child {
-  position: absolute;
-  inset: 0;
+.project-ring div:last-child,
+.no-data {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   color: var(--sub);
   font-size: 12px;
+}
+.project-ring div:last-child {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
 }
+.no-data {
+  min-height: 100px;
+  gap: 8px;
+}
 strong {
-  font-size: 21px;
+  font-size: 22px;
   color: var(--ink);
 }
-.contribution button {
+.summary,
+.change {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.summary {
+  color: var(--sub);
+  margin: 14px 0 6px;
+}
+.summary b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 40px;
   width: 100%;
   background: none;
   border: none;
   text-align: left;
-  gap: 9px;
-  padding: 5px 3px;
+  gap: 5px 8px;
+  padding: 6px 2px;
+  font-weight: 400;
 }
-.contribution button:hover {
+.project:hover,
+.project:focus-visible {
   color: var(--blue);
   background: var(--soft);
 }
-.contribution i {
+.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.name i {
+  flex: none;
   height: 8px;
   width: 8px;
   border-radius: 50%;
 }
 small {
-  min-width: 38px;
   text-align: right;
+  font-size: 12px;
+  color: var(--sub);
+}
+.track {
+  grid-column: 1 / -1;
+  background: var(--soft);
+  border-radius: 2px;
+  height: 3px;
+}
+.track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+}
+.toggle {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 hr {
-  margin: 24px 0;
+  margin: 20px 0;
   border-color: var(--line);
 }
 .ratio {
   display: flex;
   gap: 2px;
-  height: 9px;
-  border-radius: 5px;
+  height: 7px;
+  border-radius: 3px;
   background: var(--soft);
-  margin: 18px 0 10px;
+  margin: 14px 0 8px;
   overflow: hidden;
 }
 .ratio i,
-.change span {
+.change span:first-child {
   color: var(--green);
 }
 .ratio b,
-.change {
+.change span:last-child {
   color: var(--red);
-  font-size: 13px;
 }
 .ratio > * {
   background: currentColor;
 }
 dl {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 14px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
   font-size: 13px;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 dt {
   color: var(--sub);
 }
 dd {
+  margin: 0;
   text-align: right;
   overflow-wrap: anywhere;
 }

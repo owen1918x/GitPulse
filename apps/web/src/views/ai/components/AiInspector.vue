@@ -2,26 +2,19 @@
 import { ArrowUpRight, Check, ChevronRight, Globe, ShieldCheck, Terminal } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { Button } from '@/components/ui';
-import { confirm as confirmAction } from '@/services/dialog';
 import { useAiWorkspace } from '../composables/useAiWorkspace';
 
-const { state, job, key, current, tab, tabs } = useAiWorkspace();
+const { state, job, switchProvider, current, tab, tabs } = useAiWorkspace();
 const saved = computed(() => state.config);
 const projects = computed(() => state.projects.filter(p => p.enabled && !p.link));
 const authorized = computed(() => projects.value.filter(p => p.ai));
 function name(id: string) {
-  return saved.value.providers.find(p => p.id === id)?.name || '未启用';
+  const service = saved.value.providers.find(p => p.id === id);
+  return service?.kind === 'Cursor' ? `${service.name}（已停用）` : service?.name || '未启用';
 }
 async function edit(id: string) {
-  if (
-    id !== current.value
-    && key.value
-    && !(await confirmAction('切换服务会清空未保存的密钥。', '切换模型服务？', '切换', true))
-  ) {
-    return;
-  }
+  await switchProvider(id);
   tab.value = tabs[0];
-  current.value = id;
 }
 </script>
 
@@ -29,10 +22,10 @@ async function edit(id: string) {
   <div class="summary">
     <div class="toolbar">
       <h2>已保存的服务</h2>
-      <span class="pill">{{ saved.providers.length }}</span>
+      <span class="grow" /><small>{{ saved.providers.length }}</small>
     </div>
     <p v-if="!saved.providers.length" class="muted">
-      添加并保存服务后，可将它分配给报告生成或提示词任务。
+      暂无已保存的服务
     </p>
     <Button
       v-for="p in saved.providers"
@@ -51,7 +44,15 @@ async function edit(id: string) {
       <dt>报告生成</dt>
       <dd>{{ name(saved.provider) }}</dd>
       <dt>提示词与风格</dt>
-      <dd>{{ saved.promptProvider ? name(saved.promptProvider) : '跟随报告服务' }}</dd>
+      <dd>
+        {{
+          saved.promptProvider
+            ? name(saved.promptProvider)
+            : saved.provider
+              ? '跟随报告服务'
+              : '未启用'
+        }}
+      </dd>
       <dt>备用服务</dt>
       <dd>{{ name(saved.fallback) }}</dd>
       <dt>单次调用预算</dt>
@@ -67,7 +68,7 @@ async function edit(id: string) {
       <i :style="{ width: `${(authorized.length / Math.max(1, projects.length)) * 100}%` }" />
     </div>
     <p class="muted">
-      输入范围为{{ saved.aiMode }}模式。未授权的项目不发送给模型。
+      {{ saved.aiMode }}模式 · 仅发送已授权项目的数据。
     </p>
     <RouterLink class="toolbar" to="/projects">管理项目权限<ArrowUpRight /></RouterLink>
   </div>
@@ -76,7 +77,8 @@ async function edit(id: string) {
 <style scoped>
 .summary {
   display: grid;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
   font-size: 13px;
   min-width: 0;
 }
@@ -93,6 +95,7 @@ dt {
   color: var(--sub);
 }
 dd {
+  margin: 0;
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -117,7 +120,7 @@ svg {
 }
 .meter i {
   display: block;
-  height: 6px;
+  height: 3px;
   background: var(--blue);
 }
 </style>

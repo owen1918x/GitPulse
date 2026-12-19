@@ -22,9 +22,9 @@ const { download, upload, readFile, apply, staging, busy } = useTransfer();
       </Button>
       <input ref="upload" type="file" hidden accept=".json" @change="readFile">
     </div>
-    <template v-if="staging">
+    <div v-if="staging" class="preview">
       <strong>预览 · {{ staging.projects.length }} 个项目，{{ staging.templates.length }} 个模板</strong>
-      <p class="warning">
+      <p class="muted">
         确认后仅读取可信本地项目路径。新项目默认停用，关闭同步和
         AI。已有项目和同名模板会跳过，默认模型、模板、Slack 和自动化设置保持不变。
       </p>
@@ -36,6 +36,6 @@ const { download, upload, readFile, apply, staging, busy } = useTransfer();
           取消
         </Button>
       </div>
-    </template>
+    </div>
   </section>
 </template>

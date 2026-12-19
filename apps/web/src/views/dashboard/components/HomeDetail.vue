@@ -6,16 +6,17 @@ import { useApp } from '@/client';
 import { Button } from '@/components/ui';
 import { openQuick } from '@/layouts/desktop';
 import { useDiscovery } from '@/stores/discovery';
+import { awaitingReview, syncFailed } from '@/utils/pending';
 import { useStatistics } from '../composables/useStatistics';
 
 const props = defineProps<{ week: Week }>();
 const { state, filter } = useApp();
-const { stats, today, selected, name, selectDate } = useStatistics();
+const { stats, isFetching, today, selected, name, selectDate } = useStatistics();
 const discovery = useDiscovery();
 const pending = computed(() => [
   { label: '新项目待确认', count: discovery.pending.length, to: '/projects?scan=1' },
-  { label: '待审核报告', count: state.reports.filter(r => r.delivery === '待审核').length, to: '/reports' },
-  { label: '同步异常', count: state.projects.filter(p => p.error).length, to: '/projects' },
+  { label: '待审核报告', count: state.reports.filter(awaitingReview).length, to: '/reports' },
+  { label: '同步异常', count: state.projects.filter(syncFailed).length, to: '/projects' },
   { label: '执行中的任务', count: state.tasks.length, to: '/tasks' },
 ].filter(item => item.count));
 const max = computed(() => Math.max(1, ...props.week.days.map(day => day.count)));
@@ -30,6 +31,16 @@ const projects = computed(() =>
     }))
     .sort((a, b) => b.count - a.count),
 );
+const slices = computed(() => {
+  const total = projects.value.reduce((sum, p) => sum + p.count, 0);
+  let offset = 0;
+  return projects.value.map((project) => {
+    const length = project.count * 100 / total;
+    const start = offset;
+    offset += length;
+    return { ...project, start, length };
+  });
+});
 const notes = computed(() =>
   state.notes.filter(n => n.date === today.value).sort((a, b) => b.time.localeCompare(a.time)),
 );
@@ -55,11 +66,13 @@ function short(date: string) {
         v-for="day in week.days"
         :key="day.date"
         :class="{ today: day.date === today }"
-        :title="`${day.date} · ${day.count} 次提交`"
+        :title="day.date > today ? day.date : week.status !== '完整' && !day.count
+          ? `${day.date} · 数据未知`
+          : `${day.date} · ${day.count} 次提交`"
         :disabled="day.date > today"
         @click="selectDate(day.date)"
       >
-        {{ day.count || '' }}<i :style="{ height: `${3 + (day.count / max) * 75}px` }" />{{
+        {{ day.count || (day.date <= today && week.status !== '完整' ? '—' : '') }}<i :style="{ height: `${3 + (day.count / max) * 75}px` }" />{{
           day.label
         }}
       </button>
@@ -74,15 +87,39 @@ function short(date: string) {
       </h2>
       <small>{{ selected }}</small>
     </div>
-    <div v-if="projects.length" class="distribution">
-      <i v-for="p in projects" :key="p.id" :style="{ flex: p.count, background: p.color }" />
+    <div v-if="projects.length" class="breakdown">
+      <svg v-if="projects.length <= 5" viewBox="0 0 100 100" aria-hidden="true">
+        <circle
+          v-for="p in slices"
+          :key="p.id"
+          cx="50"
+          cy="50"
+          r="43"
+          fill="none"
+          :stroke="p.color"
+          stroke-width="10"
+          transform="rotate(-90 50 50)"
+          pathLength="100"
+          :stroke-dasharray="`${p.length} ${100 - p.length}`"
+          :stroke-dashoffset="-p.start"
+        />
+        <text x="50" y="50" dominant-baseline="central" text-anchor="middle">{{ stats.metrics.count }}</text>
+      </svg>
+      <div v-else class="distribution">
+        <i v-for="p in projects" :key="p.id" :style="{ flex: p.count, background: p.color }" />
+      </div>
+      <div class="legend">
+        <button v-for="p in projects" :key="p.id" class="project" :title="p.label" @click="filter.ids = [p.id]">
+          <i :style="{ background: p.color }" /><span class="ellipsis grow">{{ p.label }}</span>{{ p.count }} 次
+        </button>
+      </div>
     </div>
+    <p v-else-if="isFetching">
+      正在读取项目分布…
+    </p>
     <p v-else>
       {{ stats.status === '不可用' ? '当前范围无可用数据' : '当前范围暂无有效提交' }}
     </p>
-    <button v-for="p in projects" :key="p.id" class="project" @click="filter.ids = [p.id]">
-      <i :style="{ background: p.color }" /><span class="ellipsis grow">{{ p.label }}</span>{{ p.count }} 次
-    </button>
     <hr>
     <div class="toolbar">
       <h2><RouterLink to="/notes">{{ selected === '今日' ? '工作记录' : '今日工作记录' }}</RouterLink></h2>
@@ -115,6 +152,7 @@ h2,
   margin-top: 14px;
 }
 .total b {
+  font-weight: 550;
   font-size: 27px;
   line-height: 1.2;
 }
@@ -141,7 +179,7 @@ h2,
 }
 .week i {
   display: block;
-  background: color-mix(in srgb, var(--blue) 30%, var(--paper));
+  background: light-dark(#c9cddc, #52596c);
   border-radius: 4px 4px 1px 1px;
   width: min(22px, 90%);
   transition: height 0.32s var(--ease-out);
@@ -157,13 +195,44 @@ hr {
   border-top: 1px solid var(--line);
   margin: 24px 0;
 }
+.summary {
+  container-type: inline-size;
+}
+.breakdown {
+  margin-top: 15px;
+}
+.breakdown:has(svg) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.breakdown svg {
+  width: min(34%, 96px);
+}
+.breakdown text {
+  fill: var(--ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+.legend {
+  min-width: 0;
+  flex: 1;
+}
+@container (max-width: 230px) {
+  .breakdown:has(svg) {
+    flex-direction: column;
+  }
+  .legend {
+    width: 100%;
+  }
+}
 .distribution {
   display: flex;
   gap: 2px;
   height: 9px;
   border-radius: 6px;
   overflow: hidden;
-  margin: 18px 0 11px;
+  margin-bottom: 11px;
 }
 .project {
   width: 100%;
@@ -174,7 +243,7 @@ hr {
 }
 .project i {
   flex: none;
-  border-radius: 50%;
+  border-radius: 2px;
   width: 8px;
   height: 8px;
 }

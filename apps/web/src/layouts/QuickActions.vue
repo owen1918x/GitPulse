@@ -28,13 +28,34 @@ const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
 // Animate just the list's entrance. Keep the input and keyboard controls synchronous.
 const vReveal = {
   mounted(el: HTMLElement) {
-    if (!reduced.value)
-      animateMini(el, { opacity: [0, 1], transform: ['translateY(5px)', 'translateY(0)'] }, { duration: 0.18, ease: 'easeOut' });
+    if (!reduced.value) {
+      animateMini(
+        el,
+        { opacity: [0, 1], transform: ['translateY(5px)', 'translateY(0)'] },
+        { duration: 0.18, ease: 'easeOut' },
+      );
+    }
   },
 };
 const { state } = useApp();
+const projects = computed(() => {
+  const names = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const project of state.projects) {
+    if (names.has(project.name))
+      duplicates.add(project.name);
+    names.add(project.name);
+  }
+  return state.projects.map(p => ({
+    title: p.name,
+    path: `/projects?id=${encodeURIComponent(p.id)}`,
+    icon: FolderGit2,
+    section: '项目',
+    detail: duplicates.has(p.name) ? p.path : '',
+  }));
+});
 const results = computed(() => {
-  const commands = [
+  const commands: { title: string, path: string, icon: typeof Search, section: string, detail?: string }[] = [
     { title: '快速记录', path: 'quick', icon: NotebookPen, section: '常用操作' },
     { title: '生成工作报告', path: '/reports?new=1', icon: FilePenLine, section: '常用操作' },
     { title: '打开托盘面板', path: 'tray', icon: PanelTopOpen, section: '常用操作' },
@@ -43,12 +64,7 @@ const results = computed(() => {
     ...groups.flatMap(g =>
       g.links.map(([path, icon, title]) => ({ path, icon, title, section: '前往' })),
     ),
-    ...state.projects.map(p => ({
-      title: p.name,
-      path: `/projects?id=${encodeURIComponent(p.id)}`,
-      icon: FolderGit2,
-      section: '项目',
-    })),
+    ...projects.value,
   ];
   if (!query.value.trim()) {
     return [
@@ -58,11 +74,14 @@ const results = computed(() => {
       ...commands.filter(item => item.section === '项目').slice(0, 1),
     ];
   }
-  return commands.filter(item =>
-    (item.title + (item.path === 'quick' ? '工作' : ''))
-      .toLowerCase()
-      .includes(query.value.trim().toLowerCase()),
-  );
+  const search = query.value.trim().toLowerCase();
+  return commands.filter((item) => {
+    const name = item.path === 'quick' ? '快速记录工作' : item.title;
+    return (
+      name.toLowerCase().includes(search)
+      || item.detail?.toLowerCase().includes(search)
+    );
+  });
 });
 watch(open, () => {
   query.value = '';
@@ -72,7 +91,14 @@ watch(query, () => {
   current.value = 0;
   document.getElementById('actions')?.scrollTo(0, 0);
 });
-function step(delta: number) {
+watch(results, (items) => {
+  if (current.value >= items.length)
+    current.value = 0;
+});
+function step(event: KeyboardEvent, delta: number) {
+  if (event.isComposing)
+    return;
+  event.preventDefault();
   const n = results.value.length;
   if (!n)
     return;
@@ -120,23 +146,28 @@ function go(index: number) {
       <DialogDescription class="sr-only">
         输入名称，使用方向键选择，按回车打开
       </DialogDescription>
-      <label><Search :size="18" /><input
-        v-model="query"
-        aria-label="搜索页面与操作"
-        placeholder="搜索命令、页面或项目…"
-        role="combobox"
-        aria-expanded="true"
-        aria-controls="actions"
-        :aria-activedescendant="results.length ? `command-${current}` : undefined"
-        @keydown.down.prevent="step(1)"
-        @keydown.up.prevent="step(-1)"
-        @keydown.enter="submit"
-      ><button class="desktop-key" type="button" @click="open = false">Esc</button></label>
-      <div id="actions" v-reveal role="listbox">
+      <div class="search">
+        <Search :size="18" /><input
+          v-model="query"
+          aria-label="搜索页面与操作"
+          placeholder="搜索命令、页面或项目…"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="actions"
+          :aria-activedescendant="results.length ? `command-${current}` : undefined"
+          @keydown.down="step($event, 1)"
+          @keydown.up="step($event, -1)"
+          @keydown.enter="submit"
+        ><button class="desktop-key" type="button" @click="open = false">
+          Esc
+        </button>
+      </div>
+      <div id="actions" v-reveal role="listbox" aria-label="快捷操作">
         <template v-for="(item, i) in results" :key="item.path">
-          <small v-if="!i || results[i - 1].section !== item.section" class="caption">{{
-            item.section
-          }}</small><button
+          <small
+            v-if="!query.trim() && (!i || results[i - 1].section !== item.section)"
+            class="caption"
+          >{{ item.section }}</small><button
             :id="`command-${i}`"
             role="option"
             :aria-selected="i === current"
@@ -144,7 +175,12 @@ function go(index: number) {
             @pointermove="current = i"
             @click="go(i)"
           >
-            <span class="glyph"><component :is="item.icon" /></span><span class="ellipsis">{{ item.title }}</span><span class="grow" /><small>{{
+            <span class="glyph"><component :is="item.icon" /></span><span class="name ellipsis">{{ item.title
+            }}<small
+              v-if="item.detail"
+              class="ellipsis"
+              :title="item.detail"
+            >{{ item.detail }}</small></span><span class="grow" /><small v-if="query.trim()">{{
               item.section === '前往' ? '页面' : item.section === '项目' ? '项目' : '操作'
             }}</small>
             <kbd v-if="item.path === 'quick' && desktopInfo?.shortcut" class="desktop-key">{{
@@ -155,9 +191,10 @@ function go(index: number) {
             }}</kbd>
           </button>
         </template>
-        <div v-if="!results.length" class="empty">
-          没有匹配的页面或操作
-        </div>
+      </div>
+      <div v-if="!results.length" class="no-results" role="status">
+        <strong>没有匹配的页面或操作</strong>
+        <small>试试项目名称，或输入「工作」查找记录与报告。</small>
       </div>
       <div class="legend">
         <span class="pulse-logo"><Activity /></span>GitPulse<span class="grow" /><kbd
@@ -171,16 +208,16 @@ function go(index: number) {
 
 <style scoped>
 :global(.dialog.palette) {
-  width: min(650px, 92vw);
+  width: min(580px, 92vw);
+  top: clamp(24px, calc(50dvh - 260px), 22dvh);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
   padding: 0;
   gap: 0;
-  display: block;
-  border: 1px solid var(--line);
-  border-radius: 18px;
   overflow: hidden;
-  box-shadow: 0 26px 80px #15153642;
 }
-label,
+.search,
 .legend {
   display: flex;
   align-items: center;
@@ -188,54 +225,83 @@ label,
   color: var(--sub);
   padding: 13px 20px;
   border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
 }
-label input,
-label input:focus {
+.search input,
+.search input:focus {
   border: 0;
   padding: 0;
   flex: 1;
   box-shadow: none !important;
-  font-size: 17px;
+  background: transparent;
+  outline: none;
+  font-size: 15px;
 }
-label button {
+.search button {
   min-height: 22px;
 }
 #actions {
-  height: min(408px, 56vh);
+  max-height: min(408px, 56vh);
+  min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
-  padding: 4px 9px;
+  padding: 7px 9px;
+}
+.no-results {
+  display: grid;
+  gap: 6px;
+  padding: 12px 32px 30px;
+  font-size: 13px;
+}
+.no-results small,
+#actions small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.name {
+  text-align: left;
+}
+.name small {
+  display: block;
+}
+#actions button:has(.name small) {
+  height: 54px;
+}
+#actions button {
+  box-shadow: none;
+}
+:root[data-density='compact'] #actions button:not(:has(.name small)) {
+  height: 34px;
 }
 .caption {
   display: block;
-  padding: 13px 13px 6px;
+  padding: 9px 12px 4px;
 }
 button[role='option'] {
   width: 100%;
   border: none;
   justify-content: start;
   gap: 12px;
-  height: 46px;
+  height: 38px;
+  background: transparent;
   font-size: 14px;
-  border-radius: 9px;
+  border-radius: 6px;
 }
 button[aria-selected='true'] {
   background: var(--accent);
-  color: var(--blue);
+  color: var(--ink);
 }
 .glyph {
-  width: 27px;
-  height: 27px;
+  width: 20px;
+  height: 20px;
   flex: none;
   display: grid;
   place-items: center;
-  background: var(--soft);
-  border-radius: 7px;
+
   color: var(--sub);
 }
 [aria-selected='true'] .glyph {
-  background: #605ce0;
-  color: white;
+  color: var(--blue);
 }
 .legend {
   background: var(--side);

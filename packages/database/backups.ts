@@ -15,6 +15,12 @@ export function backup(store: Store) {
   while (existsSync(join(store.dir, `copy-${stamp}.sqlite`))) stamp++;
   const name = `copy-${stamp}.sqlite`;
   store.db.prepare('vacuum into ?').run(join(store.dir, name));
+  const snapshot = new DatabaseSync(join(store.dir, name), { readOnly: true });
+  try {
+    if (snapshot.prepare('pragma integrity_check').get()?.integrity_check !== 'ok')
+      throw new Error('升级前备份校验失败');
+  }
+  finally { snapshot.close(); }
   for (const f of store.list().slice(store.config.retain)) unlinkSync(join(store.dir, f));
   return name;
 }
@@ -27,7 +33,7 @@ export function restore(store: Store, name: string, apply: boolean) {
   try {
     if (db.prepare('pragma integrity_check').get()?.integrity_check !== 'ok')
       throw new Error('备份损坏');
-    if (![1, 2].includes(Number(db.prepare('pragma user_version').get()?.user_version)))
+    if (![1, 2, 3].includes(Number(db.prepare('pragma user_version').get()?.user_version)))
       throw new Error('备份版本不兼容');
     db.prepare('select repo,hash,active,email,author,ts,files from commits limit 0').all();
     db.prepare('select time,type,message from logs limit 0').all();
@@ -53,8 +59,11 @@ export function restore(store: Store, name: string, apply: boolean) {
       store.put('config', 'main', {
         ...store.config,
         auto: false,
+        plans: store.config.plans.map(p => ({ ...p, enabled: false })),
         slack: false,
         autoAI: false,
+        provider: '',
+        fallback: '',
         syncEvery: 0,
       });
     }

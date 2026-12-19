@@ -9,6 +9,7 @@ import { stats } from '@gitpulse/git-engine';
 import { bucketFormatter } from '@gitpulse/git-engine/time-bucket';
 import { projectSchema } from '@gitpulse/shared';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { buildApplication } from '../../apps/server/src/app';
 import { statisticsSchema } from '../../apps/server/src/modules/statistics/statistics.schema';
 import { queryStatistics } from '../../apps/server/src/modules/statistics/statistics.service';
 
@@ -19,7 +20,8 @@ beforeEach(() => {
   store.put('config', 'main', { zone: 'UTC' });
 });
 afterEach(() => {
-  store.db.close();
+  if (store.db.isOpen)
+    store.db.close();
   rmSync(store.dir, { recursive: true, force: true });
 });
 
@@ -139,7 +141,7 @@ it('人员和日期过滤先于补丁判重，维度跨页聚合并遵守时区'
     aliases: { [late.email]: { name: 'Alias', team: 'api', bot: false } },
   });
   const whole = query({ limit: 1 });
-  expect(whole.rows[0].reason).toBe('合并提交');
+  expect(whole.rows[0].reason).toBe(`合并提交 · 疑似重复 ${first.hash.slice(0, 10)}`);
   expect(whole.metrics.count).toBe(1);
   expect(whole.dimensions['提交时段']).toEqual({ '20时': 1 });
   expect(whole.dimensions['星期分布']).toEqual({ 一: 1 });
@@ -205,4 +207,125 @@ it('排除或停用的关联副本不影响其余项目的分页', () => {
   store.put('project', 'copy', { ...store.projects.find(p => p.id === 'copy'), enabled: false });
   expect(query().rows).toEqual(stats(store, filter).rows);
   expect(query().total).toBe(2);
+});
+
+it('组合人员集合与手选名单，跨项目规则只排除一次并保留原因', () => {
+  index('a', [commit(1, { merge: true, subject: 'WIP: first' }), commit(2)]);
+  index('b', [commit(3, { merge: true })]);
+  const id = 'user@example.test';
+  store.put('config', 'main', { ...store.config, collections: [{ id: 'g', name: '团队', members: [id] }], overrides: { b: { merges: true } }, rules: [{ name: '临时', enabled: true, field: '提交信息', match: '正则', pattern: '^wip:', projects: ['a'] }] });
+  const scope = { ...filter, people: ['scope:collection:g', `id:${id}`], to: '2026-07-03' };
+  const daily = query({ filter: scope, excluded: false });
+  expect(daily.metrics).toMatchObject({ count: 2, raw: 3, active: 2 });
+  expect(daily.rows).toHaveLength(2);
+  expect(daily.dailyMetrics?.['2026-06-01']).toMatchObject({ count: 2, active: 2, add: 4 });
+  const excluded = query({ filter: scope, excluded: true });
+  expect(excluded.total).toBe(1);
+  expect(excluded.rows[0].reason).toContain('合并提交 · 规则「临时」');
+  expect(excluded.rows[0].matchedRules).toEqual([0]);
+  expect(query({ filter: { ...scope, people: ['scope:collection:g'] }, summary: true }).metrics.count).toBe(2);
+  expect(query({ filter: { ...scope, people: ['scope:collection:gone'] } }).metrics.raw).toBe(0);
+  store.put('config', 'main', { ...store.config, ignored: [id] });
+  expect(query({ filter: scope, summary: true }).metrics.count).toBe(0);
+});
+
+it('排除提交不作补丁基准，后续重复提交保留全部排除原因', () => {
+  const first = commit(2);
+  index('a', [commit(1, { merge: true, patch: first.patch }), first, commit(3, { subject: 'WIP', patch: first.patch })]);
+  store.put('config', 'main', { ...store.config, smart: true, rules: [{ name: '临时', enabled: true, field: '提交信息', match: '包含', pattern: 'WIP', projects: [] }] });
+  const excluded = query({ excluded: true });
+  expect(excluded.total).toBe(2);
+  expect(excluded.metrics).toMatchObject({ raw: 3, count: 1 });
+  expect(excluded.rows[0]).toMatchObject({ duplicate: first.hash, reason: `规则「临时」 · 疑似重复 ${first.hash.slice(0, 10)}` });
+});
+
+it('移除项目保留索引但作者目录仅列出仍在项目中的身份', () => {
+  index('a', [commit(1)]);
+  index('b', [commit(2, { email: 'removed@example.test' }), commit(3, { author: 'A' })]);
+  const removed = store.projects.find(p => p.id === 'b')!;
+  store.put('removed', 'b', removed);
+  store.remove('project', 'b');
+  expect(query().people.map(p => [p.email, p.author])).toEqual([['user@example.test', 'Dev']]);
+  store.remove('removed', 'b');
+  store.put('project', 'b', removed);
+  expect(query().people).toHaveLength(2);
+});
+
+it('规则预览按逻辑项目去重，主仓库停用后跳过其副本', async () => {
+  index('a', [commit(1), commit(2, { subject: 'skip' })]);
+  index('copy', [commit(1), commit(2), commit(3)], 'a');
+  index('b', [commit(1)]);
+  const { app } = await buildApplication(store, 47839, join(store.dir, 'web'));
+  const headers = { 'host': '127.0.0.1:47839', 'x-gitpulse': '1' };
+  async function preview(projects: string[]) {
+    const payload = { name: '功能', enabled: true, field: '提交信息', match: '开头', pattern: 'feat', projects };
+    const result = await app.inject({ method: 'POST', url: '/api/rule-preview', headers, payload });
+    return result.json().count;
+  }
+  try {
+    expect(await preview([])).toBe(3);
+    expect(await preview(['a'])).toBe(2);
+    store.put('project', 'a', { ...store.projects.find(p => p.id === 'a'), enabled: false });
+    expect(await preview([])).toBe(1);
+  }
+  finally {
+    await app.close();
+  }
+});
+
+it('新增明细先按非零新增排序，再分页', () => {
+  index('a', [commit(1), commit(2, { files: [{ path: 'a', add: 30, del: 0, binary: false }] }), commit(3, { files: [{ path: 'b', add: 0, del: 5, binary: false }] })]);
+  expect(query({ sort: 'add', limit: 1, excluded: false }).rows[0].add).toBe(30);
+  expect(query({ sort: 'add', limit: 1, offset: 1, excluded: false }).rows[0].add).toBe(2);
+  expect(query({ sort: 'del', excluded: false }).total).toBe(2);
+});
+
+it('固定项目关联到其他主仓后暂停，改时间不能扩大 AI 授权', async () => {
+  const { planScope, registerPlans, canRunAI } = await import('../../apps/server/src/modules/tasks/plan');
+  const { configSchema } = await import('@gitpulse/shared');
+  index('a', [commit(1)]);
+  index('b', [commit(2, { email: 'new@example.test' })]);
+  for (const p of store.projects)store.put('project', p.id, { ...p, ai: true });
+  const c = configSchema.parse({ ...store.config, following: ['user@example.test'], plans: [{ name: '计划', id: 'df70dbbf-3e07-4cac-a035-410929103119', enabled: true, weekdays: false, time: '18:30', template: '日报', people: ['scope:following'], ids: ['a', 'b'], group: '', tag: '', team: '', ai: true }] });
+  const scope = { ...filter, ids: ['a', 'b'], people: ['scope:following'] };
+  registerPlans(store, c, store.config);
+  store.put('config', 'main', c);
+  const people = stats(store, scope).people;
+  const id = c.plans[0].id;
+  expect(canRunAI(store, id, planScope(store, c, scope, people), stats(store, scope).rows)).toBe(true);
+  const personal = { ...scope, people: ['id:user@example.test'] };
+  const me = { ...c, meId: 'user@example.test', me: 'Dev' };
+  expect(canRunAI(store, id, planScope(store, me, personal, people), [])).toBe(false);
+  expect(canRunAI(store, id, planScope(store, me, { ...personal, includeNotes: false }, people), [])).toBe(true);
+  const next = structuredClone(c);
+  next.following.push('new@example.test');
+  next.plans[0].time = '19:30';
+  registerPlans(store, next, c);
+  expect(canRunAI(store, id, planScope(store, next, scope, people), [])).toBe(false);
+  const disabled = structuredClone(c);
+  disabled.plans[0].enabled = false;
+  registerPlans(store, disabled, c);
+  registerPlans(store, next, disabled);
+  expect(canRunAI(store, id, planScope(store, next, scope, people), [])).toBe(false);
+  next.ignored = ['user@example.test'];
+  expect(planScope(store, next, { ...scope, people: ['id:user@example.test'] }, people).invalid).toBe(true);
+  index('c', [commit(3)]);
+  store.put('project', 'b', { ...store.get<object>('project', 'b'), link: 'c' });
+  expect(planScope(store, c, scope, people).invalid).toBe(true);
+});
+
+it('人员集合与团队取交集，空范围不得回退全部', () => {
+  index('one', [commit(1), commit(2, { email: 'b@example.test' })]);
+  store.put('config', 'main', { ...store.config, aliases: { 'user@example.test': { name: '甲', team: '甲组', bot: false }, 'b@example.test': { name: '乙', team: '乙组', bot: false } } });
+  expect(query({ filter: { ...filter, people: ['scope:team:乙组', 'id:user@example.test'] } }).metrics.count).toBe(0);
+  expect(query({ filter: { ...filter, people: ['scope:team:乙组'] } }).metrics.count).toBe(1);
+});
+
+it('同名规则按原始位置定位，停用项和其他项目项不偏移，命中次数不重复扣减', () => {
+  index('a', [commit(1)]);
+  const rule = { name: '临时', field: '提交信息', match: '包含', pattern: 'feat', enabled: true, projects: [] };
+  store.put('config', 'main', { ...store.config, rules: [{ ...rule, enabled: false }, rule, { ...rule, projects: ['b'] }, { ...rule, field: '作者', pattern: 'Dev' }] });
+  const result = query({ excluded: true });
+  expect(result.rows[0].matchedRules).toEqual([1, 3]);
+  expect(result.metrics).toMatchObject({ raw: 1, count: 0 });
 });

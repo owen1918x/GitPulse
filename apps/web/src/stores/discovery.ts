@@ -15,7 +15,7 @@ export const useDiscovery = defineStore('discovery', () => {
     found.value.filter((p) => {
       const path = key(p.path);
       return (
-        !state.projects.some(r => key(r.path) === path)
+        ![...state.projects, ...(state.removedProjects ?? [])].some(r => key(r.path) === path)
         && !state.config.excluded.some(s => (s.endsWith('/') ? path.startsWith(key(s)) : key(s) === path))
       );
     }),
