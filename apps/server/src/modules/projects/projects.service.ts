@@ -1,6 +1,7 @@
 import type { Store } from '@gitpulse/database';
 import type { Project } from '@gitpulse/shared';
 import { randomUUID } from 'node:crypto';
+import { resolveUpstream } from '@gitpulse/shared';
 import { z } from 'zod';
 
 export const lifecycleSchema = z.discriminatedUnion('action', [
@@ -116,6 +117,7 @@ export function saveProjects(store: Store, list: Project[]) {
       if (p.link && (!pending.has(p.link) || pending.get(p.link)?.link))
         throw new Error('关联的主仓库不存在');
       const old = store.get<Project>('project', p.id);
+      p.upstream = resolveUpstream([...pending.values()], p, old?.upstream);
       if (old) {
         if (JSON.stringify(old.selected) !== JSON.stringify(p.selected) || (!old.enabled && p.enabled))
           changed.push(p.id);

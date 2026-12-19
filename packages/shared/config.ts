@@ -43,6 +43,8 @@ export const configSchema = z.object({
   merges: z.boolean().default(false),
   smart: z.boolean().default(false),
   keep: z.array(z.string()).default([]),
+  /** Project pairs the user confirmed as independent despite looking like copies; see `pairKey`. */
+  separate: z.array(z.string()).default([]),
   bots: z.string().default('*[[]bot]*\ndependabot*\nrenovate*\ngitlab-ci*\ngithub-actions*'),
   aliases: z
     .record(z.string(), z.object({ id: z.string().optional(), name: z.string(), team: z.string(), bot: z.boolean() }))

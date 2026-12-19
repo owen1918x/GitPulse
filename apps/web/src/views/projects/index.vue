@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Stats } from '@gitpulse/shared';
-import { day } from '@gitpulse/shared';
+import { day, upstreamCycle } from '@gitpulse/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { useNow } from '@vueuse/core';
 import { CheckSquare, FolderGit2, History, Plus, RefreshCw, Search } from 'lucide-vue-next';
@@ -135,23 +135,30 @@ watch(
   },
   { immediate: true },
 );
-// `?id=<copy>&link=<main>` opens the copy's settings with the main project proposed; saving stays with the user.
+// `?id=<project>&link=<main>` or `&upstream=<base>` opens the project's settings with the relation
+// proposed; saving stays with the user.
 watch(
-  [() => route.query.link, () => projects.value.length],
-  async ([link, count]) => {
-    if (typeof link !== 'string' || !count)
+  [() => route.query.link, () => route.query.upstream, () => projects.value.length],
+  async ([link, upstream, count]) => {
+    const field = typeof link === 'string' ? 'link' : typeof upstream === 'string' ? 'upstream' : undefined;
+    if (!field || !count)
       return;
-    const { link: _, ...query } = route.query;
+    const { link: _, upstream: __, ...query } = route.query;
     await router.replace({ query });
-    const copy = projects.value.find(p => p.id === query.id);
-    const main = projects.value.find(p => p.id === link);
-    if (!copy)
+    const project = projects.value.find(p => p.id === query.id);
+    if (!project)
       return;
-    const valid = !!main && main.id !== copy.id && main.enabled && !main.link && !copy.link && !projects.value.some(p => p.link === copy.id);
+    const target = projects.value.find(p => p.id === (field === 'link' ? link : upstream));
+    const open = !!target && target.id !== project.id && target.enabled && !target.link && !project.link;
+    const valid = field === 'link'
+      ? open && !projects.value.some(p => p.link === project.id)
+      : open && !upstreamCycle(projects.value, project.id, target!.id);
     await nextTick();
-    settings.value?.edit(copy, valid ? link : copy.link);
-    if (!valid)
+    settings.value?.edit(project, valid ? { [field]: target!.id } : {});
+    if (!valid && field === 'link')
       notify('无法自动选择主项目，请在“关联主项目”中手动选择');
+    else if (!valid)
+      notify(project.link ? '副本沿用主项目的上游设置，请在主项目中设置' : '无法自动选择上游项目，请在“上游项目”中手动选择');
   },
   { immediate: true },
 );

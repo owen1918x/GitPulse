@@ -1,6 +1,6 @@
 import type { Store } from '@gitpulse/database';
 import type { Change, Filter, Project, Row, Stats } from '@gitpulse/shared';
-import { bounds, day, names, personId, zero } from '@gitpulse/shared';
+import { bounds, day, names, pairKey, personId, upstreamCycle, zero } from '@gitpulse/shared';
 import { Minimatch } from 'minimatch';
 import { compareRows, newestFirst } from './merge-rows';
 import { compileRule, resolvePeople } from './rules';
@@ -69,6 +69,51 @@ function validateCutoff(cutoffTime?: string) {
   if (cutoffTime !== undefined && !/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(cutoffTime))
     throw new Error('对比时刻无效');
 }
+function inScope(p: Project, primary: Project, filter: Filter, selected: Set<string>) {
+  return p.enabled
+    && primary.enabled
+    && (!selected.size || selected.has(names(p)))
+    && (!filter.group || primary.group === filter.group)
+    && (!filter.tag || primary.tags.split(/[,，\s]+/).includes(filter.tag));
+}
+
+/**
+ * Pairs of logical projects in scope whose indexed commits in range share hashes. Copies of one
+ * logical project are merged first, so only unrelated projects are reported.
+ */
+export function sharedHistory(store: Store, filter: Filter) {
+  const all = store.projects;
+  const byId = new Map(all.map(p => [p.id, p]));
+  const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
+  const owner = new Map<string, string>();
+  for (const p of all) {
+    const primary = byId.get(names(p)) || p;
+    if (p.signature && inScope(p, primary, filter, selected))
+      owner.set(p.id, names(p));
+  }
+  if (new Set(owner.values()).size < 2)
+    return [];
+  const [from, until] = bounds(filter.from, filter.to, store.config.zone);
+  const repos = [...owner.keys()];
+  const query = store.db.prepare(`select group_concat(repo, char(10)) from commits
+    where active=1 and ts>=? and ts<? and repo in (${repos.map(() => '?').join(',')})
+    group by hash having count(*) > 1`);
+  query.setReturnArrays(true);
+  const pairs = new Map<string, { a: string, b: string, count: number }>();
+  for (const [list] of query.iterate(from, until, ...repos) as Iterable<unknown[]>) {
+    const ids = [...new Set(String(list).split('\n').map(repo => owner.get(repo)!))].sort();
+    for (const [i, a] of ids.entries()) {
+      for (const b of ids.slice(i + 1)) {
+        const key = pairKey(a, b);
+        const entry = pairs.get(key) ?? { a, b, count: 0 };
+        pairs.set(key, entry);
+        entry.count++;
+      }
+    }
+  }
+  return [...pairs.values()];
+}
+
 export function stats(store: Store, filter: Filter, summary = false, cutoffTime?: string): Stats {
   validateCutoff(cutoffTime);
   if (!summary || store.db.isTransaction)
@@ -194,19 +239,16 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   const columns = compact ? 'hash,ts,email,mer,files' : 'hash,ts,email,mer,files,author,subject,patch';
   const sql = `select ${columns} from commits where repo=? and active=1 and ts>=? and ts<?`;
   const sources: Iterable<Row>[] = [];
+  const upstreams = new Map<string, Set<string>>();
+  const warned = new Set<string>();
+  const upstreamHashes = store.db.prepare('select hash from commits where repo=? and active=1 and ts>=? and ts<?');
+  upstreamHashes.setReturnArrays(true);
   // Use the primary copy as source if a commit is present in multiple worktrees.
   for (const p of all.sort((a, b) => Number(!!a.link) - Number(!!b.link))) {
     const pid = names(p);
     const primary = byId.get(pid) || p;
-    if (
-      !p.enabled
-      || !primary.enabled
-      || (selected.size && !selected.has(pid))
-      || (filter.group && primary.group !== filter.group)
-      || (filter.tag && !primary.tags.split(/[,，\s]+/).includes(filter.tag))
-    ) {
+    if (!inScope(p, primary, filter, selected))
       continue;
-    }
     if (p.error || !p.signature) {
       const last = p.last ? `（上次成功 ${new Date(p.last).toLocaleString('zh-CN', { timeZone: config.zone })}）` : '';
       coverageIssues.push({
@@ -244,12 +286,45 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
       }
     }
   }
+  // Commits a derived project synced from its upstream belong to the upstream, wherever it is in scope.
+  function mainOf(id: string) {
+    const p = byId.get(id);
+    return p && (byId.get(p.link) ?? p);
+  }
+  function upstreamOf(primary: Project) {
+    const base = primary.upstream ? mainOf(primary.upstream) : undefined;
+    // On an upstream cycle shared commits would be excluded everywhere, so those relations are ignored.
+    if (!base?.enabled || base.id === primary.id || upstreamCycle(all, primary.id, primary.upstream))
+      return undefined;
+    if ((!base.signature || base.start > from) && !warned.has(primary.id)) {
+      warned.add(primary.id);
+      coverageIssues.push({
+        projectId: base.id,
+        projectName: base.name,
+        kind: base.signature ? 'range' : 'source',
+        reason: `作为 ${primary.name} 的上游，索引不完整，同步到 ${primary.name} 的提交可能重复计入`,
+      });
+    }
+    let hashes = upstreams.get(base.id);
+    if (!hashes) {
+      hashes = new Set();
+      for (const repo of all) {
+        if (repo.enabled && names(repo) === base.id) {
+          for (const [hash] of upstreamHashes.iterate(repo.id, from, until) as Iterable<unknown[]>)
+            hashes.add(String(hash));
+        }
+      }
+      upstreams.set(base.id, hashes);
+    }
+    return { reason: `同步自上游 ${base.name}`, hashes };
+  }
   function* readRows(p: Project, pid: string, rules: string) {
     const custom = commitRules.filter(({ rule }) => !rule.projects.length || rule.projects.includes(pid));
     const flags = config.overrides[pid];
     const hashes = selection?.get(pid);
     if (selection && !hashes?.length)
       return;
+    const upstream = upstreamOf(byId.get(pid) || p);
     const ignore = ignores.get(rules) ?? matcher(`${config.ignore}\n${rules}`);
     ignores.set(rules, ignore);
     const query = store.db.prepare(hashes
@@ -304,6 +379,8 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
         reasons.push('合并提交');
       if (!files.length)
         reasons.push('无有效文件');
+      if (upstream?.hashes.has(hash))
+        reasons.push(upstream.reason);
       let matchedRules: number[] | undefined;
       for (const { rule, test, index } of custom) {
         if (test(String(title), author, email)) {

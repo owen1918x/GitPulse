@@ -128,7 +128,7 @@ function collect(store: Store, filter: Filter, page: Window | undefined, writes:
   const summary = !page;
   const reader = repositoryReader(store, filter);
   const { config, projects: all } = reader;
-  if (config.smart || Object.values(config.overrides).some(x => x.smart) || all.some(p => p.enabled && p.link))
+  if (config.smart || Object.values(config.overrides).some(x => x.smart) || all.some(p => p.enabled && (p.link || p.upstream)))
     return;
   const result = reader.select(new Map());
   const context = JSON.stringify([2, !!page?.validOnly, config.overrides, config.rules, config.ignored, config.includeBots, config.aliases, config.following, config.collections, filter.from, filter.to, filter.people, filter.team, config.zone, config.ignore, config.merges, result.people]);

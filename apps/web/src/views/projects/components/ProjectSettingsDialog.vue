@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Project } from '@gitpulse/shared';
+import { upstreamCycle } from '@gitpulse/shared';
 import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import { Button, Checkbox, Input, SelectField, Textarea } from '@/components/ui';
@@ -22,12 +23,26 @@ const linkOptions = computed(() => [
     )
     .map(p => ({ value: p.id, label: p.name, description: p.path })),
 ]);
+const upstreamOptions = computed(() => {
+  const current = editing.value?.upstream ?? '';
+  const options = projects.value
+    .filter(p => p.id !== editing.value?.id && !p.link && (p.enabled || p.id === current) && !upstreamCycle(projects.value, editing.value?.id ?? '', p.id))
+    .map(p => ({ value: p.id, label: p.name, description: p.path }));
+  // A stored upstream that has since become invalid stays visible; the service drops it on save.
+  if (current && !options.some(o => o.value === current)) {
+    const stale = projects.value.find(p => p.id === current);
+    const main = stale?.link ? projects.value.find(p => p.id === stale.link) : undefined;
+    const note = main && options.some(o => o.value === main.id) ? `保存时改为主项目 ${main.name}` : '已失效，保存时清除';
+    options.push({ value: current, label: `${stale?.name ?? '已移除的项目'}（${note}）`, description: '' });
+  }
+  return [{ label: '无', value: '', description: '' }, ...options];
+});
 const saving = ref(false);
 const verifying = ref(false);
 const newLocation = ref('');
-function edit(p: Project, link = p.link) {
+function edit(p: Project, proposal: Partial<Pick<Project, 'link' | 'upstream'>> = {}) {
   newLocation.value = '';
-  editing.value = { ...p, link, selected: p.selected.slice() };
+  editing.value = { ...p, ...proposal, selected: p.selected.slice() };
 }
 async function relocate() {
   const p = editing.value;
@@ -152,6 +167,15 @@ defineExpose({ edit });
           :disabled="projects.some(p => p.link === editing?.id)"
         /></label>
         <small class="muted">关联后合并到主项目，按提交哈希去重，使用主项目过滤规则。</small>
+      </div>
+      <div class="association">
+        <label>上游项目<SelectField
+          v-model="editing.upstream"
+          aria-label="上游项目"
+          :options="upstreamOptions"
+          :disabled="!!editing.link"
+        /></label>
+        <small class="muted">{{ editing.link ? '副本沿用主项目的上游设置。' : '基于上游迁出做二次开发、并定期同步上游提交时设置。两边都有的提交只计入上游，本项目只统计自己的提交。' }}</small>
       </div>
       <Disclosure>
         <template #title>

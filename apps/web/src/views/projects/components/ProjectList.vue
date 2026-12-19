@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import type { Project, Stats } from '@gitpulse/shared';
+import { pairKey } from '@gitpulse/shared';
 import { useNow } from '@vueuse/core';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { zhCN } from 'date-fns/locale';
 import { Check, CircleAlert, FolderGit2, GitBranch, Layers, Link2 } from 'lucide-vue-next';
 import { computed } from 'vue';
+import { useApp } from '@/client';
 import { Checkbox } from '@/components/ui';
 import { useProjects } from '../composables/useProjects';
 
 const props = defineProps<{ batch: boolean, checked: string[], projects: Project[], selected: string, stats?: Stats['projects'] }>();
 defineEmits<{ check: [id: string], select: [id: string] }>();
 const { when, duplicate, projects: allProjects } = useProjects();
+const { state } = useApp();
 const now = useNow({ interval: 30000 });
 function relative(last: number) {
   return now.value.getTime() - last < 60000
@@ -20,8 +23,10 @@ function relative(last: number) {
 function caption(p: Project) {
   if (p.link)
     return `已关联 · ${allProjects.value.find(q => q.id === p.link)?.name || '主项目'}`;
+  if (p.upstream)
+    return `派生自 · ${allProjects.value.find(q => q.id === p.upstream)?.name || '上游项目'}`;
   const copy = duplicate(p);
-  if (copy && !copy.link)
+  if (copy && !copy.link && copy.upstream !== p.id && !state.config.separate.includes(pairKey(p.id, copy.id)))
     return `疑似副本 · ${copy.name}`;
   return [p.group, p.tags].filter(Boolean).join(' · ');
 }

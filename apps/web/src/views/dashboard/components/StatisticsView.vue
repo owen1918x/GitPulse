@@ -8,6 +8,7 @@ import DetailSplit from '@/layouts/DetailSplit.vue';
 import { provideStatistics } from '../composables/useStatistics';
 import CommitList from './CommitList.vue';
 
+import CopyNotice from './CopyNotice.vue';
 import CoverageNotice from './CoverageNotice.vue';
 import MetricStrip from './MetricStrip.vue';
 import StatisticsDrill from './StatisticsDrill.vue';
@@ -16,7 +17,7 @@ import StatsFilters from './StatsFilters.vue';
 import TrendCharts from './TrendCharts.vue';
 
 const props = defineProps<{ analysis: boolean }>();
-const { drill, showDetail, isPlaceholderData } = provideStatistics(props.analysis);
+const { drill, showAll, isPlaceholderData } = provideStatistics(props.analysis);
 const { filter } = useApp();
 const router = useRouter();
 const route = useRoute();
@@ -27,7 +28,7 @@ watch(() => route.query.commits, async (value) => {
   delete query.commits;
   await router.replace({ query });
   if (route.path === '/analytics')
-    showDetail({ title: '提交明细' });
+    showAll();
 }, { immediate: true });
 const filters = ref<InstanceType<typeof StatsFilters>>();
 </script>
@@ -42,10 +43,10 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
             至 {{ filter.to }}
           </template>
         </p>
-        <CoverageNotice @extend="filters?.expandIndex()" />
+        <CoverageNotice @extend="filters?.expandIndex()" /><CopyNotice />
       </div>
       <div class="toolbar">
-        <Button variant="outline" @click="showDetail({ title: '提交明细' })">
+        <Button variant="outline" @click="showAll()">
           <List />提交明细
         </Button>
         <Button variant="default" @click="router.push('/reports?new=1&source=analytics')">

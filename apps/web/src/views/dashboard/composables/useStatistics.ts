@@ -3,7 +3,7 @@ import type { Grain } from './buckets';
 import type { ViewStats } from '@/client';
 import { day, groupByProject, iso, period } from '@gitpulse/shared';
 import { useQuery } from '@tanstack/vue-query';
-import { useDebounce, useNow } from '@vueuse/core';
+import { useDebounce, useNow, watchDebounced } from '@vueuse/core';
 import {
   addDays,
   differenceInCalendarDays,
@@ -82,7 +82,11 @@ function createStatistics(analysis: boolean) {
     return { ...filter, from: d?.from ?? filter.from, to: d?.to ?? filter.to, ids: d?.project ? [d.project] : filter.ids };
   });
   const pageTerm = useDebounce(pageSearch, 300);
-  const detailTerm = useDebounce(detailSearch, 300);
+  // Reset together with the input when the drill changes, so a new drill never queries a stale term.
+  const detailTerm = ref('');
+  watchDebounced(detailSearch, (value) => {
+    detailTerm.value = value;
+  }, { debounce: 300 });
   const pageOffset = ref(0);
   const detailOffset = ref(0);
   const offset = computed({
@@ -143,7 +147,7 @@ function createStatistics(analysis: boolean) {
   );
   // A refresh can reuse rows only while project membership and settings stay unchanged.
   function scope() {
-    return JSON.stringify([state.config, state.projects.map(p => [p.id, p.enabled, p.link, p.group, p.tags, p.ignore, p.selected, p.branch])]);
+    return JSON.stringify([state.config, state.projects.map(p => [p.id, p.enabled, p.link, p.upstream, p.group, p.tags, p.ignore, p.selected, p.branch])]);
   }
   let previousScope = scope();
   let safeRevision = revision.value;
@@ -309,7 +313,7 @@ function createStatistics(analysis: boolean) {
     sorting.value = d?.sort;
     projectFocus.value = d?.projectFocus ?? '';
     detailOffset.value = 0;
-    detailSearch.value = '';
+    detailSearch.value = detailTerm.value = '';
     pick.value = d?.dimension ?? '';
     key.value = d?.match ?? '';
     await nextTick();
@@ -332,6 +336,9 @@ function createStatistics(analysis: boolean) {
   }
   function selectProject(id: string) {
     showDetail({ title: name(id), project: id });
+  }
+  function showAll() {
+    showDetail(filter.from && filter.to ? { title: '提交明细', from: filter.from, to: filter.to } : { title: '提交明细' });
   }
   /** Moves a single-day drill to the adjacent day in place, so going back still returns to the page. */
   function shiftDay(delta: number) {
@@ -410,6 +417,7 @@ function createStatistics(analysis: boolean) {
 
     selectDate,
     selectProject,
+    showAll,
     reset,
   };
 }

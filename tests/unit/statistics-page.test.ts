@@ -1,15 +1,16 @@
-import type { Commit, Filter } from '@gitpulse/shared';
+import type { Commit, Filter, Project } from '@gitpulse/shared';
 import type { StatisticsQuery } from '../../apps/server/src/modules/statistics/statistics.schema';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '@gitpulse/database';
-import { stats } from '@gitpulse/git-engine';
+import { sharedHistory, stats } from '@gitpulse/git-engine';
 import { bucketFormatter } from '@gitpulse/git-engine/time-bucket';
 import { projectSchema } from '@gitpulse/shared';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { buildApplication } from '../../apps/server/src/app';
+import { saveProjects } from '../../apps/server/src/modules/projects/projects.service';
 import { statisticsSchema } from '../../apps/server/src/modules/statistics/statistics.schema';
 import { queryStatistics } from '../../apps/server/src/modules/statistics/statistics.service';
 
@@ -196,6 +197,84 @@ it('本地时段与逐秒格式化一致，覆盖夏令时回退及非整刻时�
       expect(hour(ts)).toBe(format.format(ts * 1000));
     }
   }
+});
+
+it('派生项目从上游同步的提交只计入上游，自己的提交照常统计', () => {
+  index('base', [commit(1), commit(2), commit(5)]);
+  index('fork', [commit(1), commit(2), commit(3), commit(4)]);
+  store.put('project', 'fork', { ...store.get<object>('project', 'fork'), upstream: 'base' });
+  const all = stats(store, filter);
+  expect(all.metrics.count).toBe(5);
+  expect(all.projects.base.count).toBe(3);
+  expect(all.projects.fork.count).toBe(2);
+  expect(query().metrics).toEqual(all.metrics);
+  expect(query({ excluded: false }).total).toBe(5);
+  expect(query({ summary: true }).metrics).toEqual(all.metrics);
+
+  const onlyFork = { ...filter, ids: ['fork'] };
+  expect(stats(store, onlyFork).metrics.count).toBe(2);
+  const excluded = query({ filter: onlyFork, excluded: true });
+  expect(excluded.rows.map(r => [r.hash.slice(-1), r.reason])).toEqual([['2', '同步自上游 base'], ['1', '同步自上游 base']]);
+
+  store.put('project', 'base', { ...store.get<object>('project', 'base'), upstream: 'fork' });
+  expect(stats(store, filter).metrics.count).toBe(7);
+});
+
+function upstream(id: string, base: string) {
+  store.put('project', id, { ...store.get<object>('project', id), upstream: base });
+}
+
+it('上游关系成环时环上的关系失效，环外的派生项目仍按上游排除', () => {
+  for (const id of ['a', 'b', 'c'])
+    index(id, [commit(1)]);
+  upstream('a', 'b');
+  upstream('b', 'c');
+  upstream('c', 'a');
+  expect(stats(store, filter).metrics.count).toBe(3);
+  upstream('a', 'b');
+  upstream('b', 'c');
+  upstream('c', 'b');
+  expect(stats(store, filter).projects.a.count).toBe(0);
+  expect(stats(store, filter).metrics.count).toBe(2);
+});
+
+it('上游索引不完整时提示覆盖不完整，长区间汇总与明细口径一致', () => {
+  index('base', [commit(1), commit(2)]);
+  index('fork', [commit(1), commit(2), commit(3)]);
+  upstream('fork', 'base');
+  const long = { ...filter, from: '2026-05-01', to: '2026-06-30' };
+  expect(query({ filter: long, summary: true }).metrics).toEqual(stats(store, long).metrics);
+  expect(stats(store, long).metrics.count).toBe(3);
+  store.put('project', 'base', { ...store.get<object>('project', 'base'), start: Date.UTC(2026, 5, 2) / 1000 });
+  expect(stats(store, filter).coverageIssues).toContainEqual(expect.objectContaining({ projectId: 'base', reason: expect.stringContaining('作为 fork 的上游，索引不完整') }));
+});
+
+it('跨项目相同提交按逻辑项目统计，副本先合并且遵守筛选范围', () => {
+  index('a', [commit(1), commit(2)]);
+  index('a-copy', [commit(1), commit(9)], 'a');
+  index('b', [commit(1), commit(2), commit(3)]);
+  index('c', [commit(3)]);
+  expect(sharedHistory(store, filter)).toEqual(expect.arrayContaining([{ a: 'a', b: 'b', count: 2 }, { a: 'b', b: 'c', count: 1 }]));
+  expect(sharedHistory(store, filter)).toHaveLength(2);
+  expect(sharedHistory(store, { ...filter, ids: ['a', 'c'] })).toEqual([]);
+});
+
+it('保存项目时拒绝无效或成环的上游，副本不保留上游', () => {
+  index('a', [commit(1)]);
+  index('b', [commit(2)]);
+  index('a-copy', [commit(3)], 'a');
+  const project = (id: string, extra: object) => ({ ...store.get<object>('project', id), ...extra }) as Project;
+  expect(() => saveProjects(store, [project('a', { upstream: 'missing' })])).toThrow('上游项目不存在');
+  expect(() => saveProjects(store, [project('a', { upstream: 'a' })])).toThrow('上游项目不存在');
+  expect(() => saveProjects(store, [project('a', { upstream: 'a-copy' })])).toThrow('上游项目不存在');
+  saveProjects(store, [project('b', { upstream: 'a' })]);
+  expect(() => saveProjects(store, [project('a', { upstream: 'b' })])).toThrow('上游关系不能成环');
+  saveProjects(store, [project('a-copy', { upstream: 'b' })]);
+  expect(store.get<Project>('project', 'a-copy')?.upstream).toBe('');
+
+  store.remove('project', 'a');
+  saveProjects(store, [project('b', { name: '改名仍可保存' })]);
+  expect(store.get<Project>('project', 'b')).toMatchObject({ name: '改名仍可保存', upstream: '' });
 });
 
 it('排除或停用的关联副本不影响其余项目的分页', () => {

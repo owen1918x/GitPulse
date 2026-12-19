@@ -1,7 +1,7 @@
 import type { Store } from '@gitpulse/database';
-import type { Row, Stats } from '@gitpulse/shared';
+import type { Filter, Row, Stats } from '@gitpulse/shared';
 import type { StatisticsQuery } from './statistics.schema';
-import { stats, visitStats } from '@gitpulse/git-engine';
+import { sharedHistory, stats, visitStats } from '@gitpulse/git-engine';
 import { classify, topFiles } from '@gitpulse/git-engine/dimensions';
 import { rollup } from '@gitpulse/git-engine/rollup';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -10,6 +10,19 @@ type Result = Stats & { total: number, dimensions: Record<string, Record<string,
 
 // Keep only the latest small page window per connection. Never persist commit data.
 const recent = new WeakMap<Store['db'], { key: string, offset: number, result: Result }>();
+const overlaps = new WeakMap<Store['db'], { key: string, result: ReturnType<typeof sharedHistory> }>();
+
+// Grouping a large range by hash is slow; reuse it until the filter or any stored data changes.
+export function querySharedHistory(store: Store, filter: Filter) {
+  const key = JSON.stringify([filter, store.changeToken]);
+  const cached = overlaps.get(store.db);
+  if (cached?.key === key && !store.db.isTransaction)
+    return cached.result;
+  const result = sharedHistory(store, filter);
+  if (!store.db.isTransaction)
+    overlaps.set(store.db, { key, result });
+  return result;
+}
 
 export function queryStatistics(store: Store, query: StatisticsQuery): Result {
   const { filter, summary, offset, limit, sameProgress } = query;
