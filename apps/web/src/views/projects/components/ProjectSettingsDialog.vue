@@ -25,9 +25,9 @@ const linkOptions = computed(() => [
 const saving = ref(false);
 const verifying = ref(false);
 const newLocation = ref('');
-function edit(p: Project) {
+function edit(p: Project, link = p.link) {
   newLocation.value = '';
-  editing.value = { ...p, selected: p.selected.slice() };
+  editing.value = { ...p, link, selected: p.selected.slice() };
 }
 async function relocate() {
   const p = editing.value;

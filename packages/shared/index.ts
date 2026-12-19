@@ -1,3 +1,4 @@
+export * from './commit-groups';
 export * from './config';
 export * from './dates';
 export * from './people';

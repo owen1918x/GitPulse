@@ -29,7 +29,7 @@ import ScanDialog from './components/ScanDialog.vue';
 import WorktreeDialog from './components/WorktreeDialog.vue';
 import { useProjects } from './composables/useProjects';
 
-const { state } = useApp();
+const { state, notify } = useApp();
 const { projects, groups, sync, when } = useProjects();
 const removal = ref<InstanceType<typeof ProjectRemoval>>();
 const scanner = ref<InstanceType<typeof ScanDialog>>();
@@ -132,6 +132,26 @@ watch(
       selected.value = id;
       detailsHidden.value = false;
     }
+  },
+  { immediate: true },
+);
+// `?id=<copy>&link=<main>` opens the copy's settings with the main project proposed; saving stays with the user.
+watch(
+  [() => route.query.link, () => projects.value.length],
+  async ([link, count]) => {
+    if (typeof link !== 'string' || !count)
+      return;
+    const { link: _, ...query } = route.query;
+    await router.replace({ query });
+    const copy = projects.value.find(p => p.id === query.id);
+    const main = projects.value.find(p => p.id === link);
+    if (!copy)
+      return;
+    const valid = !!main && main.id !== copy.id && main.enabled && !main.link && !copy.link && !projects.value.some(p => p.link === copy.id);
+    await nextTick();
+    settings.value?.edit(copy, valid ? link : copy.link);
+    if (!valid)
+      notify('无法自动选择主项目，请在“关联主项目”中手动选择');
   },
   { immediate: true },
 );

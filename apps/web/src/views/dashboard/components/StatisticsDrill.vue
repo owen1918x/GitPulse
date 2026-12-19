@@ -1,23 +1,42 @@
 <script setup lang="ts">
-import { ArrowLeft } from 'lucide-vue-next';
+import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useApp } from '@/client';
-import { Button, Input, SelectField } from '@/components/ui';
+import { Button, Input } from '@/components/ui';
 import { useStatistics } from '../composables/useStatistics';
 import CommitList from './CommitList.vue';
 import { peopleLabel } from './useFilterOptions';
 
-const { drill, analysis, stats, detailFilter, back, sorting, selectProject, name, projects } = useStatistics();
+const { drill, analysis, stats, detailStats, detailFilter, detailsPending, back, selectProject, name, projects, dated, singleDay, dayView: day, shiftDay, today, search } = useStatistics();
 const { state } = useApp();
 const query = ref('');
 const ranks = computed(() => Object.entries(stats.value.projects)
   .filter(([id, m]) => m.count && name(id).toLowerCase().includes(query.value.toLowerCase().trim()))
   .sort(([,a], [,b]) => b.add + b.del - a.add - a.del));
-const sortOptions = [{ label: '按提交时间', value: '' }, { label: '新增行数 ↓', value: 'add' }, { label: '删除行数 ↓', value: 'del' }, { label: '总变更行数 ↓', value: 'total' }] as const;
+const scope = computed(() => {
+  const f = detailFilter.value;
+  return [peopleLabel(f.people, state.config, stats.value.people), f.team, f.ids.length ? f.ids.map(name).join('、') : '全部项目', f.group, f.tag].filter(Boolean).join(' · ');
+});
+const figures = computed(() => {
+  const m = detailStats.value.metrics;
+  if (!dated.value || detailsPending.value || detailStats.value.status === '不可用')
+    return '';
+  const text = `有效提交 ${m.count.toLocaleString()} 次 · +${m.add.toLocaleString()} / −${m.del.toLocaleString()} 行 · ${m.active} 个项目`;
+  return search.value.trim() ? `${text}（未按搜索过滤）` : text;
+});
+const shared = computed(() => detailsPending.value ? [] : day.value.shared);
+const repeated = computed(() => shared.value.reduce((n, s) => n + s.count, 0));
+function navigate(event: KeyboardEvent) {
+  const target = event.target as HTMLElement;
+  if (!singleDay.value || event.altKey || event.ctrlKey || event.metaKey || target.closest('input, textarea, [role=combobox], [role=listbox], .project-switch'))
+    return;
+  event.preventDefault();
+  shiftDay(event.key === 'ArrowLeft' ? -1 : 1);
+}
 </script>
 
 <template>
-  <div v-if="drill" class="detail-page">
+  <div v-if="drill" class="detail-page" @keydown.left.exact="navigate" @keydown.right.exact="navigate">
     <div class="page-head">
       <div class="toolbar">
         <Button variant="link" @click="back">
@@ -26,14 +45,23 @@ const sortOptions = [{ label: '按提交时间', value: '' }, { label: '新增�
         <h1 class="ellipsis">
           {{ drill.title }}
         </h1>
-        <small>{{ detailFilter.from }}<template v-if="detailFilter.to !== detailFilter.from"> 至 {{ detailFilter.to }}</template></small>
+        <span v-if="singleDay" class="day-nav">
+          <Button variant="ghost" size="sm" aria-label="前一天" title="前一天（←）" @click="shiftDay(-1)"><ChevronLeft /></Button>
+          <small>{{ detailFilter.from }}</small>
+          <Button variant="ghost" size="sm" aria-label="后一天" title="后一天（→）" :disabled="detailFilter.from >= today" @click="shiftDay(1)"><ChevronRight /></Button>
+        </span>
+        <small v-else>{{ detailFilter.from }}<template v-if="detailFilter.to !== detailFilter.from"> 至 {{ detailFilter.to }}</template></small>
       </div>
       <Input v-if="drill.active" v-model="query" aria-label="搜索活跃项目" placeholder="搜索活跃项目" />
-      <SelectField v-else-if="!drill.excluded" aria-label="明细排序与筛选" :model-value="sorting || ''" :options="[...sortOptions]" @update:model-value="v => sorting = v || undefined" />
     </div>
     <div class="content">
       <p class="range">
-        {{ [peopleLabel(detailFilter.people, state.config, stats.people), detailFilter.team, detailFilter.ids.length ? detailFilter.ids.map(name).join('、') : '全部项目', detailFilter.group, detailFilter.tag].filter(Boolean).join(' · ') }}
+        <span>范围：{{ scope }}</span>
+        <strong v-if="figures">{{ figures }}</strong>
+        <span v-if="repeated" class="repeated" :title="shared.map(s => `${name(s.main)} 与 ${s.copies.map(name).join('、')} 有 ${s.count} 条相同提交，统计中重复计算`).join('\n')">
+          含 {{ repeated }} 条副本重复 ·
+          <RouterLink :to="{ path: '/projects', query: { id: shared[0].copies[0], link: shared[0].main } }">关联为副本</RouterLink>
+        </span>
       </p>
       <template v-if="drill.active">
         <div class="rank labels">
@@ -77,14 +105,48 @@ const sortOptions = [{ label: '按提交时间', value: '' }, { label: '新增�
 .page-head h1 {
   margin: 0;
 }
+.day-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.day-nav button {
+  width: 28px;
+  padding: 0 !important;
+}
+.day-nav svg {
+  width: 15px;
+}
 .page-head input {
   max-width: 180px;
 }
 .range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  line-height: 22px;
   overflow-wrap: anywhere;
 }
-.range:empty {
-  display: none;
+.range > * + * {
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+.range strong {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.range .repeated {
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--hover);
+}
+.range .repeated a {
+  color: var(--blue);
 }
 .range,
 small,

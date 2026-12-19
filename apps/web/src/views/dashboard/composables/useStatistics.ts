@@ -1,11 +1,11 @@
 import type { InjectionKey } from 'vue';
 import type { Grain } from './buckets';
 import type { ViewStats } from '@/client';
-import { day, iso, period } from '@gitpulse/shared';
+import { day, groupByProject, iso, period } from '@gitpulse/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { useDebounce, useNow } from '@vueuse/core';
 import {
-
+  addDays,
   differenceInCalendarDays,
 
   parseISO,
@@ -26,7 +26,9 @@ interface Detail {
   from?: string
   to?: string
   project?: string
-  sort?: 'add' | 'del' | 'total'
+  /** `time` lists a dated drill chronologically instead of grouping it by project. */
+  sort?: 'add' | 'del' | 'total' | 'time'
+  projectFocus?: string
   excluded?: boolean
   sameProgress?: boolean
   active?: boolean
@@ -65,6 +67,16 @@ function createStatistics(analysis: boolean) {
     },
   });
   const sorting = ref<Detail['sort']>();
+  const projectFocus = ref('');
+  // Commits reached from a date span several projects; they load in large pages so they can be grouped.
+  const dated = computed(() => {
+    const d = drill.value;
+    return !!d?.from && !d.project && !d.active && !d.excluded && !d.dimension;
+  });
+  const singleDay = computed(() => dated.value && drill.value!.from === drill.value!.to);
+  const grouped = computed(() => dated.value && !sorting.value);
+  // The service only caches pages of up to 100 rows; a single day stays small enough to read whole.
+  const pageSize = computed(() => !dated.value ? 50 : singleDay.value ? 500 : 100);
   const detailFilter = computed(() => {
     const d = drill.value;
     return { ...filter, from: d?.from ?? filter.from, to: d?.to ?? filter.to, ids: d?.project ? [d.project] : filter.ids };
@@ -207,9 +219,10 @@ function createStatistics(analysis: boolean) {
     enabled: computed(() => enabled.value && !analysis && expanded.value),
     ...statisticsCache,
   });
+  const serverSort = computed(() => sorting.value === 'time' ? undefined : sorting.value);
   const detailQuery = useQuery({
-    queryKey: computed(() => ['drill', revision.value, detailFilter.value, detailTerm.value, detailOffset.value, sorting.value, drill.value]),
-    queryFn: () => post<ViewStats>('/stats', { filter: detailFilter.value, sameProgress: drill.value?.sameProgress, offset: detailOffset.value, limit: 50, search: detailTerm.value, sort: sorting.value, excluded: !!drill.value?.excluded, dimension: drill.value?.dimension, key: drill.value?.match }),
+    queryKey: computed(() => ['drill', revision.value, detailFilter.value, detailTerm.value, detailOffset.value, serverSort.value, drill.value]),
+    queryFn: () => post<ViewStats>('/stats', { filter: detailFilter.value, sameProgress: drill.value?.sameProgress, offset: detailOffset.value, limit: pageSize.value, search: detailTerm.value, sort: serverSort.value, excluded: !!drill.value?.excluded, dimension: drill.value?.dimension, key: drill.value?.match }),
     enabled: computed(() => enabled.value && !!drill.value && !drill.value.active),
     retry: false,
     ...statisticsCache,
@@ -230,6 +243,7 @@ function createStatistics(analysis: boolean) {
   const metrics = computed(() => stats.value.metrics);
   const projects = computed(() => new Map(state.projects.map(project => [project.id, project])));
   const name = (id: string) => projects.value.get(id)?.name || id;
+  const dayView = computed(() => groupByProject(dated.value ? detailStats.value.rows : [], name));
   const clock = computed(() => new Intl.DateTimeFormat('zh-CN', {
     timeZone: state.config.zone,
     hourCycle: 'h23',
@@ -270,17 +284,21 @@ function createStatistics(analysis: boolean) {
   });
   let position = 0;
   let anchor: HTMLElement | null = null;
+  let keepFocus = false;
+  function remember(info: Detail) {
+    const id = crypto.randomUUID();
+    details.set(id, info);
+    if (details.size > 100)
+      details.delete(details.keys().next().value!);
+    return id;
+  }
   function showDetail(info: Detail) {
     if (!drill.value) {
       const body = list.value?.closest('.split-body');
       position = body?.scrollTop ?? 0;
       anchor = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
-    const id = crypto.randomUUID();
-    details.set(id, info);
-    if (details.size > 100)
-      details.delete(details.keys().next().value!);
-    void router.push({ query: { ...route.query, drill: id } });
+    void router.push({ query: { ...route.query, drill: remember(info) } });
   }
   function back() {
     router.back();
@@ -289,13 +307,17 @@ function createStatistics(analysis: boolean) {
     if (!active.value)
       return;
     sorting.value = d?.sort;
+    projectFocus.value = d?.projectFocus ?? '';
     detailOffset.value = 0;
     detailSearch.value = '';
     pick.value = d?.dimension ?? '';
     key.value = d?.match ?? '';
     await nextTick();
+    const kept = keepFocus && document.activeElement instanceof HTMLButtonElement && !document.activeElement.disabled;
+    keepFocus = false;
     if (d) {
-      list.value?.focus({ preventScroll: true });
+      if (!kept)
+        list.value?.focus({ preventScroll: true });
     }
     else if (old) {
       const body = list.value?.closest('.split-body');
@@ -310,6 +332,18 @@ function createStatistics(analysis: boolean) {
   }
   function selectProject(id: string) {
     showDetail({ title: name(id), project: id });
+  }
+  /** Moves a single-day drill to the adjacent day in place, so going back still returns to the page. */
+  function shiftDay(delta: number) {
+    const d = drill.value;
+    if (!d?.from || !singleDay.value)
+      return;
+    const next = iso(addDays(parseISO(d.from), delta));
+    if (next > today.value)
+      return;
+    // Repeated clicks on the day buttons should not lose their place; rows are replaced, so focus there moves to the list.
+    keepFocus = !!(document.activeElement as HTMLElement | null)?.closest('.day-nav');
+    void router.replace({ query: { ...route.query, drill: remember({ ...d, from: next, to: next, sameProgress: false, sort: sorting.value, projectFocus: projectFocus.value }) } });
   }
   function reset() {
     compare.value = false;
@@ -329,6 +363,13 @@ function createStatistics(analysis: boolean) {
     detailStats,
     detailFilter,
     sorting,
+    projectFocus,
+    dated,
+    singleDay,
+    dayView,
+    grouped,
+    pageSize,
+    shiftDay,
     detailError: computed(() => drill.value ? detailQuery.error.value : error.value),
     grain,
     resolution,

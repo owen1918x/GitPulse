@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Row } from '@gitpulse/shared';
-import { ChevronRight, GitBranch, GitCommitHorizontal, LoaderCircle, Search, X } from 'lucide-vue-next';
-import { ref } from 'vue';
+import type { GroupedRow, ProjectGroup, Row } from '@gitpulse/shared';
+import { ChevronDown, ChevronLeft, ChevronRight, GitBranch, GitCommitHorizontal, LoaderCircle, Search, X } from 'lucide-vue-next';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import {
   Button,
@@ -10,13 +10,62 @@ import {
   DialogDescription,
   DialogTitle,
   Input,
+  SelectField,
 } from '@/components/ui';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import CompactActivity from './CompactActivity.vue';
 
-const { analysis, expanded, detailsPending, detailCount, detailError: error, drill, back, retry, detailStats: stats, search, offset, pick, key, name, clock, list } = useStatistics();
+const { analysis, expanded, detailsPending, detailCount, detailError: error, drill, back, retry, detailStats: stats, search, offset, pick, key, name, clock, list, dated, singleDay, dayView: day, grouped, projectFocus, pageSize, sorting } = useStatistics();
+const byLines = [{ label: '新增行数 ↓', value: 'add' }, { label: '删除行数 ↓', value: 'del' }, { label: '总变更行数 ↓', value: 'total' }] as const;
+const sortOptions = computed(() => dated.value
+  ? [{ label: '按项目分组', value: '' }, { label: '按提交时间', value: 'time' }, ...byLines] as const
+  : [{ label: '按提交时间', value: '' }, ...byLines] as const);
 
 const { state, filter, post, save, notify } = useApp();
+
+// Groups fold only when several are shown and at least a few rows would be hidden.
+const FOLD_ABOVE = 12;
+const FOLDED = 10;
+const unfolded = ref(new Set<string>());
+type Item
+  = | { kind: 'head', group: ProjectGroup }
+    | { kind: 'row', row: GroupedRow }
+    | { kind: 'more', group: ProjectGroup, hidden: number };
+const items = computed<Item[]>(() => {
+  if (!dated.value)
+    return stats.value.rows.map(row => ({ kind: 'row', row: { ...row, alsoIn: [] } }));
+  if (!grouped.value)
+    return day.value.rows.filter(row => !projectFocus.value || row.pid === projectFocus.value).map(row => ({ kind: 'row', row }));
+  const groups = day.value.groups.filter(g => !projectFocus.value || g.pid === projectFocus.value);
+  return groups.flatMap((group) => {
+    const fold = groups.length > 1 && group.rows.length > FOLD_ABOVE && !unfolded.value.has(group.pid);
+    const rows = fold ? group.rows.slice(0, FOLDED) : group.rows;
+    return [
+      { kind: 'head', group },
+      ...rows.map(row => ({ kind: 'row', row }) as Item),
+      ...(fold ? [{ kind: 'more', group, hidden: group.rows.length - FOLDED } as Item] : []),
+    ];
+  });
+});
+// A focused project stays selectable on days it has no commits, so following it across days keeps working.
+const chips = computed(() => {
+  const { groups } = day.value;
+  return projectFocus.value && !groups.some(g => g.pid === projectFocus.value) ? [...groups, { pid: projectFocus.value, rows: [] }] : groups;
+});
+watch(drill, () => {
+  unfolded.value = new Set();
+});
+async function unfold(pid: string, event: Event) {
+  const last = (event.currentTarget as HTMLElement).previousElementSibling;
+  unfolded.value = new Set([...unfolded.value, pid]);
+  await nextTick();
+  (last?.nextElementSibling as HTMLElement | null)?.focus();
+}
+function span(group: ProjectGroup) {
+  const at = (row: GroupedRow) => `${singleDay.value ? '' : `${row.date.slice(5)} `}${clock.value.format(row.ts * 1000)}`;
+  const [first, last] = [group.first, group.last].map(at);
+  return first === last ? first : `${first}–${last}`;
+}
 
 const detail = ref<Row>();
 const source = ref('');
@@ -29,9 +78,10 @@ function restoreFocus(event: Event) {
   opener.focus({ preventScroll: true });
 }
 function move(event: KeyboardEvent, direction: number) {
-  const button = event.currentTarget as HTMLElement;
-  const next = direction === 1 ? button.nextElementSibling : button.previousElementSibling;
-  if (next instanceof HTMLElement && next.matches('.commit'))
+  let next = event.currentTarget as Element | null;
+  do next = direction === 1 ? next!.nextElementSibling : next!.previousElementSibling;
+  while (next && !next.matches('.commit'));
+  if (next instanceof HTMLElement)
     next.focus();
 }
 function clearDetails() {
@@ -73,15 +123,25 @@ async function keep(hash: string) {
 
 <template>
   <section class="split full">
-    <div ref="list" class="commits" :tabindex="drill || analysis ? -1 : undefined" :role="analysis ? 'region' : undefined" :aria-label="analysis ? '提交明细' : undefined">
-      <div v-if="drill || analysis || expanded" class="toolbar">
-        <h2 class="grow">
+    <div ref="list" class="commits" :class="{ grouped }" :tabindex="drill || analysis ? -1 : undefined" :role="analysis ? 'region' : undefined" :aria-label="analysis ? '提交明细' : undefined">
+      <div v-if="drill || analysis || expanded" class="toolbar" :class="{ 'drill-bar': drill }">
+        <h2 v-if="!dated" class="grow">
           提交明细 <small v-if="analysis" class="muted">{{ detailCount }}</small>
         </h2>
+        <div v-else-if="chips.length > 1" class="project-switch grow" role="group" aria-label="按项目查看">
+          <button type="button" :aria-pressed="!projectFocus" @click="projectFocus = ''">
+            全部<small>{{ day.rows.length }}</small>
+          </button>
+          <button v-for="g in chips" :key="g.pid" type="button" :aria-pressed="projectFocus === g.pid" :title="name(g.pid)" @click="projectFocus = projectFocus === g.pid ? '' : g.pid">
+            <span class="ellipsis">{{ name(g.pid) }}</span><small>{{ g.rows.length }}</small>
+          </button>
+        </div>
+        <span v-else class="grow" />
         <Button v-if="pick" class="picked" variant="outline" :title="key" @click="drill ? back() : (pick = key = '')">
           <span class="ellipsis">{{ pick }} · {{ key }}</span><X />
         </Button>
         <label class="search"><Search :size="15" /><Input v-model="search" type="search" aria-label="搜索提交、作者、文件" placeholder="搜索提交、作者、文件" @keydown.esc="search = ''" /></label>
+        <SelectField v-if="drill && !drill.excluded && !drill.active" aria-label="明细排序与筛选" :model-value="sorting || ''" :options="sortOptions" @update:model-value="v => sorting = v || undefined" />
       </div>
       <div v-if="detailsPending || !stats.rows.length" class="empty result-state" role="status">
         <template v-if="detailsPending">
@@ -115,36 +175,54 @@ async function keep(hash: string) {
       </div>
       <CompactActivity v-else-if="!analysis && !drill" @inspect="inspect" /><template v-else>
         <div class="commit-labels" aria-hidden="true">
-          <span>作者时间</span><span /><span>提交说明</span><span>项目</span><span>作者</span><span>哈希</span><span>新增</span><span>删除</span><span />
+          <span>作者时间</span><span /><span>提交说明</span><span v-if="!grouped">项目</span><span>作者</span><span>哈希</span><span>新增</span><span>删除</span><span />
         </div>
-        <button
-          v-for="r in stats.rows"
-          :key="r.hash + r.pid"
-          class="commit"
-          :title="[r.subject, name(r.pid), r.person, r.date, r.hash].join(' · ')"
-          @keydown.up.prevent="move($event, -1)"
-          @keydown.down.prevent="move($event, 1)"
-          @click="inspect(r)"
-        >
-          <time>{{ r.date.slice(5) }} {{ clock.format(r.ts * 1000) }}</time><GitCommitHorizontal />
-          <span class="ellipsis">{{ r.subject }}</span>
-          <small class="ellipsis">{{ name(r.pid) }}</small><small class="ellipsis">{{
-            r.person
-          }}</small><code>{{ r.hash.slice(0, 7) }}</code>
-          <small v-if="r.reason" class="reason ellipsis">{{ r.reason }}</small><template v-else>
-            <span class="link">+{{ r.add }}</span><span class="danger">−{{ r.del }}</span>
-          </template>
-          <ChevronRight />
-        </button>
+        <p v-if="!items.length && projectFocus" class="empty result-state">
+          {{ name(projectFocus) }} 在这{{ singleDay ? '天' : '段时间' }}没有提交
+          <Button variant="link" @click="projectFocus = ''">
+            查看全部项目
+          </Button>
+        </p>
+        <template v-for="item in items" :key="item.kind === 'row' ? item.row.hash + item.row.pid : `${item.kind}:${item.group.pid}`">
+          <div v-if="item.kind === 'head'" class="group-head">
+            <strong class="ellipsis">{{ name(item.group.pid) }}</strong>
+            <small>{{ item.group.rows.length }} 次提交 · {{ span(item.group) }}</small>
+            <span class="grow" />
+            <span class="link">+{{ item.group.add.toLocaleString() }}</span><span class="danger">−{{ item.group.del.toLocaleString() }}</span>
+          </div>
+          <button v-else-if="item.kind === 'more'" type="button" class="more" @click="unfold(item.group.pid, $event)">
+            <ChevronDown :size="14" />展开 {{ name(item.group.pid) }} 其余 {{ item.hidden }} 条
+          </button>
+          <button
+            v-else
+            class="commit"
+            :title="[item.row.subject, name(item.row.pid), ...item.row.alsoIn.map(name), item.row.person, item.row.date, item.row.hash].join(' · ')"
+            @keydown.up.prevent="move($event, -1)"
+            @keydown.down.prevent="move($event, 1)"
+            @click="inspect(item.row)"
+          >
+            <time>{{ singleDay ? '' : `${item.row.date.slice(5)} ` }}{{ clock.format(item.row.ts * 1000) }}</time><GitCommitHorizontal />
+            <span class="subject"><span class="ellipsis">{{ item.row.subject }}</span><small v-if="item.row.alsoIn.length" class="also">也在 {{ item.row.alsoIn.map(name).join('、') }}</small></span>
+            <small v-if="!grouped" class="ellipsis">{{ name(item.row.pid) }}</small><small class="ellipsis">{{
+              item.row.person
+            }}</small><code>{{ item.row.hash.slice(0, 7) }}</code>
+            <small v-if="item.row.reason" class="reason ellipsis">{{ item.row.reason }}</small><template v-else>
+              <span class="link">+{{ item.row.add }}</span><span class="danger">−{{ item.row.del }}</span>
+            </template>
+            <ChevronRight />
+          </button>
+        </template>
       </template>
-      <div v-if="!detailsPending && stats.rows.length && stats.total > 50" class="toolbar">
-        <Button variant="outline" :disabled="!offset" @click="offset -= 50">
-          上一页
-        </Button>{{ offset + 1 }} – {{ offset + stats.rows.length }} / {{ stats.total
-        }}<Button variant="outline" :disabled="offset + 50 >= stats.total" @click="offset += 50">
-          下一页
+      <nav v-if="!detailsPending && stats.rows.length && stats.total > pageSize" class="pager" aria-label="提交分页">
+        <span v-if="grouped">每页 {{ pageSize }} 条，项目分组和各项目条数只含本页 ·</span>
+        <span>{{ offset + 1 }} – {{ offset + stats.rows.length }} / {{ stats.total }}</span>
+        <Button variant="outline" size="sm" aria-label="上一页" title="上一页" :disabled="!offset" @click="offset -= pageSize">
+          <ChevronLeft />
         </Button>
-      </div>
+        <Button variant="outline" size="sm" aria-label="下一页" title="下一页" :disabled="offset + pageSize >= stats.total" @click="offset += pageSize">
+          <ChevronRight />
+        </Button>
+      </nav>
     </div>
   </section>
   <Dialog
@@ -285,6 +363,26 @@ async function keep(hash: string) {
 .commits > .toolbar {
   margin-block: 12px;
 }
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
+.pager span {
+  margin-right: 6px;
+}
+.pager button {
+  width: 28px;
+  padding: 0 !important;
+}
+.pager svg {
+  width: 14px;
+}
 .commit time,
 .commit .link,
 .commit .danger {
@@ -385,6 +483,114 @@ async function keep(hash: string) {
 .commit .reason {
   grid-column: span 2;
 }
+.grouped :is(.commit-labels, .commit) {
+  grid-template-columns: 82px 14px minmax(0, 1fr) 10% 54px 48px 48px 14px;
+}
+.grouped .commit-labels span:nth-child(6) {
+  text-align: right;
+}
+.subject {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.subject .also {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--sub);
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.group-head {
+  position: sticky;
+  top: calc(-1 * var(--page-y, 0px));
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 6px 6px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.group-head strong {
+  font-size: 13px;
+  min-width: 0;
+}
+.group-head small {
+  color: var(--sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.group-head :is(.link, .danger) {
+  width: 48px;
+  text-align: right;
+  font:
+    12px Consolas,
+    monospace;
+}
+.group-head .link {
+  color: var(--green);
+}
+.group-head .danger {
+  color: var(--red);
+  margin-right: 21px;
+}
+.more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 12px;
+  justify-content: flex-start;
+}
+.more:hover {
+  background: var(--side);
+}
+.commits > .drill-bar {
+  margin-top: 0;
+  align-items: flex-start;
+}
+.project-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  padding-block: 2px;
+}
+.project-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+}
+.project-switch button:hover {
+  background: var(--soft);
+}
+.project-switch button[aria-pressed='true'] {
+  border-color: var(--blue);
+  background: var(--accent);
+  color: var(--blue);
+}
+.project-switch small {
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+}
 html[data-density='compact'] .commit {
   min-height: 32px;
   padding-block: 4px;
@@ -397,9 +603,15 @@ html[data-density='compact'] .commit {
   .commit {
     grid-template-columns: 82px 14px minmax(0, 1fr) 48px 48px 14px;
   }
-  .commit :is(code, small:not(.reason)),
+  .commit :is(code, small:not(.reason, .also)),
   .commit-labels span:nth-child(n + 4):nth-child(-n + 6) {
     display: none;
+  }
+  .grouped :is(.commit-labels, .commit) {
+    grid-template-columns: 82px 14px minmax(0, 1fr) 48px 48px 14px;
+  }
+  .grouped .commit-labels span:nth-child(6) {
+    display: block;
   }
 }
 @container (max-width:400px) {
@@ -407,6 +619,12 @@ html[data-density='compact'] .commit {
   .commit {
     grid-template-columns: 82px minmax(0, 1fr) 44px 44px;
     gap: 4px;
+  }
+  .grouped :is(.commit-labels, .commit) {
+    grid-template-columns: 82px minmax(0, 1fr) 44px 44px;
+  }
+  .group-head .danger {
+    margin-right: 0;
   }
   .commit svg,
   .commit-labels span:empty {
