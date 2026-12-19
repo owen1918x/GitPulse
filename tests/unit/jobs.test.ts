@@ -236,6 +236,22 @@ it('周报保留已确认日报，仅对未覆盖的记录调用 AI', async () =
   expect(vi.mocked(summarize).mock.calls[0][4].map(n => n.date)).toEqual(['2026-12-15']);
 });
 
+it('生成报告只同步统计范围内的项目、其副本和上游，全部项目时同步全部', async () => {
+  configure({ meId: '', me: '' });
+  for (const id of ['base', 'fork', 'fork-copy', 'other'])
+    project(id);
+  store.put('project', 'fork', { ...store.get<object>('project', 'fork'), upstream: 'base' });
+  store.put('project', 'fork-copy', { ...store.get<object>('project', 'fork-copy'), link: 'fork' });
+  const synced = () => vi.mocked(sync).mock.calls.map(([, p]) => p.id).sort();
+  await jobs.generate({ ...filter, ids: ['fork'] }, '日报', '提交');
+  expect(synced()).toEqual(['base', 'fork', 'fork-copy']);
+  vi.mocked(sync).mockClear();
+  await jobs.generate({ ...filter, ids: ['missing'] }, '日报', '提交');
+  expect(synced()).toEqual([]);
+  await jobs.generate(filter, '日报', '提交');
+  expect(synced()).toEqual(['base', 'fork', 'fork-copy', 'other']);
+});
+
 it('多个计划独立触发，超范围只生成本地报告，移除项目后暂停', async () => {
   project('p');
   const plans = ['甲', '乙'].map((name, i) => ({ name, id: `df70dbbf-3e07-4cac-a035-41092910311${i}`, enabled: true, weekdays: true, template: store.config.template, time: '18:30', ids: ['p'], people: [], group: '', tag: '', team: '', ai: !i, issue: '' }));

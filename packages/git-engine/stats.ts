@@ -78,6 +78,35 @@ function inScope(p: Project, primary: Project, filter: Filter, selected: Set<str
 }
 
 /**
+ * Repositories a statistic over `filter` reads: the projects in scope with their copies, plus every
+ * upstream on their chains, whose commits decide what counts as synced. Undefined means all projects.
+ */
+export function scopeRepositories(store: Store, filter: Filter) {
+  if (!filter.ids.length && !filter.group && !filter.tag)
+    return undefined;
+  const all = store.projects;
+  const byId = new Map(all.map(p => [p.id, p]));
+  const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
+  const logical = new Set<string>();
+  for (const p of all) {
+    const primary = byId.get(names(p)) || p;
+    if (inScope(p, primary, filter, selected))
+      logical.add(names(p));
+  }
+  for (const id of [...logical]) {
+    for (let p = byId.get(id); p?.upstream;) {
+      const next = byId.get(p.upstream);
+      const base = next && (byId.get(next.link) ?? next);
+      if (!base || logical.has(base.id))
+        break;
+      logical.add(base.id);
+      p = base;
+    }
+  }
+  return all.filter(p => logical.has(names(p))).map(p => p.id);
+}
+
+/**
  * Pairs of logical projects in scope whose indexed commits in range share hashes. Copies of one
  * logical project are merged first, so only unrelated projects are reported.
  */

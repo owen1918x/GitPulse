@@ -5,7 +5,7 @@ import type { Plan } from './plan';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { summarize } from '@gitpulse/ai-provider';
-import { stats, sync } from '@gitpulse/git-engine';
+import { scopeRepositories, stats, sync } from '@gitpulse/git-engine';
 import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
 import { day, personId } from '@gitpulse/shared';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -165,7 +165,9 @@ export class Jobs {
   async generate(filter: Filter, kind: string, mode: string, scheduled: boolean | Plan = false) {
     return this.job(`生成${kind}`, async (update, signal) => {
       await update('同步统计范围');
-      const synced = this.synchronize();
+      const repositories = scopeRepositories(this.store, filter);
+      // An empty list would mean every project; a scope without repositories needs no sync.
+      const synced = repositories?.length === 0 ? Promise.resolve() : this.synchronize(repositories);
       // Synchronization may be shared by other jobs. Only cancel this waiter.
       await new Promise<void>((resolve, reject) => {
         const abort = () => reject(signal.reason);
