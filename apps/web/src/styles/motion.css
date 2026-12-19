@@ -1,11 +1,12 @@
+/* Animate transform, not translate: select content keeps its side offset in Tailwind's translate. */
 @keyframes dropdown-in {
   from {
     opacity: 0;
-    translate: 0 -2px;
+    transform: translateY(-2px);
   }
   to {
     opacity: 1;
-    translate: 0 0;
+    transform: none;
   }
 }
 @keyframes appear {

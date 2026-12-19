@@ -28,6 +28,28 @@ test('下拉框支持键盘选择、退出、数字值和切换主题', async ({
   await expect(start).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
   await expect(page.getByRole('textbox', { name: '结束日期', exact: true })).toHaveValue(await start.inputValue());
 });
+test('下拉层打开时只做入场位移，结束后不再跳动', async ({ page }) => {
+  await page.goto('/settings');
+  const trigger = page.getByRole('combobox', { name: '外观' });
+  await expect(trigger).toBeVisible();
+  const sampling = page.evaluate(() => new Promise<number[]>((resolve) => {
+    const tops: number[] = [];
+    const sample = (start?: number) => {
+      const content = document.querySelector('[data-slot=select-content]');
+      if (content)
+        tops.push(content.getBoundingClientRect().top);
+      const now = performance.now();
+      if (content && start !== undefined && now - start > 400)
+        resolve(tops);
+      else
+        requestAnimationFrame(() => sample(content ? (start ?? now) : undefined));
+    };
+    sample();
+  }));
+  await trigger.click();
+  const tops = await sampling;
+  expect(tops.at(-1)! - Math.min(...tops)).toBeLessThanOrEqual(2.01);
+});
 test('工作记录分类既能选择，也能保留自定义输入', async ({ page }) => {
   await page.goto('/notes?new=1');
   const field = page.getByRole('combobox', { name: '分类' });
