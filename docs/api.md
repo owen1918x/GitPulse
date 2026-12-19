@@ -37,7 +37,7 @@ Invoke-RestMethod -Uri http://127.0.0.1:43128/api/openapi -Headers @{'x-gitpulse
 }
 ```
 
-`POST /api/reports/generate` 接受同样的 filter，加上 kind（日、周、月报或自定义）和 mode（数据、提交或 AI）。先同步再生成新版本：只同步 filter 范围内的项目及其副本，以及它们生效中的直接上游；filter 不限项目、分组和标签时同步全部。`POST /api/sync` 的 ids 为空表示全部项目，列出主项目时一并同步它的副本。发送需要单独审核，审核令牌五分钟失效，内容、目标、版本或审核状态变化后必须重新审核。
+`POST /api/reports/generate` 接受同样的 filter，加上 kind（日、周、月报或自定义）和 mode（数据、提交或 AI）。template 可选，指定本次使用的报告模板；省略时按 kind 取默认模板，模板不存在时拒绝请求。`POST /api/config` 需要提交完整配置，缺少的字段按新安装的默认值处理。`POST /api/ai/preview` 接受同样的 template，返回完整原文 text 和分段 sections（模板、写作偏好、统一规则及逐批材料）。`/api/ai/models` 和 task 为“连接”的 `/api/ai/run` 接受未保存的 provider 草稿和可选 secret，不写入配置；未填写 secret 时只在地址与保存时一致的情况下使用已保存的密钥。先同步再生成新版本：只同步 filter 范围内的项目及其副本，以及它们生效中的直接上游；filter 不限项目、分组和标签时同步全部。`POST /api/sync` 的 ids 为空表示全部项目，列出主项目时一并同步它的副本。发送需要单独审核，审核令牌五分钟失效，内容、目标、版本或审核状态变化后必须重新审核。
 
 润色预览接收报告 id 与 action（精简内容或调整语气）。界面展示模型、指令和脱敏正文。确认后将同一请求及 token 交给执行接口。令牌一次有效，五分钟后过期。项目授权、正文或模型变化时需要重新预览。结果由用户决定是否写入编辑区。
 
