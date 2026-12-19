@@ -76,34 +76,45 @@ function inScope(p: Project, primary: Project, filter: Filter, selected: Set<str
     && (!filter.group || primary.group === filter.group)
     && (!filter.tag || primary.tags.split(/[,，\s]+/).includes(filter.tag));
 }
+const selectedIn = (filter: Filter, byId: Map<string, Project>) => new Set(filter.ids.map(id => byId.get(id)?.link || id));
 
 /**
- * Repositories a statistic over `filter` reads: the projects in scope with their copies, plus every
- * upstream on their chains, whose commits decide what counts as synced. Undefined means all projects.
+ * The upstream whose commits are excluded from `primary`, if the relation is in effect (ADR 0007).
+ * Only the direct upstream is read: commits it synced from further up are already among its own.
  */
-export function scopeRepositories(store: Store, filter: Filter) {
+function activeUpstream(all: Project[], byId: Map<string, Project>, primary: Project) {
+  const declared = primary.upstream ? byId.get(primary.upstream) : undefined;
+  const base = declared && (byId.get(declared.link) ?? declared);
+  // On an upstream cycle shared commits would be excluded everywhere, so those relations are ignored.
+  if (!base?.enabled || base.id === primary.id || upstreamCycle(all, primary.id, primary.upstream))
+    return undefined;
+  return base;
+}
+
+/**
+ * What a statistic over `filter` reads: the logical projects in scope, the upstreams their synced
+ * commits are matched against, and every repository of both. Undefined means all projects.
+ */
+export function statisticScope(store: Store, filter: Filter) {
   if (!filter.ids.length && !filter.group && !filter.tag)
     return undefined;
   const all = store.projects;
   const byId = new Map(all.map(p => [p.id, p]));
-  const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
-  const logical = new Set<string>();
+  const selected = selectedIn(filter, byId);
+  const projects = new Set<string>();
   for (const p of all) {
-    const primary = byId.get(names(p)) || p;
-    if (inScope(p, primary, filter, selected))
-      logical.add(names(p));
+    if (inScope(p, byId.get(names(p)) || p, filter, selected))
+      projects.add(names(p));
   }
-  for (const id of [...logical]) {
-    for (let p = byId.get(id); p?.upstream;) {
-      const next = byId.get(p.upstream);
-      const base = next && (byId.get(next.link) ?? next);
-      if (!base || logical.has(base.id))
-        break;
-      logical.add(base.id);
-      p = base;
-    }
+  const upstreams = new Set<string>();
+  for (const id of projects) {
+    const primary = byId.get(id);
+    const base = primary && activeUpstream(all, byId, primary);
+    if (base && !projects.has(base.id))
+      upstreams.add(base.id);
   }
-  return all.filter(p => logical.has(names(p))).map(p => p.id);
+  const repositories = all.filter(p => projects.has(names(p)) || upstreams.has(names(p))).map(p => p.id);
+  return { projects: [...projects], upstreams: [...upstreams], repositories };
 }
 
 /**
@@ -113,7 +124,7 @@ export function scopeRepositories(store: Store, filter: Filter) {
 export function sharedHistory(store: Store, filter: Filter) {
   const all = store.projects;
   const byId = new Map(all.map(p => [p.id, p]));
-  const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
+  const selected = selectedIn(filter, byId);
   const owner = new Map<string, string>();
   for (const p of all) {
     const primary = byId.get(names(p)) || p;
@@ -303,7 +314,7 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
   const patches = new Map<string, string>();
   const kept = new Set(config.keep);
   const paths = new Set<string>();
-  const selected = new Set(filter.ids.map(id => byId.get(id)?.link || id));
+  const selected = selectedIn(filter, byId);
   const requested = resolvePeople(config, [...people.values()], filter.people);
   const ignored = new Set(config.ignored);
   const commitRules = config.rules.flatMap((rule, index) => rule.enabled ? [{ rule, index, test: compileRule(rule) }] : []);
@@ -362,14 +373,9 @@ function calculate(store: Store, filter: Filter, options: Scan): Stats {
     }
   }
   // Commits a derived project synced from its upstream belong to the upstream, wherever it is in scope.
-  function mainOf(id: string) {
-    const p = byId.get(id);
-    return p && (byId.get(p.link) ?? p);
-  }
   function upstreamOf(primary: Project) {
-    const base = primary.upstream ? mainOf(primary.upstream) : undefined;
-    // On an upstream cycle shared commits would be excluded everywhere, so those relations are ignored.
-    if (!base?.enabled || base.id === primary.id || upstreamCycle(all, primary.id, primary.upstream))
+    const base = activeUpstream(all, byId, primary);
+    if (!base)
       return undefined;
     if ((!base.signature || base.start > from) && !warned.has(primary.id)) {
       warned.add(primary.id);

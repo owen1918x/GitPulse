@@ -23,7 +23,8 @@ export function registerTasks(app: FastifyInstance, { jobs }: Context) {
     const { ids, rebuild } = z
       .object({ ids: z.array(z.string()).default([]), rebuild: z.boolean().default(false) })
       .parse(req.body);
-    void jobs.synchronize(ids, rebuild);
+    // Clients send an empty list to mean every project.
+    void jobs.synchronize(ids.length ? ids : undefined, rebuild);
     return { ok: true };
   });
   app.post('/api/task', async (req) => {

@@ -243,13 +243,39 @@ it('生成报告只同步统计范围内的项目、其副本和上游，全部�
   store.put('project', 'fork', { ...store.get<object>('project', 'fork'), upstream: 'base' });
   store.put('project', 'fork-copy', { ...store.get<object>('project', 'fork-copy'), link: 'fork' });
   const synced = () => vi.mocked(sync).mock.calls.map(([, p]) => p.id).sort();
+  project('root');
+  store.put('project', 'base', { ...store.get<object>('project', 'base'), upstream: 'root' });
+  const steps: string[] = [];
+  jobs.listeners.add(() => steps.push(...[...jobs.tasks.values()].map(t => `${t.name} | ${t.message}`)));
   await jobs.generate({ ...filter, ids: ['fork'] }, '日报', '提交');
   expect(synced()).toEqual(['base', 'fork', 'fork-copy']);
+  expect(steps).toContain('生成日报 · fork | 同步统计范围 · fork，及上游 base');
+  vi.mocked(sync).mockClear();
+  store.put('project', 'base', { ...store.get<object>('project', 'base'), enabled: false });
+  await jobs.generate({ ...filter, ids: ['fork'] }, '日报', '提交');
+  expect(synced()).toEqual(['fork', 'fork-copy']);
   vi.mocked(sync).mockClear();
   await jobs.generate({ ...filter, ids: ['missing'] }, '日报', '提交');
   expect(synced()).toEqual([]);
   await jobs.generate(filter, '日报', '提交');
-  expect(synced()).toEqual(['base', 'fork', 'fork-copy', 'other']);
+  expect(synced()).toEqual(['fork', 'fork-copy', 'other', 'root']);
+  vi.mocked(sync).mockClear();
+  await jobs.synchronize(['fork']);
+  expect(synced()).toEqual(['fork', 'fork-copy']);
+  vi.mocked(sync).mockClear();
+  await jobs.synchronize(['fork'], true);
+  expect(synced()).toEqual(['fork']);
+});
+
+it('同一轮运行了只含部分项目的计划时，定时同步仍同步其余项目', async () => {
+  project('p');
+  project('q');
+  const plan = { name: '甲', id: 'df70dbbf-3e07-4cac-a035-410929103119', enabled: true, weekdays: true, template: store.config.template, time: '18:30', ids: ['p'], people: [], group: '', tag: '', team: '', ai: false, issue: '' };
+  configure({ auto: false, plans: [plan], empty: '草稿', syncEvery: 30 });
+  clock('2026-12-14T19:00');
+  await jobs.tick();
+  expect(store.reports.map(r => r.title)).toEqual(['甲 · 2026-12-14']);
+  expect(vi.mocked(sync).mock.calls.map(([, p]) => p.id).sort()).toEqual(['p', 'q']);
 });
 
 it('多个计划独立触发，超范围只生成本地报告，移除项目后暂停', async () => {

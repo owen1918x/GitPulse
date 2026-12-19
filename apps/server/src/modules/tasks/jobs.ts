@@ -5,7 +5,7 @@ import type { Plan } from './plan';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { summarize } from '@gitpulse/ai-provider';
-import { scopeRepositories, stats, sync } from '@gitpulse/git-engine';
+import { statisticScope, stats, sync } from '@gitpulse/git-engine';
 import { confirmedDays, createReport, selectNotes } from '@gitpulse/report-engine';
 import { day, personId } from '@gitpulse/shared';
 import { formatInTimeZone } from 'date-fns-tz';
@@ -93,6 +93,8 @@ export class Jobs {
   private activeSync = 0;
   private pendingSync = new Set<() => void>();
   private rebuilds = new Set<string>();
+  /** Repositories synced during the current scheduler tick. */
+  private round?: Set<string>;
   // All callers share the same limit. A requested rebuild must not be swallowed
   // by an incremental sync which is already in progress.
   private async repository(repo: Project, rebuild: boolean): Promise<void> {
@@ -155,19 +157,42 @@ export class Jobs {
     return task;
   }
 
-  async synchronize(ids: string[] = [], rebuild = false) {
+  /**
+   * Enabled repositories to sync: all when `ids` is undefined. A listed main project brings its copies,
+   * except for rebuilds: filter rules apply when counting, so rebuilding a main project leaves copies intact.
+   */
+  syncTargets(ids?: readonly string[], rebuild = false) {
     const projects = this.store.projects;
     const enabled = new Set(projects.filter(p => p.enabled && !p.link).map(p => p.id));
-    const list = projects.filter(p => p.enabled && enabled.has(p.link || p.id) && (!ids.length || ids.includes(p.id)));
-    await Promise.allSettled(list.map(p => this.repository(p, rebuild)));
+    const wanted = ids && new Set(ids);
+    return projects.filter(p => p.enabled && enabled.has(p.link || p.id) && (!wanted || wanted.has(p.id) || (!rebuild && wanted.has(p.link))));
+  }
+
+  async synchronize(ids?: readonly string[], rebuild = false) {
+    const targets = this.syncTargets(ids, rebuild);
+    for (const p of targets) this.round?.add(p.id);
+    await Promise.allSettled(targets.map(p => this.repository(p, rebuild)));
+  }
+
+  private describe(ids: string[]) {
+    const names = ids.map(id => this.store.get<Project>('project', id)?.name ?? id);
+    return names.length > 2 ? `${names.slice(0, 2).join('、')} 等 ${names.length} 个项目` : names.join('、');
   }
 
   async generate(filter: Filter, kind: string, mode: string, scheduled: boolean | Plan = false) {
-    return this.job(`生成${kind}`, async (update, signal) => {
-      await update('同步统计范围');
-      const repositories = scopeRepositories(this.store, filter);
-      // An empty list would mean every project; a scope without repositories needs no sync.
-      const synced = repositories?.length === 0 ? Promise.resolve() : this.synchronize(repositories);
+    const plan = typeof scheduled === 'object' ? scheduled : undefined;
+    const scope = statisticScope(this.store, filter);
+    const target = plan?.name ?? (scope?.projects.length ? this.describe(scope.projects) : '');
+    return this.job(`生成${kind}${target ? ` · ${target}` : ''}`, async (update, signal) => {
+      // A plan whose projects are gone is paused below; syncing for it first would be wasted.
+      const stale = plan?.ids.some(id => !this.store.projects.some(p => p.id === id && p.enabled && !p.link));
+      const repositories = stale ? [] : scope?.repositories;
+      await update(!scope
+        ? '同步统计范围 · 全部项目'
+        : !repositories?.length
+            ? '统计范围内没有需要同步的项目'
+            : `同步统计范围 · ${this.describe(scope.projects)}${scope.upstreams.length ? `，及上游 ${this.describe(scope.upstreams)}` : ''}`);
+      const synced = this.synchronize(repositories);
       // Synchronization may be shared by other jobs. Only cancel this waiter.
       await new Promise<void>((resolve, reject) => {
         const abort = () => reject(signal.reason);
@@ -178,7 +203,6 @@ export class Jobs {
       });
       await update('核对提交与工作记录');
       const data = stats(this.store, filter);
-      const plan = typeof scheduled === 'object' ? scheduled : undefined;
       const enabled = () => plan ? this.store.config.plans.some(p => p.enabled && JSON.stringify(p) === JSON.stringify(plan)) : this.store.config.auto;
       const notes = selectNotes(this.store, filter);
       if (scheduled) {
@@ -344,10 +368,10 @@ export class Jobs {
           && Date.now() - Number(this.store.get('clock', 'sync') || 0) >= c.syncEvery * 60000;
       if (interval)
         this.store.put('clock', 'sync', Date.now());
-      let refreshed = false;
+      // Reports sync only their own scope; the interval sync then covers the repositories they left out.
+      this.round = new Set();
       if (due) {
         await this.once('daily', due, async () => {
-          refreshed = true;
           await this.generate(
             { from: due, to: due, ids: [], people: [`id:${c.meId}`], includeNotes: true, team: '', tag: '', group: '' },
             '日报',
@@ -370,14 +394,16 @@ export class Jobs {
         if (planned < (this.store.get<string>('clock', `start:${p.id}`) ?? today) || planned <= (this.store.get<string>('clock', key) ?? ''))
           continue;
         await this.once(key, planned, async () => {
-          refreshed = true;
           await this.generate(planFilter(p, planned), '日报', p.ai ? 'AI' : '提交', p);
         });
       }
-      if (interval && !refreshed)
-        await this.synchronize();
+      const done = this.round;
+      const remaining = this.syncTargets().filter(p => !done.has(p.id)).map(p => p.id);
+      if (interval && remaining.length)
+        await this.synchronize(remaining);
     }
     finally {
+      this.round = undefined;
       this.ticking = false;
     }
   }
