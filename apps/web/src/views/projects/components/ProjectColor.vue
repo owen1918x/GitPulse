@@ -81,7 +81,7 @@ function choose(value: string) {
 .field i {
   width: 14px;
   height: 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .field svg {
   margin-left: auto;

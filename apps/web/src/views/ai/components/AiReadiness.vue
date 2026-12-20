@@ -25,8 +25,8 @@ const readiness = useAiReadiness();
 .readiness {
   margin-top: var(--page-y);
   padding: 14px 16px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 8px;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
   background: var(--side);
 }
 h2 {

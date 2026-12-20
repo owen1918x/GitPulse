@@ -115,7 +115,7 @@ function navigate(event: KeyboardEvent) {
 .page-head {
   margin: 0;
   padding: 12px var(--page-x);
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   min-height: var(--head);
   flex-shrink: 0;
 }
@@ -149,7 +149,7 @@ function navigate(event: KeyboardEvent) {
 }
 .range > * + * {
   padding-left: 12px;
-  border-left: var(--hairline) solid var(--line);
+  border-left: var(--hairline) solid var(--color-border);
 }
 .range strong {
   color: var(--ink);
@@ -159,7 +159,7 @@ function navigate(event: KeyboardEvent) {
 .range .repeated {
   padding: 0 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--hover);
 }
 .range .relate {
@@ -183,7 +183,7 @@ small,
   padding: 12px;
   text-align: right;
   border: 0;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   background: none;
   font-variant-numeric: tabular-nums;
 }

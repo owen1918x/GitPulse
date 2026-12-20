@@ -212,7 +212,7 @@ function type(e: Event) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 4px 4px 0;
   margin-top: 8px;
 }

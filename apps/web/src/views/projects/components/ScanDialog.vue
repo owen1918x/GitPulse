@@ -197,8 +197,8 @@ textarea.resolved {
 }
 .tree {
   min-width: 0;
-  border: var(--hairline) solid var(--line);
-  border-radius: 7px;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-md);
 }
 .node {
   padding: 8px 12px;
@@ -211,7 +211,8 @@ textarea.resolved {
 }
 .node:first-child {
   border-top: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: calc(var(--radius-md) - var(--hairline)) calc(var(--radius-md) - var(--hairline)) 0
+    0;
 }
 .node:hover {
   background: var(--soft);

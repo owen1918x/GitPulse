@@ -59,6 +59,6 @@ const lines = computed(() => (availableVersion.value ? notes.value : current.val
   overflow-wrap: anywhere;
 }
 .notes li::marker {
-  color: var(--blue);
+  color: var(--color-text-tertiary);
 }
 </style>

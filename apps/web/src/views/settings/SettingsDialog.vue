@@ -190,7 +190,7 @@ function onOpenChange(next: boolean) {
   flex-direction: column;
   padding: 12px 10px;
   background: var(--color-token-bg-fog);
-  border-right: var(--border-hairline-width) solid var(--color-border);
+  border-right: var(--hairline) solid var(--color-border);
   min-height: 0;
 }
 
@@ -267,7 +267,7 @@ function onOpenChange(next: boolean) {
   justify-content: space-between;
   gap: 12px;
   padding: 24px 28px 12px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   flex-shrink: 0;
 }
 
@@ -300,7 +300,7 @@ function onOpenChange(next: boolean) {
   }
   .settings-dialog-sidebar {
     border-right: 0;
-    border-bottom: var(--border-hairline-width) solid var(--color-border);
+    border-bottom: var(--hairline) solid var(--color-border);
   }
   .settings-nav {
     flex-direction: row;

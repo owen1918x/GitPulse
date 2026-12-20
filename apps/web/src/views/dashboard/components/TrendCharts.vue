@@ -197,7 +197,7 @@ function selectPoint(date: string, end?: string) {
   width: 14px;
   height: 3px;
   background: var(--blue);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .legend label {
   margin-left: 10px;
@@ -255,7 +255,7 @@ function selectPoint(date: string, end?: string) {
   min-height: 188px;
   display: grid;
   place-items: center;
-  background: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 46px);
+  background: repeating-linear-gradient(to bottom, var(--color-border) 0 1px, transparent 1px 46px);
   color: var(--muted);
   font-size: 13px;
 }

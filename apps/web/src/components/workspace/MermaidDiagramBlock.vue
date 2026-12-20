@@ -62,7 +62,7 @@ watch([() => props.code, isDark], () => void renderDiagram());
   margin: 8px 0;
   padding: 16px;
   border-radius: var(--radius-lg);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   background: var(--codeblock-background-color);
   overflow-x: auto;
 }

@@ -132,7 +132,7 @@ header {
   padding: 12px 16px;
   font-size: 14px;
   font-weight: 600;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 .inbox {
   max-height: min(60vh, 480px);
@@ -167,7 +167,7 @@ a {
   gap: 10px;
   color: var(--ink);
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-weight: 500;
 }
 small {

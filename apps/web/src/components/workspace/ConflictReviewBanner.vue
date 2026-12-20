@@ -78,7 +78,7 @@ const confirmingForce = ref(false);
 .conflict-banner {
   display: flex;
   flex-direction: column;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-warning);
+  border-bottom: var(--hairline) solid var(--color-border-warning);
   background: var(--color-background-warning-soft);
   flex-shrink: 0;
 }
@@ -111,7 +111,7 @@ const confirmingForce = ref(false);
   display: flex;
   flex-direction: column;
   max-height: 280px;
-  border-top: var(--border-hairline-width) solid var(--color-border);
+  border-top: var(--hairline) solid var(--color-border);
   background: var(--color-surface);
 }
 .conflict-legend {
@@ -121,6 +121,6 @@ const confirmingForce = ref(false);
   font-size: 11px;
   color: var(--color-text-secondary);
   background: var(--color-surface-secondary);
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
 }
 </style>

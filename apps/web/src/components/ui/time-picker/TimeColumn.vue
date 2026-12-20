@@ -35,7 +35,7 @@ onMounted(() => {
   padding: 6px 4px;
 }
 .column + .column {
-  border-left: var(--hairline) solid var(--line);
+  border-left: var(--hairline) solid var(--color-border);
 }
 small {
   display: block;
@@ -46,7 +46,7 @@ small {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
+  scrollbar-color: var(--color-border) transparent;
 }
 .unit {
   height: 32px;

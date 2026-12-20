@@ -221,7 +221,7 @@ function saveShortcut(event: KeyboardEvent) {
   top: 0;
   z-index: 4;
   background: var(--color-surface);
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   padding: 8px clamp(12px, 3cqi, 24px);
   gap: 8px;
 }
@@ -263,7 +263,7 @@ function saveShortcut(event: KeyboardEvent) {
   gap: 16px;
 }
 .live-surface {
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
   min-height: 320px;
@@ -289,7 +289,7 @@ function saveShortcut(event: KeyboardEvent) {
   min-height: 380px;
 }
 .split-preview {
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
   max-height: 62vh;
@@ -298,11 +298,11 @@ function saveShortcut(event: KeyboardEvent) {
 .manual-card {
   padding: 10px 14px;
   border-radius: var(--radius-xl);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   background: var(--color-token-bg-fog);
 }
 .report-diff-box {
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-xl);
   overflow: hidden;
   min-height: 280px;

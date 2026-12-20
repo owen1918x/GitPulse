@@ -109,7 +109,7 @@ function move(event: KeyboardEvent, direction: number) {
 .labels {
   min-height: 32px;
   background: var(--side);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 article {
   display: flex;

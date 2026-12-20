@@ -943,7 +943,7 @@ onBeforeUnmount(() => {
   gap: 10px;
   min-height: 36px;
   padding: 4px 12px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   background: var(--color-surface);
   flex-shrink: 0;
   flex-wrap: wrap;
@@ -970,7 +970,7 @@ onBeforeUnmount(() => {
   gap: 3px;
   margin-left: 6px;
   padding: 1px 6px;
-  font-size: 10px;
+  font-size: 11px;
   font-family: var(--font-mono);
   color: var(--color-text-tertiary);
   background: var(--color-surface-tertiary);
@@ -1005,7 +1005,7 @@ onBeforeUnmount(() => {
   overflow: auto;
 }
 .md-split-left {
-  border-right: var(--border-hairline-width) solid var(--color-border);
+  border-right: var(--hairline) solid var(--color-border);
 }
 .binary-stage {
   display: flex;
@@ -1027,7 +1027,7 @@ onBeforeUnmount(() => {
   max-height: 68vh;
   object-fit: contain;
   border-radius: var(--radius-lg);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   background: repeating-conic-gradient(
       var(--color-surface-tertiary) 0% 25%,
       var(--color-surface) 0% 50%

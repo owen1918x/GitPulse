@@ -21,7 +21,7 @@ const props = defineProps<{ value: string | number, class?: HTMLAttributes['clas
   color: var(--muted);
 }
 [data-slot='tabs-trigger'][data-state='active'] {
-  border-color: var(--line);
+  border-color: var(--color-border);
   color: var(--ink);
   background: var(--surface);
   box-shadow: var(--shadow);

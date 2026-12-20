@@ -178,7 +178,7 @@ async function select(report: Report) {
   height: auto;
   white-space: normal;
   padding: 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   margin: 2px 0;
 }
 .entry:not([aria-current]):hover {

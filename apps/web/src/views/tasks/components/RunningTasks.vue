@@ -88,7 +88,7 @@ const timestamp = computed(() => new Intl.DateTimeFormat('zh-CN', {
   font-variant-numeric: tabular-nums;
 }
 section + section {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding-top: 18px;
   margin-top: 18px;
 }

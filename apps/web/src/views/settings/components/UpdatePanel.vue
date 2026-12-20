@@ -117,13 +117,13 @@ async function install() {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: var(--hairline) solid var(--line);
+  border: var(--hairline) solid var(--color-border);
   background: var(--side);
   border-radius: var(--rad);
   animation: pop 180ms var(--ease-out);
 }
 .candidate > .toolbar:first-child strong {
-  color: var(--blue);
+  color: var(--color-text-emphasis);
 }
 .recovery {
   grid-template-columns: auto minmax(0, 1fr);

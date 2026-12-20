@@ -132,7 +132,6 @@ dt,
 .mine {
   margin-left: 8px;
 }
-.mine,
 .entry[aria-current='true'] {
   color: var(--blue);
 }
@@ -147,7 +146,7 @@ dt,
 }
 dl,
 h3 {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding-top: 18px;
 }
 dl {

@@ -128,7 +128,7 @@ pre {
   overflow-wrap: anywhere;
   padding: 14px;
   background: var(--side);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   line-height: 1.7;
 }
 </style>

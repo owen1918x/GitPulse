@@ -1,6 +1,6 @@
 .panel {
   background: var(--color-surface);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   padding: var(--padding-panel);
   border-radius: var(--radius-xl);
   min-width: 0;

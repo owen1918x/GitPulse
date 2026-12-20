@@ -35,7 +35,7 @@ const lines = computed(() =>
 .metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   margin-inline: calc(-1 * var(--page-x));
   padding-block: 23px;
   container-type: inline-size;
@@ -56,7 +56,7 @@ const lines = computed(() =>
   color: var(--sub);
 }
 .number + .number {
-  border-left: var(--hairline) solid var(--line);
+  border-left: var(--hairline) solid var(--color-border);
 }
 .number b {
   position: relative;

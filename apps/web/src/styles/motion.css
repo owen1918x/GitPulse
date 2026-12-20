@@ -178,8 +178,22 @@ summary:focus-visible,
 }
 
 /* Battery saver: pause decorative animations when window/document is hidden */
-:root[data-document-hidden] :is(.spin, .gp-spinner, .gp-shimmer, .animate-pulse, .animate-spin) {
+:root[data-document-hidden]
+  :is(
+    .spin,
+    .gp-spinner,
+    .gp-shimmer,
+    .animate-pulse,
+    .animate-spin,
+    :is(.status-dot, .tray-panel .head i).syncing
+  ) {
   animation-play-state: paused !important;
+}
+
+@keyframes status-pulse {
+  50% {
+    opacity: 0.5;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

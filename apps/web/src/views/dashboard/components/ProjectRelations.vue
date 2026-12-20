@@ -75,7 +75,7 @@ async function keepSeparate(pair: CopyPair) {
 }
 .relations li {
   padding-top: 12px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
 }
 .relations li + li {
   margin-top: 12px;
@@ -99,8 +99,8 @@ async function keepSeparate(pair: CopyPair) {
   gap: 1px;
   width: 100%;
   padding: 7px 9px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 6px;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-sm);
   background: var(--paper);
   color: var(--ink);
   font: inherit;

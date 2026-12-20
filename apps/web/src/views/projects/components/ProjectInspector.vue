@@ -279,7 +279,7 @@ h3 {
   margin: var(--space) 0;
   background: transparent;
   border-radius: 0;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 .inspector-tabs button:focus-visible {
   outline-offset: -2px;
@@ -320,7 +320,7 @@ h3 {
 }
 section,
 footer {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding-top: var(--space);
   margin-top: var(--space);
 }

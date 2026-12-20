@@ -89,7 +89,7 @@ function submit() {
   margin-bottom: 20px;
   padding: 16px;
   background: var(--color-token-bg-fog);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-xl);
   scroll-margin-block: 16px;
 }

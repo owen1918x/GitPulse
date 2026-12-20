@@ -267,7 +267,7 @@ async function insert(variable: string) {
   display: grid;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--side);
   border-left: 3px solid var(--caution);
 }

@@ -275,7 +275,7 @@ watch([html, isDark], () => void enhanceDom());
 .md-prose :deep(.md-code-block) {
   margin: 12px 0;
   border-radius: var(--radius-lg);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   background: var(--codeblock-background-color);
   overflow: hidden;
 }
@@ -284,7 +284,7 @@ watch([html, isDark], () => void enhanceDom());
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   font-size: 11px;
   color: var(--color-text-secondary);
 }
@@ -319,14 +319,14 @@ watch([html, isDark], () => void enhanceDom());
 }
 .md-prose :deep(hr) {
   border: 0;
-  border-top: var(--border-hairline-width) solid var(--color-border-strong);
+  border-top: var(--hairline) solid var(--color-border-strong);
   margin: 16px 0;
 }
 .md-prose :deep(.md-mermaid-slot) {
   margin: 12px 0;
   padding: 14px;
   border-radius: var(--radius-lg);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   background: var(--codeblock-background-color);
   display: flex;
   justify-content: center;

@@ -195,7 +195,7 @@ li {
   font-size: 12px;
 }
 .summary {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   margin-top: 18px;
   padding-top: 18px;
 }

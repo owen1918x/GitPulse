@@ -221,7 +221,7 @@ small {
 }
 hr {
   margin: 20px 0;
-  border-color: var(--line);
+  border-color: var(--color-border);
 }
 .ratio {
   display: flex;

@@ -112,7 +112,7 @@ function navigate(e: KeyboardEvent) {
 <style scoped>
 .activity {
   container-type: inline-size;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 .activity button {
   min-height: 0;

@@ -368,8 +368,7 @@
   --radius-4xl: 24px;
   --radius-full: 9999px;
 
-  --border-hairline-width: 1px;
-  --hairline: var(--border-hairline-width);
+  --hairline: 1px;
   --border-width-hairline: 0.5px;
   --shadow-hairline-width: 1px;
   --shadow-hairline-color: light-dark(#00000014, #ffffff1a);
@@ -379,8 +378,8 @@
   --shadow-md: 0 2px 4px -1px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.2));
   --shadow-lg: 0 4px 8px -2px light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.36));
   --shadow-xl: 0 8px 16px -4px light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.3));
-  --shadow-dropdown: 0 0 0 var(--border-hairline-width) var(--color-border), var(--shadow-xl);
-  --shadow-popover: 0 0 0 var(--border-hairline-width) var(--color-border), var(--shadow-lg);
+  --shadow-dropdown: 0 0 0 var(--hairline) var(--color-border), var(--shadow-xl);
+  --shadow-popover: 0 0 0 var(--hairline) var(--color-border), var(--shadow-lg);
   --shadow-tooltip: 0 8px 18px #0f172a33;
   --shadow-dialog:
     inset 0 0 0 1px var(--color-border-subtle), 0 24px 48px -16px #0000002b,
@@ -432,7 +431,6 @@
   --ink: var(--color-text);
   --sub: var(--color-text-secondary);
   --weak: var(--color-text-tertiary);
-  --line: var(--color-border);
   --edge: var(--color-border-strong);
   --soft: var(--color-background-secondary-soft);
   --brand: var(--color-background-primary-solid);
@@ -475,7 +473,7 @@
 
 @media (resolution >= 150dpi), (resolution >= 1.5x) {
   :root {
-    --border-hairline-width: 0.5px;
+    --hairline: 0.5px;
     --shadow-hairline-width: 0.5px;
     --shadow-hairline-color: light-dark(#0000001a, #ffffff1f);
   }

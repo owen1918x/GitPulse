@@ -32,7 +32,7 @@ const expanded = ref(true);
 <style scoped>
 .fm-bar {
   margin-bottom: 12px;
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-token-bg-fog);
   padding: 6px 10px;

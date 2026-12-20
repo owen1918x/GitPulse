@@ -115,7 +115,7 @@ const selectedCommit = computed<string>({
   gap: 8px;
   padding: 6px 12px;
   background: var(--color-surface-secondary);
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   flex-shrink: 0;
 }
 .compare-picker {

@@ -71,7 +71,7 @@ footer span {
 .settings .enable {
   display: flex;
   align-items: center;
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
   padding: 16px 0;
 }
 #channel-hint {
@@ -79,7 +79,7 @@ footer span {
 }
 .settings footer {
   padding-top: 16px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
 }
 footer span {
   min-width: 130px;

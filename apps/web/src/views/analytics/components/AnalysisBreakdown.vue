@@ -254,7 +254,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   padding-block: 18px;
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
 }
 .breakdowns > div {
   min-width: 0;
@@ -287,7 +287,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
   width: 100%;
   padding: 0 8px;
   height: 32px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
 }
 .ranking button:hover {
@@ -303,7 +303,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
 .track {
   height: 5px;
   border-radius: 2px;
-  background: var(--line);
+  background: var(--color-border);
 }
 .track i {
   display: block;

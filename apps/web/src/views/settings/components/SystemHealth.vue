@@ -67,7 +67,7 @@ const labels = {
 .health {
   display: grid;
   gap: 12px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding-top: 16px;
   font-size: 13px;
 }

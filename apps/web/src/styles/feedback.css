@@ -1,6 +1,6 @@
 [data-sonner-toaster] [data-sonner-toast][data-styled='true'] {
   background: var(--color-surface-elevated-secondary);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   color: var(--color-text);
   box-shadow: var(--shadow-lg);
   padding: 12px 40px 12px 14px;
@@ -38,7 +38,7 @@
 [data-slot='tooltip-content'] {
   background: var(--tooltip-background);
   color: var(--tooltip-text);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--tooltip-radius);
   padding: 5px 12px;
   font-size: var(--text-sm);

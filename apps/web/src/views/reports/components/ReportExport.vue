@@ -87,7 +87,7 @@ function exportAs(format: string) {
   color: var(--sub);
 }
 .formats button:last-child {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   border-radius: 0;
   margin-top: 4px;
 }

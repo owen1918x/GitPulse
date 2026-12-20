@@ -140,7 +140,7 @@ const search = ref('');
 .rule-row:focus {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .rules {
   min-width: 0;

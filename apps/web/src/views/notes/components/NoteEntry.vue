@@ -105,7 +105,7 @@ p {
   color: var(--sub);
 }
 .actions button:first-child:hover {
-  color: var(--blue);
+  color: var(--app-color-icon-primary);
 }
 .actions button:last-child:hover {
   color: var(--red);

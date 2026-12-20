@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 17px 0;
   font-size: 13px;
 }

@@ -13,7 +13,7 @@ table {
 td,
 th {
   padding: 9px 12px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   text-align: left;
 }
 

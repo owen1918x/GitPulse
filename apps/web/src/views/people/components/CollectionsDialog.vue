@@ -98,7 +98,7 @@ defineExpose({ open });
 .members {
   overflow: auto;
   max-height: min(30vh, 270px);
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
   scrollbar-width: thin;
 }
 .members label {

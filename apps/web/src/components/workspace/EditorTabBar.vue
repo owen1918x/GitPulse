@@ -108,7 +108,7 @@ const duplicateNames = computed(() => {
   height: 36px;
   min-height: 36px;
   background: var(--color-surface-secondary);
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   overflow-x: auto;
   overflow-y: hidden;
   flex-shrink: 0;
@@ -124,7 +124,7 @@ const duplicateNames = computed(() => {
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
   font-weight: var(--font-ui-weight);
-  border-right: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-right: var(--hairline) solid var(--color-border-subtle);
   cursor: var(--cursor-interaction);
   user-select: none;
   transition:

@@ -83,7 +83,7 @@ async function edit(id: string) {
 }
 hr {
   margin: 8px 0;
-  border-color: var(--line);
+  border-color: var(--color-border);
 }
 dl {
   display: grid;
@@ -108,9 +108,11 @@ dd {
 .service small {
   display: block;
 }
-a,
-svg {
+a {
   color: var(--blue);
+}
+svg:not(a svg) {
+  color: var(--app-color-icon-secondary);
 }
 p {
   margin: 0;

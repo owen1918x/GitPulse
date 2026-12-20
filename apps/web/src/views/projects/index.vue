@@ -325,7 +325,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
 .badge {
   padding: 1px 2px;
   color: var(--sub);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
 }
 .listing .tab-strip {
@@ -335,7 +335,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
 }
 .listing .tab-strip button {
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   padding: 5px 11px;
   height: 32px;
   box-shadow: none;
@@ -347,7 +347,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
 .listing .tab-strip::before {
   height: 100%;
   background: var(--accent);
-  border-radius: 7px;
+  border-radius: var(--radius-md);
 }
 .query {
   position: relative;
@@ -383,7 +383,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
 }
 .history li {
   padding-block: 12px;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   overflow-wrap: anywhere;
 }
 .history li:first-child {

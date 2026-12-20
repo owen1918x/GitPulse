@@ -10,7 +10,7 @@
 }
 
 .tab-strip {
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 
 /* ChatGPT Concentric Sliding SegmentedControl */

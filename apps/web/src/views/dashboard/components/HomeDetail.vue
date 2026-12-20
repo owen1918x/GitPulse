@@ -176,7 +176,7 @@ h2,
   gap: 6px;
   font-size: 12px;
   width: 13%;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 .week i {
   display: block;
@@ -193,7 +193,7 @@ h2,
 }
 hr {
   border: none;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   margin: 24px 0;
 }
 .summary {
@@ -231,7 +231,7 @@ hr {
   display: flex;
   gap: 2px;
   height: 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   margin-bottom: 11px;
 }
@@ -274,6 +274,6 @@ p {
 .badge {
   background: var(--soft);
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 </style>

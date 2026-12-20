@@ -91,7 +91,7 @@ h2 {
   z-index: 2;
   margin-top: calc(-1 * var(--page-y));
   padding: var(--page-y) 0 12px;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   background: var(--paper);
 }
 h3 {
@@ -100,7 +100,7 @@ h3 {
   font-weight: 600;
 }
 section {
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   padding: 22px 0;
 }
 section:last-of-type {
@@ -162,7 +162,7 @@ section > .muted {
   margin: 0;
   max-height: 260px;
   padding: 12px 14px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--side);
   text-wrap: pretty;
 }
@@ -177,7 +177,7 @@ footer {
   justify-content: flex-end;
   padding: 16px 0 calc(16px + var(--page-y));
   margin-bottom: calc(-1 * var(--page-y));
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   background: var(--paper);
 }
 footer span {

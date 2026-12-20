@@ -188,7 +188,8 @@ async function go(name: 'reports' | 'main' | 'daily') {
   padding: 12px 6px;
 }
 .head i.syncing {
-  background: var(--blue);
+  background: var(--app-color-icon-secondary);
+  animation: status-pulse 1.4s var(--cubic-move) infinite;
 }
 .partial {
   color: var(--color-text-warning);
@@ -244,10 +245,10 @@ strong {
 }
 .distribution {
   display: flex;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
   height: 6px;
-  background: var(--line);
+  background: var(--color-border);
   margin-bottom: 15px;
 }
 .tray-panel > button {

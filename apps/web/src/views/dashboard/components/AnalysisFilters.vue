@@ -307,7 +307,7 @@ const summary = computed(() => [
 }
 .compare {
   display: grid;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding-top: 15px;
   gap: 12px;
 }

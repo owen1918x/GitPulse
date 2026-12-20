@@ -115,7 +115,7 @@ onBeforeUnmount(() => {
 }
 .split-detail {
   padding: 20px 24px;
-  border-left: var(--border-hairline-width) solid var(--color-border);
+  border-left: var(--hairline) solid var(--color-border);
   background: var(--color-surface);
   animation: appear var(--transition-duration-basic) var(--cubic-enter);
 }
@@ -138,7 +138,7 @@ onBeforeUnmount(() => {
   width: 2px;
   transform: translateX(-50%);
   background: transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   transition: background-color var(--transition-duration-basic) var(--cubic-enter);
 }
 .handle.ready::after,
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
   }
   .split-detail {
     border-left: 0;
-    border-top: var(--border-hairline-width) solid var(--color-border);
+    border-top: var(--hairline) solid var(--color-border);
   }
   .split-body,
   .split-detail {

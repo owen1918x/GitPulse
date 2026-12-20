@@ -173,7 +173,7 @@ onBeforeUnmount(cleanup);
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   background: var(--color-surface);
   flex-shrink: 0;
 }
@@ -189,7 +189,7 @@ onBeforeUnmount(cleanup);
 .diff-host :deep(.pierre-diff-item) {
   border-radius: var(--radius-lg);
   overflow: hidden;
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
 }
 .fallback-pre {
   text-align: left;

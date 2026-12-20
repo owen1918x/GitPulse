@@ -31,7 +31,7 @@
 [data-slot='alert-dialog-content'] {
   --dialog-inset: clamp(18px, 3vw, 24px);
   background: var(--color-surface-elevated-secondary);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-2xl);
   max-height: calc(100dvh - 48px);
   overflow: auto;
@@ -94,7 +94,7 @@
 
 .dialog-heading {
   padding: 18px 52px 14px var(--dialog-inset);
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
   gap: 4px;
   overflow-wrap: anywhere;
   max-height: 28dvh;
@@ -147,7 +147,7 @@
   flex-wrap: wrap;
   padding: 12px var(--dialog-inset);
   background: var(--color-token-bg-fog);
-  border-top: var(--border-hairline-width) solid var(--color-border);
+  border-top: var(--hairline) solid var(--color-border);
 }
 
 .dialog-actions button:not(.link),

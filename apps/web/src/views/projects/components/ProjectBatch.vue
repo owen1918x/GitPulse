@@ -115,7 +115,7 @@ async function syncSelected() {
 .batch-bar {
   padding: 10px 12px;
   background: var(--side);
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
   gap: 8px;
 }
 .batch-bar small {
@@ -138,7 +138,7 @@ async function syncSelected() {
   gap: 16px;
   font-size: 13px;
   padding-block: 6px;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 .field {
   display: grid;

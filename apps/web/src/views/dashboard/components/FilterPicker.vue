@@ -149,7 +149,7 @@ small {
   padding: 7px;
   gap: 9px;
   overflow-wrap: anywhere;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
 }
 .results label:hover,
@@ -163,7 +163,7 @@ small {
 .toolbar {
   flex-wrap: wrap;
   font-size: 12px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 4px 6px 0;
 }
 </style>

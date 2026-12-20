@@ -276,7 +276,7 @@ defineExpose({
   gap: 4px;
   padding: 2px 10px;
   min-height: 28px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   background: var(--color-surface);
   flex-shrink: 0;
 }
@@ -301,7 +301,7 @@ defineExpose({
   padding: 6px 8px;
   border-radius: var(--radius-lg);
   background: var(--color-surface-elevated-secondary);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   box-shadow: var(--shadow-lg);
   width: 240px;
 }

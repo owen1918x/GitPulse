@@ -219,7 +219,7 @@ onBeforeUnmount(() => {
         type="button"
         class="capsule-item"
         title="同步 Git 数据"
-        :class="{ danger: failed && !syncing }"
+        :class="{ danger: failed && !syncing, busy: syncing }"
         :disabled="syncing || !syncEnabled.length"
         @click="synchronizeAll"
       >
@@ -306,7 +306,7 @@ onBeforeUnmount(() => {
   scrollbar-width: thin;
 }
 .menu-sep {
-  height: var(--border-hairline-width);
+  height: var(--hairline);
   background: var(--color-border);
   margin: 4px 6px;
 }

@@ -34,10 +34,10 @@ const { draw } = useChart(host, (Chart, container) => {
   };
   chart.interaction('tooltip', {
     shared: props.type !== 'ring',
-    css: { '.g2-tooltip': { background: token('--raised'), color: token('--ink'), padding: '0', borderRadius: '7px', boxShadow: token('--floating-shadow') } },
+    css: { '.g2-tooltip': { background: token('--raised'), color: token('--ink'), padding: '0', borderRadius: token('--radius-xl') || '12px', boxShadow: token('--floating-shadow') } },
     render: (_: unknown, options: { title: string, items: { name?: string, value?: unknown }[] }) => {
       const root = document.createElement('div');
-      root.style.cssText = 'padding:10px 12px;max-width:min(300px,90vw);max-height:45vh;overflow-y:auto;overflow-wrap:anywhere;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--raised);border:var(--hairline) solid var(--line);border-radius:7px';
+      root.style.cssText = 'padding:10px 12px;max-width:min(300px,90vw);max-height:45vh;overflow-y:auto;overflow-wrap:anywhere;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:var(--radius-xl)';
       root.textContent = options.title;
       const seen = new Set<string>();
       for (const item of options.items) {
@@ -60,7 +60,7 @@ const { draw } = useChart(host, (Chart, container) => {
         if (entries.length === 2) {
           const net = entries.reduce((total, d) => total + d.value, 0);
           const line = document.createElement('div');
-          line.style.cssText = 'margin-top:6px;padding-top:5px;border-top:var(--hairline) solid var(--line);display:flex;justify-content:space-between;gap:15px';
+          line.style.cssText = 'margin-top:6px;padding-top:5px;border-top:var(--hairline) solid var(--color-border);display:flex;justify-content:space-between;gap:15px';
           line.textContent = '净增行数';
           const count = document.createElement('b');
           count.textContent = `${(net > 0 ? '+' : '') + net.toLocaleString()} 行`;
@@ -86,7 +86,7 @@ const { draw } = useChart(host, (Chart, container) => {
       labelAutoRotate: false,
       labelAutoHide: false,
     },
-    y: { title: false, labelFill: ink, gridStroke: token('--line'), gridLineDash: [3, 4] },
+    y: { title: false, labelFill: ink, gridStroke: token('--color-border'), gridLineDash: [3, 4] },
   };
   const colors = [
     token('--data-color-series-1') || '#0285ff',

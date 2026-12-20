@@ -161,7 +161,7 @@ footer {
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
 }
 footer {
   justify-content: flex-end;

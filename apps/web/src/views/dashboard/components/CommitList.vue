@@ -366,7 +366,7 @@ async function keep(hash: string) {
   overflow: auto;
 }
 .commit-body {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 17px var(--dialog-inset);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -392,7 +392,7 @@ async function keep(hash: string) {
 }
 .file-row {
   padding: 8px 0;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   font: 13px var(--font-mono);
 }
 .file-row code {
@@ -404,7 +404,7 @@ async function keep(hash: string) {
 }
 .commit-footer {
   background: var(--side);
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 13px var(--dialog-inset);
   justify-content: space-between;
   flex-wrap: wrap;
@@ -514,7 +514,7 @@ async function keep(hash: string) {
   font-size: 13px;
   justify-content: start;
   border: 0;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   border-radius: 0;
   text-align: left;
   background: transparent;
@@ -545,7 +545,7 @@ async function keep(hash: string) {
   font-size: 11px;
   color: var(--sub);
   background: var(--hover);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 0 5px;
 }
 .group-head {
@@ -557,7 +557,7 @@ async function keep(hash: string) {
   gap: 10px;
   padding: 14px 6px 6px;
   background: var(--paper);
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   font-variant-numeric: tabular-nums;
 }
 .group-head strong {
@@ -588,7 +588,7 @@ async function keep(hash: string) {
   width: 100%;
   padding: 8px 6px;
   border: 0;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   border-radius: 0;
   background: transparent;
   color: var(--blue);
@@ -616,8 +616,8 @@ async function keep(hash: string) {
   max-width: 240px;
   min-height: 28px;
   padding: 0 10px;
-  border: var(--hairline) solid var(--line);
-  border-radius: 999px;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-full);
   background: var(--paper);
   color: var(--ink);
   font-size: 12px;
@@ -682,7 +682,7 @@ html[data-density='compact'] .commit {
 }
 .commit-diff-box {
   margin-top: 12px;
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
   min-height: 240px;

@@ -102,7 +102,7 @@ async function finish() {
         ][i]
       "
       :size="17"
-      color="var(--blue)"
+      color="var(--green)"
     /><span v-else class="pill">{{ i + 1 }}</span>{{ name }}<small>{{ desc }}</small><ArrowRight :size="16" /></router-link>
   </div>
 </template>
@@ -111,8 +111,8 @@ async function finish() {
 .welcome {
   padding: 16px 18px;
   background: var(--side);
-  border: var(--hairline) solid var(--line);
-  border-radius: 10px;
+  border: var(--hairline) solid var(--color-border);
+  border-radius: var(--radius-lg);
   display: flex;
   align-items: center;
   gap: 14px;

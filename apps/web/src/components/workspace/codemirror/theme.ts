@@ -136,7 +136,7 @@ export function createMarkdownEditorTheme(preset: 'full' | 'compact') {
       padding: '0',
     },
     '.cm-markdown-table-row:not(.cm-markdown-table-header) > .cm-markdown-table-cell': {
-      borderBlockStart: 'var(--border-hairline-width) solid var(--color-border-subtle)',
+      borderBlockStart: 'var(--hairline) solid var(--color-border-subtle)',
     },
     '.cm-markdown-table-row > .cm-markdown-table-cell': {
       flexShrink: '0',

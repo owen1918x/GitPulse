@@ -19,7 +19,7 @@ const variants = cva('pill whitespace-nowrap', {
     variant: {
       default: '',
       secondary: 'bg-[var(--hover)]! text-[var(--muted)]!',
-      outline: 'border border-[var(--line)] bg-transparent! text-[var(--ink)]!',
+      outline: 'border border-[var(--color-border)] bg-transparent! text-[var(--ink)]!',
       destructive: 'text-[var(--danger)]! bg-[color-mix(in_srgb,var(--danger)_9%,transparent)]!',
     },
   },

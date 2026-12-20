@@ -20,7 +20,7 @@ const props = defineProps<ToasterProps>();
     :style="{
       '--normal-bg': 'var(--paper)',
       '--normal-text': 'var(--ink)',
-      '--normal-border': 'var(--line)',
+      '--normal-border': 'var(--color-border)',
       '--border-radius': 'var(--rad)',
     }"
     v-bind="props"

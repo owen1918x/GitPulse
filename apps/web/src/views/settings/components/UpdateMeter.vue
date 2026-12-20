@@ -38,7 +38,7 @@ function size(bytes: number) {
 .track {
   overflow: hidden;
   height: 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--soft);
 }
 .track > div {

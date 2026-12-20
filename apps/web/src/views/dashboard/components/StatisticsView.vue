@@ -87,7 +87,7 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
   background: var(--raised);
   padding: 4px 10px;
   border: 1px solid var(--edge);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display: block;
   box-shadow: var(--floating-shadow);
 }
@@ -99,7 +99,7 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
   height: 0;
   margin-bottom: -16px;
   font-size: 12px;
-  color: var(--blue);
+  color: var(--sub);
   pointer-events: none;
 }
 .analytics-content {
@@ -139,7 +139,7 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
 }
 .analytics-content :deep(.split:not(.full)) {
   padding-block: 16px;
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
 }
 @container (max-width:479px) {
   .analytics-content :deep(.metrics) {

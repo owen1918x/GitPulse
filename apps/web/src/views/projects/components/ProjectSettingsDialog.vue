@@ -296,7 +296,7 @@ fieldset {
   min-width: 0;
   display: grid;
   gap: 6px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
 }
 legend {
   padding-right: 12px;

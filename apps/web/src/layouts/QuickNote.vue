@@ -149,7 +149,7 @@ async function save() {
 .title {
   -webkit-app-region: drag;
   padding: 12px 18px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border);
+  border-bottom: var(--hairline) solid var(--color-border);
 }
 .title time {
   margin-left: 4px;
@@ -191,7 +191,7 @@ async function save() {
 }
 .bottom {
   background: var(--color-token-bg-fog);
-  border-top: var(--border-hairline-width) solid var(--color-border);
+  border-top: var(--hairline) solid var(--color-border);
   padding: 10px 18px;
 }
 .fields {

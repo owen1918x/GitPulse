@@ -78,7 +78,7 @@ defineExpose({ show });
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 6px;
   align-items: center;
-  border-bottom: var(--hairline) solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   padding-block: 10px;
 }
 small,

@@ -109,7 +109,7 @@ function lineLabel(range: BlameRange): string {
   display: flex;
   flex-direction: column;
   max-height: 220px;
-  border-top: var(--border-hairline-width) solid var(--color-border);
+  border-top: var(--hairline) solid var(--color-border);
   background: var(--color-surface-secondary);
   flex-shrink: 0;
 }
@@ -118,7 +118,7 @@ function lineLabel(range: BlameRange): string {
   align-items: center;
   justify-content: space-between;
   padding: 4px 12px;
-  border-bottom: var(--border-hairline-width) solid var(--color-border-subtle);
+  border-bottom: var(--hairline) solid var(--color-border-subtle);
   flex-shrink: 0;
 }
 .blame-title {

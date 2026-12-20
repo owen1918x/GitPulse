@@ -64,7 +64,7 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
   background: var(--menu-background);
   backdrop-filter: var(--menu-backdrop-filter);
   color: var(--color-text);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   border-radius: var(--menu-radius);
   padding: var(--menu-gutter);
   box-shadow: var(--shadow-dropdown);

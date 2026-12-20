@@ -79,13 +79,13 @@ function toggleDaily(value: boolean) {
   font-size: 13px;
 }
 section + section {
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   margin-top: 22px;
   padding-top: 22px;
 }
 header,
 .option,
-a {
+header > a {
   display: flex;
   align-items: center;
 }
@@ -94,18 +94,19 @@ header {
   margin-bottom: 10px;
 }
 header > svg {
-  color: var(--blue);
+  color: var(--app-color-icon-secondary);
 }
 h2 {
   font-size: 15px;
 }
-a {
+header > a {
   margin-left: auto;
   color: var(--sub);
   font-size: 12px;
   gap: 3px;
 }
-a:hover {
+header > a:hover,
+p a {
   color: var(--blue);
 }
 .option {

@@ -136,7 +136,7 @@ summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 20px 0;
-  border-block: var(--hairline) solid var(--line);
+  border-block: var(--hairline) solid var(--color-border);
 }
 button.metric {
   display: block;
@@ -145,7 +145,7 @@ button.metric {
   background: none;
   border: 0;
   border-radius: 0;
-  border-left: var(--hairline) solid var(--line);
+  border-left: var(--hairline) solid var(--color-border);
   color: var(--sub);
   font-size: 12px;
   position: relative;

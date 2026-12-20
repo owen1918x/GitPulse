@@ -286,7 +286,7 @@ div.sources > button:hover {
   color: var(--sub);
 }
 .sources button:hover svg:last-child {
-  color: var(--blue);
+  color: var(--app-color-icon-primary);
 }
 .count-setting {
   gap: 7px;

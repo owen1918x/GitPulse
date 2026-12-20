@@ -244,7 +244,7 @@ function move(e: KeyboardEvent, index: number) {
 .calendar {
   margin-top: 16px;
   padding-top: 22px;
-  border-top: var(--hairline) solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
 }
 .heat button:not(:disabled):hover {
   outline: 2px solid var(--blue);

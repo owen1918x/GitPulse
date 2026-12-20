@@ -149,7 +149,7 @@ useEventListener(events, 'message', (e) => {
 .floating-panel {
   border-radius: var(--radius-3xl);
   background: var(--color-surface-elevated-secondary);
-  border: var(--border-hairline-width) solid var(--color-border);
+  border: var(--hairline) solid var(--color-border);
   box-shadow: var(--shadow-dialog);
   height: 100dvh;
   overflow: hidden;
