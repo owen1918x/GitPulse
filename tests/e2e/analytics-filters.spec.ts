@@ -61,6 +61,10 @@ test('统计分析按需多选，取消保留原筛选，窄窗口可切换周�
   await period.click();
   await page.getByRole('option', { name: '30 天', exact: true }).click();
   await expect(period).toContainText('30 天');
+  await page.setViewportSize({ width: 390, height: 700 });
+  const heading = page.getByRole('heading', { name: /每日代码变更|代码变更趋势/ });
+  await expect(heading).toBeVisible();
+  await expect.poll(() => heading.evaluate(el => el.clientHeight < 36 && el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(open).toBeVisible();
 });
 

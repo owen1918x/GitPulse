@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { FrontmatterEntry } from './codemirror/frontmatter';
 import type { MermaidPortalHost } from './codemirror/mermaid-extension';
-import { EditorState } from '@codemirror/state';
+import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { FolderGit2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { resolveImageSrc } from '@/api/projectFiles';
-import { createLiveMarkdownExtensions, readOnlyCompartment, readOnlyExtension } from './codemirror';
+import { createLiveMarkdownExtensions, markdownPresentation, presentation, readOnlyCompartment, readOnlyExtension } from './codemirror';
 import { frontmatterField } from './codemirror/state-fields';
 import FrontmatterBar from './FrontmatterBar.vue';
 import MermaidDiagramBlock from './MermaidDiagramBlock.vue';
@@ -17,6 +17,7 @@ export interface MentionProjectOption {
 }
 
 const props = withDefaults(defineProps<{
+  source?: boolean
   preset?: 'full' | 'compact'
   readOnly?: boolean
   placeholder?: string
@@ -96,7 +97,7 @@ function pickMention(item: MentionProjectOption) {
 function onWrapperKeydown(event: KeyboardEvent) {
   if (mentionQuery.value === null || !filteredProjects.value.length)
     return;
-  if (event.isComposing)
+  if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
     return;
   if (event.key === 'ArrowDown') {
     event.preventDefault();
@@ -129,6 +130,34 @@ function syncFrontmatter(state: EditorState) {
   frontmatter.value = state.field(frontmatterField, false)?.entries ?? [];
 }
 
+function presentationOptions() {
+  return {
+    preset: props.preset,
+    source: props.source,
+    openFileLink: (href: string) => emit('openFileLink', href),
+    resolveImageSrc: props.preset === 'full' ? (href: string) => resolveImageSrc(props.projectId, props.currentFilePath, href) : undefined,
+    registerMermaidHost: props.preset === 'full' ? registerMermaidHost : undefined,
+  };
+}
+
+// Keep selection, search and undo history when toggling the Markdown presentation.
+watch(() => props.source, () => {
+  const view = viewRef.value;
+  if (!view)
+    return;
+  view.dispatch({ effects: presentation.reconfigure(markdownPresentation(presentationOptions())) });
+  syncFrontmatter(view.state);
+});
+
+const label = new Compartment();
+function labelExtension() {
+  return props.ariaLabel ? EditorView.contentAttributes.of({ 'aria-label': props.ariaLabel }) : [];
+}
+
+watch(() => props.ariaLabel, () => {
+  viewRef.value?.dispatch({ effects: label.reconfigure(labelExtension()) });
+});
+
 function mountEditor() {
   if (!hostRef.value)
     return;
@@ -136,7 +165,7 @@ function mountEditor() {
   mermaidPortals.value = [];
 
   const extensions = createLiveMarkdownExtensions({
-    preset: props.preset,
+    ...presentationOptions(),
     readOnly: props.readOnly,
     placeholderText: props.placeholder,
     maxLength: props.maxLength,
@@ -149,9 +178,6 @@ function mountEditor() {
     },
     onSave: () => emit('save'),
     onCancel: () => emit('cancel'),
-    openFileLink: href => emit('openFileLink', href),
-    resolveImageSrc: props.preset === 'full' ? href => resolveImageSrc(props.projectId, props.currentFilePath, href) : undefined,
-    registerMermaidHost: props.preset === 'full' ? registerMermaidHost : undefined,
     onMentionTrigger: props.projects
       ? (q, coords) => {
           const usable = !!props.projects?.length;
@@ -162,8 +188,6 @@ function mountEditor() {
   });
 
   const contentAttrs: Record<string, string> = {};
-  if (props.ariaLabel)
-    contentAttrs['aria-label'] = props.ariaLabel;
   if (props.contentId)
     contentAttrs.id = props.contentId;
 
@@ -172,6 +196,7 @@ function mountEditor() {
       doc: model.value,
       extensions: [
         ...extensions,
+        label.of(labelExtension()),
         ...(Object.keys(contentAttrs).length
           ? [EditorView.contentAttributes.of(contentAttrs)]
           : []),

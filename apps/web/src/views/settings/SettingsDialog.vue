@@ -308,6 +308,27 @@ function onOpenChange(next: boolean) {
   }
   .settings-nav-item {
     width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .settings-dialog-header {
+    padding: 12px 16px;
+  }
+  .settings-dialog-body {
+    --page-x: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .settings-nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .settings-nav-item {
+    justify-content: center;
+    padding: 0 2px;
+  }
+  .settings-nav-item svg {
+    display: none;
   }
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, FileCode2 } from 'lucide-vue-next';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import FileDiffViewer from '@/components/editor/FileDiffViewer.vue';
 import LiveMarkdownEditor from '@/components/editor/LiveMarkdownEditor.vue';
 import MarkdownReadonlyView from '@/components/editor/MarkdownReadonlyView.vue';
@@ -14,6 +14,23 @@ const { current, versions, busy, tab, copy, body, manual, compare, id, changed, 
 
 const editor = ref<HTMLElement>();
 const bodyView = ref<'preview' | 'source' | 'split'>('preview');
+
+const bodyEditor = ref<InstanceType<typeof LiveMarkdownEditor>>();
+const anchors = { preview: 0, source: 0, split: 0 };
+
+watch(id, () => {
+  anchors.preview = anchors.source = anchors.split = 0;
+});
+
+watch(bodyView, async (mode, previous) => {
+  const instance = bodyEditor.value;
+  if (!instance)
+    return;
+  anchors[previous] = instance.topPosition() ?? 0;
+  await nextTick();
+  if (bodyEditor.value === instance && bodyView.value === mode)
+    instance.scrollToPosition(anchors[mode]);
+});
 
 const section = computed<'正文' | '版本对比' | '来源'>({
   get() {
@@ -59,7 +76,7 @@ function saveNow() {
 }
 
 function saveShortcut(event: KeyboardEvent) {
-  if (event.isComposing || !(event.ctrlKey || event.metaKey))
+  if (event.defaultPrevented || event.isComposing || !(event.ctrlKey || event.metaKey))
     return;
   event.preventDefault();
   if (!event.repeat)
@@ -103,7 +120,7 @@ function saveShortcut(event: KeyboardEvent) {
       </div>
     </div>
 
-    <div :key="section" class="read-view" :class="{ wide: section === '版本对比' || bodyView === 'split' }">
+    <div class="read-view" :class="{ wide: section === '版本对比' || bodyView === 'split' }">
       <div class="toolbar meta">
         <span>V{{ current.version }} · {{ current.state }}</span>
         <span>{{ current.filter.from }}{{ current.filter.to !== current.filter.from ? ` 至 ${current.filter.to}` : '' }}</span>
@@ -113,37 +130,23 @@ function saveShortcut(event: KeyboardEvent) {
       </div>
       <ReportCoverage :current="current" />
 
-      <article v-if="section === '正文'" class="report-body-wrap">
-        <div v-if="bodyView === 'preview'" class="live-surface">
-          <LiveMarkdownEditor
-            v-model="body"
-            preset="full"
-            content-id="report-body"
-            :read-only="busy"
-            aria-label="报告正文"
-            placeholder="直接编写工作报告 Markdown…"
-            @save="saveNow"
-          />
-        </div>
-        <div v-else-if="bodyView === 'source'" class="source-surface">
-          <textarea
-            id="report-body"
-            v-model="body"
-            class="source-textarea"
-            :disabled="busy"
-            aria-label="报告 Markdown 源码"
-          />
-        </div>
-        <div v-else class="split-surface">
-          <textarea
-            id="report-body"
-            v-model="body"
-            class="source-textarea"
-            :disabled="busy"
-            aria-label="报告 Markdown 源码"
-          />
-          <div class="split-preview scrollbar-on-hover">
-            <MarkdownReadonlyView :content="fullCurrentMarkdown" variant="full" />
+      <article v-show="section === '正文'" class="report-body-wrap">
+        <div :class="{ 'split-surface': bodyView === 'split' }">
+          <div class="live-surface">
+            <LiveMarkdownEditor
+              ref="bodyEditor"
+              v-model="body"
+              preset="full"
+              content-id="report-body"
+              :source="bodyView !== 'preview'"
+              :read-only="busy"
+              :aria-label="bodyView === 'preview' ? '报告正文' : '报告 Markdown 源码'"
+              placeholder="直接编写工作报告 Markdown…"
+              @save="saveNow"
+            />
+          </div>
+          <div v-show="bodyView === 'split'" class="split-preview scrollbar-on-hover">
+            <MarkdownReadonlyView v-if="bodyView === 'split'" :content="fullCurrentMarkdown" variant="full" />
           </div>
         </div>
 
@@ -164,7 +167,7 @@ function saveShortcut(event: KeyboardEvent) {
         </div>
       </article>
 
-      <div v-else-if="section === '版本对比'" class="stack">
+      <div v-if="section === '版本对比'" class="stack">
         <template v-if="versions.length > 1">
           <label class="toolbar">与以下版本比较<SelectField
             v-model="compare"
@@ -188,7 +191,7 @@ function saveShortcut(event: KeyboardEvent) {
         </p>
       </div>
 
-      <div v-else class="stack">
+      <div v-else-if="section === '来源'" class="stack">
         <Disclosure>
           <template #title>
             生成范围及统计规则
@@ -262,37 +265,24 @@ function saveShortcut(event: KeyboardEvent) {
   flex-direction: column;
   gap: 16px;
 }
-.live-surface {
+.live-surface,
+.split-preview {
   border: var(--hairline) solid var(--color-border);
   border-radius: var(--radius-xl);
   background: var(--color-surface);
-  min-height: 320px;
+  min-width: 0;
+  height: clamp(300px, 58vh, 780px);
+}
+.live-surface {
   overflow: hidden;
-}
-.source-surface {
-  display: flex;
-  flex-direction: column;
-}
-.source-textarea {
-  width: 100%;
-  min-height: 360px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1.75;
-  padding: 14px 16px;
-  border-radius: var(--radius-xl);
 }
 .split-surface {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
-  min-height: 380px;
+  min-width: 0;
 }
 .split-preview {
-  border: var(--hairline) solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  max-height: 62vh;
   overflow: auto;
 }
 .manual-card {
@@ -313,7 +303,20 @@ function saveShortcut(event: KeyboardEvent) {
   font-size: var(--text-sm);
   line-height: 1.8;
 }
-@media (max-width: 820px) {
+@container report (width < 680px) {
+  .copy-actions {
+    margin-left: auto;
+  }
+  .editor-bar {
+    gap: 6px;
+  }
+}
+@container report (450px <= width < 680px) {
+  .copy-actions span {
+    display: none;
+  }
+}
+@container report (width < 620px) {
   .split-surface {
     grid-template-columns: 1fr;
   }

@@ -13,10 +13,17 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
+  splitChange: [split: boolean]
   adoptDisk: []
   overwriteDisk: []
   dismiss: []
 }>();
+
+const split = ref(false);
+function updateSplit(value: boolean) {
+  split.value = value;
+  emit('splitChange', value);
+}
 
 const showDiff = ref(true);
 const confirmingForce = ref(false);
@@ -60,8 +67,8 @@ const confirmingForce = ref(false);
 
     <div v-if="showDiff" class="conflict-diff">
       <div class="conflict-legend">
-        <span>左侧：磁盘最新内容</span>
-        <span>右侧：你的未保存草稿</span>
+        <span>{{ split ? '左侧' : '原文' }}：磁盘最新内容</span>
+        <span>{{ split ? '右侧' : '新版' }}：你的未保存草稿</span>
       </div>
       <FileDiffViewer
         :old-content="diskSnapshot.content"
@@ -69,6 +76,7 @@ const confirmingForce = ref(false);
         :filename="filename"
         :show-toolbar="false"
         disable-file-header
+        @split-change="updateSplit"
       />
     </div>
   </section>
@@ -92,6 +100,7 @@ const confirmingForce = ref(false);
 }
 .conflict-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: var(--text-xs);

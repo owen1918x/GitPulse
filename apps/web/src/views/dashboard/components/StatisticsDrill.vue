@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import { formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '../composables/useStatistics';
 import CommitList from './CommitList.vue';
 import ProjectRelations from './ProjectRelations.vue';
@@ -23,7 +24,7 @@ const figures = computed(() => {
   const m = detailStats.value.metrics;
   if (!dated.value || detailsPending.value || detailStats.value.status === '不可用')
     return '';
-  const text = `有效提交 ${m.count.toLocaleString()} 次 · +${m.add.toLocaleString()} / −${m.del.toLocaleString()} 行 · ${m.active} 个项目`;
+  const text = `有效提交 ${m.count.toLocaleString()} 次 · ${formatLineCount(m.add, '+')} / ${formatLineCount(m.del, '−')} 行 · ${m.active} 个项目`;
   return search.value.trim() ? `${text}（未按搜索过滤）` : text;
 });
 const overlapping = computed(() => new Set(day.value.shared.flatMap(s => s.copies.map(copy => pairKey(s.main, copy)))));
@@ -85,7 +86,7 @@ function navigate(event: KeyboardEvent) {
           <span>项目名称</span><span>有效提交</span><span>新增</span><span>删除</span><span>总变更 ↓</span>
         </div>
         <button v-for="[id, m] in ranks" :key="id" class="rank" :title="projects.get(id)?.path" @click="selectProject(id)">
-          <span class="ellipsis">{{ name(id) }}</span><span>{{ m.count }}</span><span>+{{ m.add.toLocaleString() }}</span><span>−{{ m.del.toLocaleString() }}</span><span>{{ (m.add + m.del).toLocaleString() }}</span>
+          <span class="ellipsis">{{ name(id) }}</span><span>{{ m.count }}</span><span>{{ formatLineCount(m.add, '+') }}</span><span>{{ formatLineCount(m.del, '−') }}</span><span>{{ (m.add + m.del).toLocaleString() }}</span>
         </button>
         <div v-if="!ranks.length" class="empty">
           暂无匹配的活跃项目

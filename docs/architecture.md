@@ -10,6 +10,12 @@
 - SQLite 持久化项目、身份、提交及文件变更、报告版本、模板、调用记录、任务和设置。用迁移脚本管理版本。API Key 和 Slack 凭证单独交给操作系统保护。
 - 对 Git、AI Agent 采用进程调用。隔离平台相关的托盘、登录启动、凭证、Agent 探测及打包逻辑。交付目标覆盖 Windows 和 macOS。
 
+## 项目关系与编辑边界
+
+- [派生项目](adr/0007-derived-projects.md)独立统计，排除与直接上游及其副本匹配的同步提交。生成报告前按范围同步主项目、副本及生效的直接上游。
+- [项目文件](adr/0008-scoped-workspace-file-editing.md)读写针对一个物理副本，不能按统计项目合并写入。用户显式保存与 AI 授权分开处理，AI 不取得写权限。
+- [桌面界面与编辑器](adr/0009-chatgpt-desktop-ui-and-editors.md)使用 Pierre 文件树及差异视图、CodeMirror 实时 Markdown 和经过清理的只读渲染。差异组件负责判断实际栏数，项目文件页负责按窗口宽度决定是否收起导航。
+
 ## 工程规范（Q49）
 
 前后端通过 ESLint Flat Config 统一检查和格式化。TypeScript、Vue 使用 Antfu 和 Stylistic，CSS、HTML 由 ESLint 调用 Prettier。前端使用 Vitest，端到端使用 Playwright。维护 OpenAPI、README.md、AGENTS.md、领域术语和 ADR。提交遵循 Conventional Commits。

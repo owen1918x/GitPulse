@@ -19,7 +19,7 @@
 - **核心颜色（基于 CSS `light-dark()` + `color-mix(in oklab)`，由 `apps/web/src/styles/tokens.css` 统一维护）**：
   - 表面层次：主画布 `--color-surface`（浅 `#ffffff` / 深 `#181818`），窗口底层 `--color-surface-secondary`（浅 `#f9f9f9` / 深 `#000000`），代码/次级容器 `--color-surface-tertiary`（浅 `#f8f8f8` / 深 `#212121`），抬升浮层与深色 Tooltip `--color-surface-elevated-secondary`（浅 `#ffffff` / 深 `#212121`）。
   - 前景与边框：正文 `--color-text`（浅 `#1a1c1f` / 深 `#dfdfdf`），次级文字 65%、三级文字 50%；边框采用极低透明前景色（`subtle 5%/4%`、`default 8%/8%`、`strong 12%/16%`），高分屏（`>= 1.5x`）使用 `0.5px` 发丝线 `--hairline`。
-  - 交互与语义：主操作按钮为**高对比黑白反色**（浅 `#1a1c1f` 白字 / 深 `#dfdfdf` 黑字）；`#0285ff` 强调蓝仅用于 Switch、焦点环、链接与选中指示；Git/Diff 语义色为绿（新增，行底浅 `15%` / 深 `23%`）、橙（修改）、红（删除，行底浅 `15%` / 深 `23%`）。增删数字同时保留正负号且启用等宽数字 `tabular-nums`。
+  - 交互与语义：主操作按钮为**高对比黑白反色**（浅 `#1a1c1f` 白字 / 深 `#dfdfdf` 黑字）；`#0285ff` 强调蓝仅用于 Switch、焦点环、链接与选中指示；Git/Diff 语义色为绿（新增，行底浅 `15%` / 深 `23%`）、橙（修改）、红（删除，行底浅 `15%` / 深 `23%`）。非零增删行数保留正负号，零值统一显示为 `0`，未知值仍显示为 `—`。数字启用等宽数字 `tabular-nums`。
   - 数据可视化：图表统一采用 5 序列色（`#0285ff`、`#924ff7`、`#04b84c`、`#ffc300`、`#fb6a22`）与 4 级蓝序贡献热力图。
 - **Shadow DOM 明暗主题双保险**：`@pierre/trees` 与 `@pierre/diffs` 除跟随 Electron `nativeTheme.themeSource` 外，前端显式同步 `@pierre/diffs` 的 `themeType` 与 `@pierre/trees` 的 `:host { color-scheme }`，防止应用内手动切主题时 Shadow DOM 错跟系统。
 
@@ -31,7 +31,7 @@
   - **静态字重映射**：每个静态字体文件声明一个字重区间（Regular `1–449`、Medium `450–549`、Semibold/Bold `550–1000`），保证 `430` 界面字重落在 Regular，而不是被向上匹配成 Medium；
   - **代码与 Diff 等宽**：内置 **`JetBrains Mono`**（Variable `woff2`，Windows 上彻底替代 Consolas；macOS 兼容 `SF Mono`）；
   - 全局禁用浏览器伪粗体（`font-synthesis-weight: none`），启用抗锯齿（`-webkit-font-smoothing: antialiased`），Electron 桌面端 `--font-ui-weight: 430`、`--text-sm: 13px`、`--text-xs: 12px`，代码 `12px` 配 `1.8` 倍行高，数字列统一 `tabular-nums`。
-- **标准 / 紧凑双密度（用户确认）**：保留 `standard` / `compact` 切换；标准档采用 ChatGPT 桌面尺度（侧栏导航行 `30px` 圆角 `10px`、桌面工具按钮 `28px`、表单控件 `32px`、代码与报告正文宽松行距），紧凑档按比例收紧列表行高与文件树 `--trees-density`。
+- **标准 / 紧凑双密度（用户确认）**：保留 `standard` / `compact` 切换；标准档采用 ChatGPT 桌面尺度（侧栏导航行 `30px` 圆角 `10px`、桌面工具按钮 `28px`、表单控件 `32px`、代码与报告正文宽松行距），文件树标准档行高 32px、密度系数 1，紧凑档行高 28px、密度系数 0.88，切换时保留目录展开和文件选中状态。
 - **交互指针（用户确认）**：Electron 桌面端下按钮、菜单项、标签页采用 `cursor: default`（靠 `::before` 独立层悬停底色与 `scale(0.98)` 微反馈）；Web 浏览器访问保持 `cursor: pointer`；所有文本链接与 Markdown 内链接在双端一律显式 `cursor: pointer`；外观像链接的展开/收起标题（`summary`）仍属于控件，使用 `--cursor-interaction`。
 - **滚动质感**：顶栏下方采用 5 段 `oklab` 非线性边缘渐隐替代硬分割线；Windows 桌面端默认悬停/聚焦显隐细滚动条。
 
@@ -50,10 +50,10 @@
 
 ### 项目文件（`/files`，用户确认）
 - **导航与入口**：独立路由 `/files`（加入桌面主进程白名单），归入侧栏第一组「工作空间」下「项目管理」紧下方；置顶项目右键菜单与项目详情区提供「查看项目文件」直达入口；直接进入时恢复上次打开的仓库与标签页。
-- **物理边界（遵循 [ADR 0008](docs/adr/0008-scoped-workspace-file-editing.md)）**：面向具体本地 **仓库副本**（默认打开 **统计项目** 主仓库，有关联副本时在右侧文件树顶部提供副本/分支切换器，**已移除项目** 不可进入）。一期允许用户本人显式 `Ctrl / ⌘ + S` 编辑保存已有文本文件（路径经 `realpath` 校验、禁写 `.git/`、保留 BOM 与 EOL、`mtimeMs` 乐观锁冲突弹 Diff 审阅、> 10 MiB 只读、> 20 MiB 或二进制熔断），右键仅保留打开/看 Diff/复制路径/资源管理器定位；磁盘新建/重命名/删除与 Git Hunk `stage/unstage/revert` 归入二期；AI 保持绝对只读。
-- **布局与引擎**：中央主区为 `36px` VSCode 式多标签栏（单击斜体预览 Tab，双击或编辑固定）+ `34px` 面包屑动作条 + 正文区；右侧为默认 `260px`（`200–420px`）可折叠 **`@pierre/trees`** 文件树（`40px` 面板头、按需目录懒加载与可达性剪枝、`Changed files / All files` 双分组、`+N -M` 装饰、Fuzzy/Glob 搜索，快捷键 `Ctrl / ⌘ + B` 折展、`Ctrl / ⌘ + P` 搜索）。视口 `< 1440px` 开启 Split Diff/Markdown 时自动收起最左侧主导航让位。
+- **物理边界（遵循 [ADR 0008](docs/adr/0008-scoped-workspace-file-editing.md)）**：面向具体本地 **仓库副本**（默认打开 **统计项目** 主仓库，有关联副本时在右侧文件树顶部提供副本/分支切换器，**已移除项目** 不可进入，失效项目链接显示不可用并提供项目管理入口，禁止回退到其他副本打开同名文件）。一期允许用户本人显式 `Ctrl / ⌘ + S` 编辑保存已有文本文件（路径经 `realpath` 校验、禁写 `.git/`、保留 BOM 与 EOL、`mtimeMs` 乐观锁冲突弹 Diff 审阅、> 10 MiB 只读、> 20 MiB 或二进制熔断），右键仅保留打开/看 Diff/复制路径/资源管理器定位；磁盘新建/重命名/删除与 Git Hunk `stage/unstage/revert` 归入二期；AI 保持绝对只读。
+- **布局与引擎**：中央主区为 `36px` VSCode 式多标签栏（单击斜体预览 Tab，双击或编辑固定）+ `34px` 面包屑动作条 + 正文区；右侧为默认 `260px`（`200–420px`）可折叠 **`@pierre/trees`** 文件树（`40px` 面板头、按需目录懒加载与可达性剪枝、`Changed files / All files` 双分组、`+N -M` 装饰、Fuzzy/Glob 搜索，快捷键 `Ctrl / ⌘ + B` 折展、`Ctrl / ⌘ + P` 搜索）。视口 `< 1440px` 进入 Markdown 分屏或实际分栏 Diff 时收起主导航。已分屏时缩窄至该范围也触发，单栏 Diff 不触发。冲突审阅沿用相同规则。文件画布宽度小于 680px 时，文件树移至编辑区下方，未打开文件时占满画布。顶栏仍可控制显隐。编辑区宽度小于 520px 时 Markdown 分屏改为上下排列。
 - **代码查看/编辑与文件 Diff**：基于 **`@pierre/diffs`**（含 `@pierre/diffs/edit` 与全局单例 Shiki Worker 池），支持未暂存 / 已暂存 / 未提交 / 对比分支 / 对比指定提交 5 种基准、`Auto`（宽 ≥ 900px 且同时含增删行切 Split，否则 Unified）/ `Split` / `Unified` 切换、换行、词级差异、CSS Custom Highlight API 查找替换、跳转行号与 Git Blame 二分浮层；对比双方都有完整文件内容时（项目文件 Diff、冲突审阅），另可隐藏行首行尾空白改动、逐段或一键展开未变更上下文。提交详情等只有补丁的 Diff 仅含 Git 写出的上下文，不提供这两项。Markdown/图片富 Diff 归入二期。
-- **Markdown 三态预览与编辑**：默认 **预览（CodeMirror 6 Live-Preview 实时直编）**，可一键无损切换 **源码（`@pierre/diffs/edit`）** 与 **分屏（左源码 / 右 `marked` 渲染）**，切换同步内存草稿并分别记忆滚动位置。支持拖拽选区防跳动、搜索自动展开 URL、Flex 可编辑表格、悬挂缩进列表、代码块语言角标、点击即编辑 KaTeX、Vue `<Teleport>` Mermaid 图表、YAML Frontmatter 折叠与相对路径图片预览。
+- **Markdown 三态预览与编辑**：默认 **预览（CodeMirror 6 Live-Preview 实时直编）**，可一键无损切换 **源码（`@pierre/diffs/edit`）** 与 **分屏（左源码 / 右 `marked` 渲染）**，切换同步内存草稿并分别记忆滚动位置，分屏左右两侧独立保存，往返 Git Diff 后恢复。支持拖拽选区防跳动、搜索自动展开 URL、Flex 可编辑表格、悬挂缩进列表、代码块语言角标、点击即编辑 KaTeX、Vue `<Teleport>` Mermaid 图表、YAML Frontmatter 折叠与相对路径图片预览。
 
 ### 工作台与提交详情
 - 主区对齐提交信息，右栏提供周趋势、项目分布和今日记录，常用操作留在标题附近。提交按时段折叠，键盘上下移动，`Enter` 打开详情，`Esc` 关闭。
@@ -65,12 +65,12 @@
 - **人员管理**：保留按 Git 邮箱身份管理、当前查看与批量勾选独立、合并仅改本地统计映射、保留 Git 历史。
 
 ### 工作记录与快速记录（用户确认）
-- **升级编辑器底座**：`/notes` 的 `NoteEditor` 与独立浮窗 `QuickNote` 均弃用裸 `<Textarea>`，统一复用 **CodeMirror 6 Live-Markdown 轻量 `compact` 预设**（支持粗体/斜体/删除线/行内代码/列表/任务复选框/代码块即时触发、粘贴 URL 自动成链，以及 `@` 快捷绑定所属项目且不残留正文符号；不做重型 `/` 块级菜单）。底层仍存纯净 Markdown（上限 10,000 字）。
+- **升级编辑器底座**：`/notes` 的 `NoteEditor` 与独立浮窗 `QuickNote` 均弃用裸 `<Textarea>`，统一复用 **CodeMirror 6 Live-Markdown 轻量 `compact` 预设**（支持粗体/斜体/删除线/行内代码/列表/任务复选框/代码块即时触发、粘贴 URL 自动成链，以及 `@` 快捷绑定所属项目且不残留正文符号，候选菜单仅在无修饰键时接管按键，组合键换行或保存时保留未确认的输入；不做重型 `/` 块级菜单）。底层仍存纯净 Markdown（上限 10,000 字）。
 - **交互与渲染联动**：`QuickNote` 保持智能回车（常规文本 `Enter` 保存、`Shift + Enter` 换行、围栏代码块内 `Enter` 换行、`Ctrl / ⌘ + Enter` 随时保存、`Esc` 关闭）；页内编辑 `Ctrl / ⌘ + Enter` 保存、`Esc` 放弃前确认；`/notes` 时间线卡片（`NoteEntry`）升级为轻量 Markdown 渲染，生成报告拼接多行记录时正确缩进续行。
 
 ### 工作报告（用户确认）
 - 历史按报告系列列出，选中跟随系列并标明具体版本；窄宽将历史移至页头弹层。
-- **融合视图结构**：主操作条采用 `SegmentedControl` 提供 **`正文`（默认 CodeMirror 6 Live-Markdown 直编，附 `源码 / 分屏` 切换） | `版本对比`（升级为 `@pierre/diffs` `FileDiff`） | `来源`**；「手动补充（重新生成时可保留）」收为正文底部可折叠卡片（轻量 CodeMirror 6 编辑器）；只读与导出预览遵循 `48rem/56rem` 宽阅读排版与连续汉字紧段距。
+- **融合视图结构**：主操作条采用 `SegmentedControl` 提供 **`正文`（默认 CodeMirror 6 Live-Markdown 直编，源码和分屏共用同一编辑实例，保留搜索、选区与撤销历史，分别记忆阅读位置） | `版本对比`（升级为 `@pierre/diffs` `FileDiff`） | `来源`**；「手动补充（重新生成时可保留）」收为正文底部可折叠卡片（轻量 CodeMirror 6 编辑器）；只读与导出预览遵循 `48rem/56rem` 宽阅读排版与连续汉字紧段距。
 - 导出主按钮下载 Markdown，旁菜单提供 Word、Excel 明细与打印；本地确认与发送审核分开，统计不完整时明确说明原因。
 
 ### AI 管理与任务中心（保留独立主导航页与既有安全边界）

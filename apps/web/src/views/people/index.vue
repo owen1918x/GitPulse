@@ -137,7 +137,7 @@ function focus(email: string) {
           /></label>
         </div>
         <div v-if="people.length && !state.config.me && !followed.size && !checks.length" class="guide">
-          选择一位开发者设为本人，或勾选多位成员加入关注。<span>可在右侧设置默认统计范围。</span>
+          选择一位开发者设为本人，或勾选多位成员加入关注。<span>可在「默认统计范围」中调整统计对象。</span>
         </div>
         <div v-if="checks.length" class="toolbar selected">
           <span class="grow" role="status">已选 {{ selected.length }} 个身份<template v-if="hiddenCount">，含 {{ hiddenCount }} 个隐藏项</template></span>

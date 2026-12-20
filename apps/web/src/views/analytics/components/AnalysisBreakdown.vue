@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatCount as fmt } from '@/utils/formatCount';
+import { formatCount as fmt, formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import { sumDates } from '../../dashboard/composables/buckets';
 
@@ -104,7 +104,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
             </Button>
           </TableCell>
           <TableCell v-for="(value, i) in values" :key="columns[i]" :class="{ add: i === 1, del: i === 2 }">
-            {{ i === 1 ? '+' : i === 2 ? '−' : '' }}{{ fmt(value) }}
+            {{ formatLineCount(value, i === 1 ? '+' : i === 2 ? '−' : '') }}
           </TableCell>
         </TableRow>
       </TableBody>
@@ -167,7 +167,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
         </div>
         <div class="ranking">
           <button v-for="d in daily" :key="d.key" class="dates" @click="selectDate(d.key, d.end)">
-            <span>{{ d.label }}</span><span class="add">+{{ fmt(d.add) }}</span><span class="del">−{{ fmt(d.del) }}</span>
+            <span>{{ d.label }}</span><span class="add">{{ formatLineCount(d.add, '+') }}</span><span class="del">{{ formatLineCount(d.del, '−') }}</span>
           </button>
         </div>
       </template>

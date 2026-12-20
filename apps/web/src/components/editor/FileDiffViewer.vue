@@ -23,6 +23,7 @@ const props = withDefaults(defineProps<{
   disableFileHeader: false,
 });
 
+const emit = defineEmits<{ splitChange: [split: boolean] }>();
 const hostRef = ref<HTMLElement>();
 const { width: hostWidth } = useElementSize(hostRef);
 const isDark = useResolvedDark();
@@ -88,17 +89,22 @@ function renderAll() {
   if (!host)
     return;
   const files = parsedFiles.value;
-  if (!files.length)
+  if (!files.length) {
+    emit('splitChange', false);
     return;
+  }
 
   const pool = getSharedPierreWorkerPool();
   const themeType = isDark.value ? 'dark' : 'light';
   const widthPx = hostWidth.value || host.clientWidth || 800;
 
+  let hasSplit = false;
   for (const meta of files) {
     const additions = meta.hunks.reduce((sum, h) => sum + h.additionLines, 0);
     const deletions = meta.hunks.reduce((sum, h) => sum + h.deletionLines, 0);
     const diffStyle = resolveEffectiveDiffStyle(diffViewMode.value, { additions, deletions }, widthPx);
+
+    hasSplit ||= diffStyle === 'split';
 
     const wrapper = document.createElement('div');
     wrapper.className = 'pierre-diff-item';
@@ -120,6 +126,7 @@ function renderAll() {
     inst.render({ fileDiff: meta, containerWrapper: wrapper });
     instances.push(inst);
   }
+  emit('splitChange', hasSplit);
 }
 
 onMounted(renderAll);
@@ -132,7 +139,10 @@ watch(isDark, (dark) => {
   for (const inst of instances)
     inst.setThemeType(themeType);
 });
-onBeforeUnmount(cleanup);
+onBeforeUnmount(() => {
+  emit('splitChange', false);
+  cleanup();
+});
 </script>
 
 <template>
@@ -206,6 +216,7 @@ onBeforeUnmount(cleanup);
 }
 .diff-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   padding: 6px 10px;

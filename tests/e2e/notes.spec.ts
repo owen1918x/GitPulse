@@ -50,8 +50,15 @@ test('工作记录按日期分组，跨月搜索与编辑后保持键盘位置',
   await body.press('Escape');
   await page.getByRole('alertdialog').getByRole('button', { name: '取消' }).click();
   await expect(body).toHaveText('补齐历史任务');
+  await body.press('End');
+  await page.keyboard.insertText(' @git');
+  await expect(page.locator('.mention-popover')).toBeVisible();
+  await body.press('Shift+Enter');
+  await expect(body).toContainText('@git');
+  await body.press('Backspace');
+  await expect(page.locator('.mention-popover')).toBeVisible();
   await body.press('Control+Enter');
-  await expect(page.getByText('补齐历史任务', { exact: true })).toBeVisible();
+  await expect(page.getByText('补齐历史任务 @git', { exact: true })).toBeVisible();
   await expect(edit.last()).toBeFocused();
   await page.locator('.day-label button').last().click();
   await expect(button('日历')).toHaveAttribute('aria-pressed', 'true');

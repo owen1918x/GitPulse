@@ -69,21 +69,34 @@ const router = useRouter();
 const store = useProjectFilesStore();
 const { width: viewportWidth } = useWindowSize();
 
+const splitRenderedRef = ref<HTMLElement>();
+const diffSplit = ref(false);
+const conflictSplit = ref(false);
 const mdEditorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
 const codeEditorRef = ref<InstanceType<typeof CodeFileEditor>>();
 const treeRef = ref<InstanceType<typeof ProjectFileTree>>();
 
 const activeProjects = computed(() => state.projects);
 
+// Never resolve a stale project link against another checkout with the same file path.
+const unavailableProject = computed(() => {
+  const requested = route.query.project;
+  return requested !== undefined && !activeProjects.value.some(p => p.id === requested);
+});
+
 const currentProjectId = computed<string>({
   get() {
+    if (unavailableProject.value)
+      return '';
     if (store.activeProjectId && activeProjects.value.some(p => p.id === store.activeProjectId))
       return store.activeProjectId;
     return activeProjects.value[0]?.id ?? '';
   },
   set(id: string) {
-    if (id)
+    if (id && activeProjects.value.some(p => p.id === id)) {
       store.setActiveProject(id);
+      void router.replace({ path: '/files', query: { project: id } });
+    }
   },
 });
 
@@ -95,7 +108,7 @@ const treeState = computed(() =>
   currentProjectId.value ? store.ensureTreeState(currentProjectId.value) : null,
 );
 
-const activeTab = computed(() => store.activeTab);
+const activeTab = computed(() => store.activeTab?.projectId === currentProjectId.value ? store.activeTab : null);
 const projectTabs = computed(() =>
   store.tabs.filter(t => t.projectId === currentProjectId.value),
 );
@@ -475,7 +488,7 @@ async function copyActivePath() {
 watch(
   [() => route.query, activeProjects],
   ([query, list]) => {
-    if (!list.length)
+    if (!list.length || unavailableProject.value)
       return;
     const qProject = typeof query.project === 'string' ? query.project : '';
     if (qProject && list.some(p => p.id === qProject)) {
@@ -523,8 +536,6 @@ watch(
   (show) => {
     if (show) {
       void loadActiveFileDiff();
-      if (viewportWidth.value < 1440 && !sidebarCollapsed.value)
-        sidebarCollapsed.value = true;
     }
     else {
       activeDiff.value = null;
@@ -533,11 +544,14 @@ watch(
 );
 
 watch(
-  () => activeTab.value?.fileMode,
-  (mode) => {
-    if (mode === 'split' && viewportWidth.value < 1440 && !sidebarCollapsed.value)
+  () => viewportWidth.value < 1440 && (
+    conflictSplit.value || (activeTab.value?.showChanges ? diffSplit.value : activeTab.value?.fileMode === 'split')
+  ),
+  (needsSpace) => {
+    if (needsSpace)
       sidebarCollapsed.value = true;
   },
+  { immediate: true },
 );
 
 function showsPreview(tab: ProjectFileTab, mode = tab.fileMode) {
@@ -551,8 +565,10 @@ function restoreScroll(tab: ProjectFileTab) {
   const token = ++restoreToken;
   restoring = false;
   const preview = showsPreview(tab);
-  const target = preview ? tab.previewAnchor : tab.sourceScrollTop;
-  if (!target || tab.lineToReveal != null)
+  const split = tab.fileMode === 'split';
+  const target = preview ? tab.previewAnchor : split ? tab.splitSourceTop : tab.sourceScrollTop;
+  const renderedTop = split ? tab.splitRenderedTop : 0;
+  if ((!target && !renderedTop) || tab.lineToReveal != null)
     return;
   restoring = true;
   const deadline = performance.now() + 1500;
@@ -576,10 +592,14 @@ function restoreScroll(tab: ProjectFileTab) {
     }
     else {
       const scroller = codeEditorRef.value?.scrollElement();
-      if (scroller && scroller.scrollHeight - scroller.clientHeight >= target) {
-        stable = Math.abs(scroller.scrollTop - target) < 1 ? stable + 1 : 0;
+      const rendered = splitRenderedRef.value;
+      const leftReady = scroller && Math.abs(scroller.scrollTop - target) < 1;
+      const rightReady = !split || (rendered && Math.abs(rendered.scrollTop - renderedTop) < 1);
+      stable = leftReady && rightReady ? stable + 1 : 0;
+      if (scroller && !leftReady)
         scroller.scrollTop = target;
-      }
+      if (rendered && !rightReady)
+        rendered.scrollTop = renderedTop;
     }
     requestAnimationFrame(step);
   };
@@ -600,14 +620,22 @@ function rememberScroll(
     return;
   }
   const scroller = codeEditorRef.value?.scrollElement();
-  if (scroller)
+  if ((mode ?? tab.fileMode) === 'split') {
+    if (scroller)
+      tab.splitSourceTop = scroller.scrollTop;
+    if (splitRenderedRef.value)
+      tab.splitRenderedTop = splitRenderedRef.value.scrollTop;
+  }
+  else if (scroller) {
     tab.sourceScrollTop = scroller.scrollTop;
+  }
 }
 
 // Runs before the DOM swaps editors, so the refs still point at what the user was looking at.
 watch(
   () => [activeTab.value?.tabId, activeTab.value?.fileMode, activeTab.value?.showChanges] as const,
   ([, , showChanges], [prevId, prevMode, prevShowChanges]) => {
+    cancelScrollRestore();
     if (!prevShowChanges)
       rememberScroll(store.tabs.find(t => t.tabId === prevId), prevMode, prevShowChanges);
     const tab = activeTab.value;
@@ -673,8 +701,17 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="desktop-page files-page" aria-label="项目文件">
-    <!-- Empty state when no active projects exist -->
-    <div v-if="!activeProjects.length" class="files-empty">
+    <div v-if="unavailableProject" class="files-empty">
+      <FolderOpen :size="36" class="empty-icon" />
+      <h2>项目不可用</h2>
+      <p class="muted">
+        链接中的项目不存在或已移除。请在项目管理中重新选择或恢复项目。
+      </p>
+      <Button variant="solid" @click="router.push('/projects')">
+        前往项目管理
+      </Button>
+    </div>
+    <div v-else-if="!activeProjects.length" class="files-empty">
       <FolderOpen :size="36" class="empty-icon" />
       <h2>尚未添加本地项目仓库</h2>
       <p class="muted">
@@ -687,7 +724,7 @@ onBeforeUnmount(() => {
 
     <div v-else class="files-body">
       <!-- Center Content Area (Tabs + Toolbar + Editor/Markdown/Diff) -->
-      <div class="editor-column">
+      <div class="editor-column" :class="{ idle: !activeTab && !fileTreeHidden }">
         <EditorTabBar
           :tabs="projectTabs"
           :active-tab-id="activeTab?.tabId ?? null"
@@ -723,10 +760,11 @@ onBeforeUnmount(() => {
               variant="ghost"
               size="sm"
               :aria-pressed="activeTab.showChanges"
+              aria-label="显示变更"
               title="切换 Git 差异视图"
               @click="toggleShowChanges"
             >
-              <GitCompareArrows :size="14" />显示变更
+              <GitCompareArrows :size="14" /><span class="change-label">显示变更</span>
             </Button>
 
             <Button
@@ -759,7 +797,7 @@ onBeforeUnmount(() => {
               v-if="fileTreeHidden"
               variant="ghost" uniform
               size="sm"
-              title="展开右侧文件树 (Ctrl/Cmd+B)"
+              title="展开文件树 (Ctrl/Cmd+B)"
               @click="fileTreeHidden = false"
             >
               <PanelRight :size="14" />
@@ -774,6 +812,7 @@ onBeforeUnmount(() => {
           :local-content="activeTab.draftContent"
           :disk-snapshot="activeConflict"
           :saving="saving"
+          @split-change="conflictSplit = $event"
           @adopt-disk="adoptDiskConflict"
           @overwrite-disk="saveActiveTab(true)"
           @dismiss="conflicts[activeTab.tabId] = null"
@@ -801,10 +840,10 @@ onBeforeUnmount(() => {
             <FolderOpen :size="32" class="empty-icon" />
             <h3>{{ currentProject?.name || '项目文件' }}</h3>
             <p class="muted">
-              从右侧文件树中选择文件即可查看、编辑或对比 Git 变更；按 <code>Ctrl/Cmd+B</code> 可随时折叠或展开文件树。
+              从文件树中选择文件即可查看、编辑或对比 Git 变更；按 <code>Ctrl/Cmd+B</code> 可随时折叠或展开文件树。
             </p>
             <Button v-if="fileTreeHidden" variant="outline" size="sm" @click="fileTreeHidden = false">
-              <PanelRight :size="14" />展开右侧文件树
+              <PanelRight :size="14" />展开文件树
             </Button>
           </div>
 
@@ -865,6 +904,7 @@ onBeforeUnmount(() => {
               :new-content="activeDiff.newContent"
               :filename="activeTab.path"
               disable-file-header
+              @split-change="diffSplit = $event"
             />
           </template>
 
@@ -916,7 +956,7 @@ onBeforeUnmount(() => {
               @save="saveActiveTab(false)"
               @line-revealed="activeTab.lineToReveal = null"
             />
-            <div v-else class="md-split-stage">
+            <div v-else :key="activeTab.tabId" class="md-split-stage">
               <div class="md-split-pane md-split-left">
                 <CodeFileEditor
                   ref="codeEditorRef"
@@ -928,7 +968,7 @@ onBeforeUnmount(() => {
                   @line-revealed="activeTab.lineToReveal = null"
                 />
               </div>
-              <div class="md-split-pane md-split-right scrollbar-on-hover">
+              <div ref="splitRenderedRef" class="md-split-pane md-split-right scrollbar-on-hover">
                 <MarkdownReadonlyView
                   :content="activeDraft"
                   variant="full"
@@ -1008,6 +1048,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .files-page {
+  container: files / inline-size;
+  height: calc(100dvh - var(--height-toolbar));
   min-width: 0;
   overflow: hidden;
 }
@@ -1019,6 +1061,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 .editor-column {
+  container: editor / inline-size;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -1047,6 +1091,9 @@ onBeforeUnmount(() => {
   font-size: var(--text-xs);
   color: var(--color-text-secondary);
 }
+.breadcrumbs > span {
+  overflow-wrap: anywhere;
+}
 .crumb-sep {
   color: var(--color-text-tertiary);
 }
@@ -1068,6 +1115,8 @@ onBeforeUnmount(() => {
 }
 .bar-controls {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
@@ -1076,7 +1125,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 0;
+  min-height: 240px;
   min-width: 0;
   overflow: hidden;
 }
@@ -1148,6 +1197,62 @@ onBeforeUnmount(() => {
 @keyframes ws-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Use the actual canvas width, including resizable navigation, rather than the window. */
+@container files (width < 680px) {
+  .files-body {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .editor-column {
+    min-height: 380px;
+  }
+  /* Stack review panels at their intrinsic height. Only the outer canvas scrolls. */
+  .editor-column:has(.blame-panel, .conflict-banner) {
+    flex: 1 0 auto;
+  }
+  .editor-column:has(.blame-panel, .conflict-banner) .editor-stage {
+    flex-basis: 300px;
+  }
+  .editor-column.idle {
+    display: none;
+  }
+  .files-body > .file-tree-pane {
+    width: 100% !important;
+    max-width: none;
+    height: clamp(260px, 36dvh, 320px);
+    border-left: 0;
+    border-top: var(--hairline) solid var(--color-border);
+  }
+  .editor-column.idle + .file-tree-pane {
+    height: 100%;
+  }
+  .files-body :deep(.tree-resize-handle) {
+    display: none;
+  }
+}
+@container editor (width < 520px) {
+  .editor-action-bar {
+    gap: 4px;
+    padding-inline: 8px;
+  }
+  .bar-controls {
+    gap: 2px;
+  }
+  .md-split-stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .md-split-left {
+    border-right: 0;
+    border-bottom: var(--hairline) solid var(--color-border);
+  }
+}
+@container editor (width < 425px) {
+  .change-label {
+    display: none;
   }
 }
 </style>

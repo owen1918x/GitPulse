@@ -3,6 +3,7 @@ import type { Row } from '@gitpulse/shared';
 import { ChevronDown, GitCommitHorizontal } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
+import { formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '../composables/useStatistics';
 
 defineEmits<{ inspect: [row: Row] }>();
@@ -100,7 +101,7 @@ function navigate(e: KeyboardEvent) {
               row.reason
             }}</span>
             <template v-else>
-              <span class="added" :title="String(row.add)">+{{ row.add }}</span><span class="removed" :title="String(row.del)">−{{ row.del }}</span>
+              <span class="added" :title="String(row.add)">{{ formatLineCount(row.add, '+') }}</span><span class="removed" :title="String(row.del)">{{ formatLineCount(row.del, '−') }}</span>
             </template>
           </button>
         </div>

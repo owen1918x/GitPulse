@@ -146,12 +146,23 @@ function selectPoint(date: string, end?: string) {
 
 <style scoped>
 .analysis > div {
+  container: trend / inline-size;
   min-width: 0;
 }
 .toolbar {
   flex-wrap: wrap;
 }
+.toolbar h2 {
+  flex-basis: max-content;
+  white-space: nowrap;
+}
+@container trend (width < 450px) {
+  .analysis .toolbar h2 {
+    flex-basis: 100%;
+  }
+}
 .analysis .toolbar label {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

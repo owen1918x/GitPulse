@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown, ChevronUp } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import { revision, useApp } from '@/client';
 import { Button, Input, SelectField } from '@/components/ui';
+import { formatLineCount } from '@/utils/formatCount';
 import { statisticsCache } from '@/views/dashboard/composables/statisticsCache';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 
@@ -57,7 +58,7 @@ const heat = computed(() => {
     return {
       d,
       n,
-      description: n === undefined ? '数据未知' : details ? `有效提交 ${details.count.toLocaleString()} 次 · +${details.add.toLocaleString()} / −${details.del.toLocaleString()} 行 · ${details.active} 个项目` : n.toLocaleString() + (byCount ? ' 次提交' : ' 行变更'),
+      description: n === undefined ? '数据未知' : details ? `有效提交 ${details.count.toLocaleString()} 次 · ${formatLineCount(details.add, '+')} / ${formatLineCount(details.del, '−')} 行 · ${details.active} 个项目` : n.toLocaleString() + (byCount ? ' 次提交' : ' 行变更'),
       level: (recent.value ? d < firstDay.value || d > filter.to : !d.startsWith(`${year.value}`))
         ? -1
         : n

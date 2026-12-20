@@ -196,4 +196,14 @@ function lineLabel(range: BlameRange): string {
   font-size: 11px;
   color: var(--color-text-tertiary);
 }
+@container editor (width < 520px) {
+  .blame-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .blame-summary {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
 </style>

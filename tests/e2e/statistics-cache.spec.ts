@@ -58,6 +58,8 @@ test('工作台与分析页共用短期统计，比较时刻和工作区变更�
   });
   await page.goto('/');
   await expect(page.locator('.entry time')).toHaveText('08:12');
+  await expect(page.locator('.home .line .removed')).toHaveText('0');
+  await expect(page.locator('.home .line .added')).toHaveText('+1');
   await expect(page.locator('.summary .week button')).toHaveCount(7);
   const first = await page.locator('.home .entry').elementHandle();
   for (let i = 1; i <= 2; i++) {

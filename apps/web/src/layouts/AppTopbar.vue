@@ -116,7 +116,7 @@ function cycleTheme() {
       >
         <Button
           variant="ghost" uniform
-          class="detail-btn"
+          :class="{ 'detail-btn': !isFilesRoute }"
           :aria-label="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
           :aria-pressed="rightPaneOpen"
           @click="toggleRightPane"

@@ -22,6 +22,8 @@ export interface ProjectFileTab {
   /** Document offset of the first line visible in the Live-Markdown preview. */
   previewAnchor: number
   sourceScrollTop: number
+  splitSourceTop: number
+  splitRenderedTop: number
   lineToReveal: number | null
 }
 
@@ -136,6 +138,8 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       showChanges: opts.showChanges ?? false,
       previewAnchor: 0,
       sourceScrollTop: 0,
+      splitSourceTop: 0,
+      splitRenderedTop: 0,
       lineToReveal: opts.line ?? null,
     };
 

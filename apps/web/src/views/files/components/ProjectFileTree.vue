@@ -34,7 +34,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { fetchDirectoryTree, revealInFolder, searchFiles } from '@/api/projectFiles';
 import { useResolvedDark } from '@/components/editor/pierreWorker';
 import { Button, Input, SelectField } from '@/components/ui';
-import { desktop } from '@/layouts/desktop';
+import { density, desktop } from '@/layouts/desktop';
 import { notify } from '@/services/notify';
 import { ancestorDirs } from '@/stores/projectFiles';
 import { basename, dirname } from '@/utils/projectPath';
@@ -302,8 +302,8 @@ function mountTree(preserveExpanded?: readonly string[]) {
     initialSelectedPaths: props.activePath ? [props.activePath] : [],
     flattenEmptyDirectories: true,
     stickyFolders: true,
-    itemHeight: 28,
-    density: 'compact',
+    itemHeight: density.value === 'compact' ? 28 : 32,
+    density: density.value === 'compact' ? 0.88 : 1,
     search: false,
     gitStatus: buildGitStatusEntries(),
     unsafeCSS: buildTreeUnsafeCss(isDark.value),
@@ -652,7 +652,7 @@ watch(() => props.hideGeneratedFiles, () => {
     mountTree();
 });
 
-watch(isDark, () => {
+watch([isDark, density], () => {
   if (loadedListings.has(''))
     mountTree();
 });
@@ -1009,6 +1009,7 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 .search-input {
+  flex: 1;
   padding-left: 26px !important;
   padding-right: 52px !important;
   min-height: 28px !important;
@@ -1059,7 +1060,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  max-height: 40%;
+  max-height: max(72px, 40%);
   border-bottom: var(--hairline) solid var(--color-border-subtle);
   padding-bottom: 4px;
 }

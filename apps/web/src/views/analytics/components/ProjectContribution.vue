@@ -4,7 +4,7 @@ import { computed, ref } from 'vue';
 import { useApp } from '@/client';
 import Chart from '@/components/charts/Chart.vue';
 import { Button } from '@/components/ui';
-import { formatCount as fmt } from '@/utils/formatCount';
+import { formatCount as fmt, formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 
 const { distribution, metrics, stats, selectProject, known, projects, isFetching } = useStatistics();
@@ -95,8 +95,8 @@ function select(id: string) {
     </template>
   </div>
   <div class="change">
-    <span>新增 {{ known ? `+${fmt(metrics.add)}` : '—' }}</span>
-    <span>删除 {{ known ? `−${fmt(metrics.del)}` : '—' }}</span>
+    <span>新增 {{ known ? formatLineCount(metrics.add, '+') : '—' }}</span>
+    <span>删除 {{ known ? formatLineCount(metrics.del, '−') : '—' }}</span>
   </div>
   <hr>
   <h2>数据来源</h2>

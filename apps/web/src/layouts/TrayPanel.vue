@@ -16,6 +16,7 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { empty, revision, useApp } from '@/client';
 import { Button } from '@/components/ui';
+import { formatLineCount } from '@/utils/formatCount';
 import { closePanel, desktop, desktopInfo, openQuick } from './desktop';
 
 import { useSyncStatus } from './useSyncStatus';
@@ -107,7 +108,7 @@ async function go(name: 'reports' | 'main' | 'daily') {
       </div>
       <template v-if="!unavailable">
         <div class="toolbar numbers">
-          <strong>{{ stats.metrics.count }}</strong>次提交<span class="number-projects">{{ projects.length }} 个项目</span><span class="grow" /><b>+{{ stats.metrics.add.toLocaleString() }}</b><b>−{{ stats.metrics.del.toLocaleString() }}</b>
+          <strong>{{ stats.metrics.count }}</strong>次提交<span class="number-projects">{{ projects.length }} 个项目</span><span class="grow" /><b>{{ formatLineCount(stats.metrics.add, '+') }}</b><b>{{ formatLineCount(stats.metrics.del, '−') }}</b>
         </div>
         <div class="distribution">
           <i

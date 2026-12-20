@@ -106,4 +106,13 @@ test('窄屏下弹窗贴底呈现为 Sheet', async ({ page }) => {
     const box = await dialog.boundingBox();
     return box && [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)];
   }).toEqual([0, 600, 800]);
+  await page.setViewportSize({ width: 390, height: 650 });
+  const nav = dialog.getByRole('group', { name: '设置分组' });
+  await expect.poll(() => nav.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  for (const name of ['统计规则', '数据管理', '隐私与权限', '基础设置']) {
+    const tab = nav.getByRole('button', { name });
+    await expect(tab).toBeInViewport({ ratio: 1 });
+    await tab.click();
+    await expect(dialog.getByRole('heading', { name, level: 1 })).toBeVisible();
+  }
 });

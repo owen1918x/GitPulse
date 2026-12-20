@@ -21,6 +21,7 @@ import {
 import { createMarkdownEditorTheme, markdownHighlightStyle } from './theme';
 
 export interface LiveMarkdownOptions {
+  source?: boolean
   preset: 'full' | 'compact'
   readOnly?: boolean
   placeholderText?: string
@@ -35,6 +36,7 @@ export interface LiveMarkdownOptions {
   onMentionTrigger?: (query: string | null, coords: { left: number, bottom: number } | null) => void
 }
 
+export const presentation = new Compartment();
 export const readOnlyCompartment = new Compartment();
 
 export function readOnlyExtension(readOnly: boolean): Extension {
@@ -50,6 +52,22 @@ function isInsideFencedCode(state: EditorState, pos: number): boolean {
       return false;
     node = node.parent;
   }
+}
+
+export function markdownPresentation(options: LiveMarkdownOptions): Extension {
+  if (options.source)
+    return EditorView.theme({ '&.cm-editor .cm-scroller': { fontFamily: 'var(--font-mono)', fontSize: '13px' } });
+
+  const live: Extension[] = [
+    createLiveMarkdownDecorations({ resolveImageSrc: options.resolveImageSrc }),
+    createLinkAndPasteExtension(options.openFileLink),
+  ];
+  if (options.preset === 'full') {
+    live.push(frontmatterField, createMathExtension());
+    if (options.registerMermaidHost)
+      live.push(createMermaidExtension(options.registerMermaidHost));
+  }
+  return live;
 }
 
 export function createLiveMarkdownExtensions(options: LiveMarkdownOptions): Extension[] {
@@ -170,15 +188,9 @@ export function createLiveMarkdownExtensions(options: LiveMarkdownOptions): Exte
     }),
     markdownHighlightStyle,
     createMarkdownEditorTheme(options.preset),
-    createLiveMarkdownDecorations({ resolveImageSrc: options.resolveImageSrc }),
-    createLinkAndPasteExtension(options.openFileLink),
   ];
 
-  if (options.preset === 'full') {
-    exts.push(frontmatterField, createMathExtension());
-    if (options.registerMermaidHost)
-      exts.push(createMermaidExtension(options.registerMermaidHost));
-  }
+  exts.push(presentation.of(markdownPresentation(options)));
 
   if (options.maxLength) {
     const limit = options.maxLength;

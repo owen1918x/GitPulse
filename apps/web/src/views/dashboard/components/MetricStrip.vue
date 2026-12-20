@@ -3,7 +3,7 @@ import type { Metrics } from '@gitpulse/shared';
 
 import { computed } from 'vue';
 import { useApp } from '@/client';
-import { formatCount as fmt } from '@/utils/formatCount';
+import { formatCount as fmt, formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import { peopleLabel } from './useFilterOptions';
 
@@ -69,7 +69,7 @@ function change(k: keyof Metrics | 'total') {
       @click="showDetail({ title: `${label}明细`, sort: k === 'count' || k === 'active' ? undefined : k, active: k === 'active' })"
     >
       <span>{{ label }}</span><b>{{
-        known ? prefix + fmt(value(metrics, k)) : '—'
+        known ? formatLineCount(value(metrics, k), prefix) : '—'
       }}</b><small>{{ selected === '今日' && !compare ? '较昨日' : compare ? '较对比区间' : '较上期' }}
         <span>{{ change(k) }}</span></small>
     </button>

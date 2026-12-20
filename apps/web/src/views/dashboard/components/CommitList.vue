@@ -14,6 +14,7 @@ import {
   Input,
   SelectField,
 } from '@/components/ui';
+import { formatLineCount } from '@/utils/formatCount';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import CompactActivity from './CompactActivity.vue';
 
@@ -234,7 +235,7 @@ async function keep(hash: string) {
             <strong class="ellipsis">{{ name(item.group.pid) }}</strong>
             <small>{{ item.group.rows.length }} 次提交 · {{ span(item.group) }}</small>
             <span class="grow" />
-            <span class="link">+{{ item.group.add.toLocaleString() }}</span><span class="danger">−{{ item.group.del.toLocaleString() }}</span>
+            <span class="link">{{ formatLineCount(item.group.add, '+') }}</span><span class="danger">{{ formatLineCount(item.group.del, '−') }}</span>
           </div>
           <button v-else-if="item.kind === 'more'" type="button" class="more" @click="unfold(item.group.pid, $event)">
             <ChevronDown :size="14" />展开 {{ name(item.group.pid) }} 其余 {{ item.hidden }} 条
@@ -256,7 +257,7 @@ async function keep(hash: string) {
               item.row.person
             }}</small><code class="hash">{{ item.row.hash.slice(0, 7) }}</code>
             <small v-if="item.row.reason" class="reason ellipsis">{{ item.row.reason }}</small><template v-else>
-              <span class="link">+{{ item.row.add }}</span><span class="danger">−{{ item.row.del }}</span>
+              <span class="link">{{ formatLineCount(item.row.add, '+') }}</span><span class="danger">{{ formatLineCount(item.row.del, '−') }}</span>
             </template>
             <ChevronRight />
           </button>
@@ -312,8 +313,8 @@ async function keep(hash: string) {
           <code>{{ f.path }}</code>
           <small v-if="f.binary">二进制</small>
           <template v-else>
-            <span class="added">+{{ f.add }}</span>
-            <span class="danger">−{{ f.del }}</span>
+            <span class="added">{{ formatLineCount(f.add, '+') }}</span>
+            <span class="danger">{{ formatLineCount(f.del, '−') }}</span>
           </template>
         </div>
         <div v-if="source" class="commit-diff-box" tabindex="0">
