@@ -1,11 +1,12 @@
 # GitPulse 开发与验收计划
 
-## 当前优先级（2026-12-20）
+## 当前优先级（2026-12-21）
 
-1. P0 先完成 [Q142–Q153 收尾](client-review-q142.md)，修复项目文件滚动、窄屏导航和密度联动，补充对应验收证据。
+1. P0 已完成 [Q142–Q153 收尾](client-review-q142.md)，修复项目文件滚动、窄屏导航和密度联动，补充对应验收证据。
 2. P1 已完成 Windows 开发客户端[逐页实操](client-review-q142.md#逐页清单)，修复失效项目链接、报告编辑模式切换和记录快捷键冲突。第二轮已完成[多尺寸布局走查](client-review-q142.md#第二轮布局与交互审查)，剩余验收边界见对应记录。
-3. 全量回归本轮暂缓，恢复后按 [AGENTS.md](../AGENTS.md) 执行。历史测试数量只对应当时版本。
-4. P2 按 Q153 暂缓，保持 [ADR 0008](adr/0008-scoped-workspace-file-editing.md) 的文件写入边界。
+3. [Q154–Q160 产品方向](requirements.md#第十九轮已确认的需求)、[Q161–Q166 事项与接续](work-continuity.md)、[Q167–Q175 生命周期与报告衔接](work-continuity-next.md)、[Q176–Q184 智能整理](work-item-intelligence.md)及 [Q185–Q193 工作台](workday-review.md)已确认。[第一批开发收尾](workday-closeout.md)，W1–W6 完成。停止第 23 轮及后续优化，进入 W7 连续人工试用。
+4. 全量回归本轮暂缓，恢复后按 [AGENTS.md](../AGENTS.md) 执行。历史测试数量只对应当时版本。
+5. P2 按 Q153 暂缓，保持 [ADR 0008](adr/0008-scoped-workspace-file-editing.md) 的文件写入边界。
 
 
 Q73–Q75 已确认依次交付以下五个阶段。完整范围以[需求文档](requirements.md)和[技术架构](architecture.md)为准。各阶段执行自测、单元和集成测试、类型检查、ESLint、构建及浏览器验证，更新文档。验收包括明细与原始 Git 数据一致、AI 输出可追溯、工作区与本地分支不变、深浅色和加载、空白、异常状态。

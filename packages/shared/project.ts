@@ -18,6 +18,7 @@ export const projectSchema = z.object({
   deep: z.boolean().default(false),
   group: z.string().default(''),
   tags: z.string().default(''),
+  issueSpace: z.string().trim().max(80).optional(),
   color: z.string().default('#0a9a79'),
   description: z.string().default(''),
   ignore: z.string().default(''),

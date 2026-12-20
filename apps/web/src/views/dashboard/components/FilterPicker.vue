@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 
 import { Button, Checkbox, Input, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
 
-const props = defineProps<{ label: string, options: Option[], direct?: boolean }>();
+const props = defineProps<{ label: string, options: Option[], direct?: boolean, fallbackLabel?: string }>();
 const model = defineModel<string[]>({ required: true });
 const opened = ref(false);
 const pending = ref<string[]>([]);
@@ -60,7 +60,7 @@ const caption = computed(() => {
     return `已选 ${model.value.length} 项`;
   if (props.label === '人员' && model.value[0].startsWith('scope:team:'))
     return `团队 · ${model.value[0].slice(11)}`;
-  return props.options.find(item => item.value === model.value[0])?.label ?? `请检查${props.label}`;
+  return props.options.find(item => item.value === model.value[0])?.label ?? props.fallbackLabel ?? `请检查${props.label}`;
 });
 function toggle(value: string) {
   selected.value = selected.value.includes(value)

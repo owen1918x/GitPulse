@@ -1,44 +1,45 @@
 import type { Store } from '@gitpulse/database';
 import type { Filter, Metrics, Report, Stats } from '@gitpulse/shared';
+import type { WorkReader } from './workday';
 import { createHash, randomUUID } from 'node:crypto';
-import { includeWorkNotes } from '@gitpulse/shared';
+import { personalDay, reportScope as scope, workCommitKey } from '@gitpulse/shared';
+import { selectNotes } from './notes';
+import { progressHeading, progressLines, ProgressWriter, reportProgress } from './progress';
 
-export type Snapshot = Report & { details?: (string | number)[][], projectStats?: [string, Metrics][] };
-export function scope(f: Filter) {
-  return JSON.stringify([[...f.ids].sort(), [...f.people].sort(), f.team, f.group, f.tag, f.includeNotes]);
-}
-export function selectNotes(store: Store, f: Filter) {
-  if (!includeWorkNotes(f, store.config, !store.projects.some(p => p.enabled)))
-    return [];
-  const projects = store.projects.filter(
-    p =>
-      p.enabled
-      && (!f.group || f.group === p.group)
-      && (!f.tag || p.tags.split(/[,，\s]+/).includes(f.tag))
-      && (!f.ids.length || f.ids.includes(p.link || p.id)),
-  );
-  return store.notes.filter(
-    n =>
-      n.date >= f.from
-      && n.date <= f.to
-      && (n.pid ? projects.some(p => p.id === n.pid) : !(f.ids.length || f.tag || f.group)),
-  );
-}
+export { selectNotes };
+
+export type Snapshot = Report & {
+  details?: (string | number)[][]
+  projectStats?: [string, Metrics][]
+  dailyBase?: { commits: string[], notes: string[], header: string, mixedCommits?: string[] }
+};
+export { scope };
 function metrics(m: Metrics) {
   return `有效提交 ${m.count} 次 · 变更 ${m.add + m.del} 行（新增 ${m.add}，删除 ${m.del}，净增 ${m.add - m.del}）· ${m.files} 个文件`;
 }
-function dailyContents(r: Report) {
-  const body = r.body
-    .replace(/^# .*\n/, '')
-    .replace(/^> .*$/gm, '')
-    .replace(/^## 代码统计$(?:\n(?!## ).*)*/gm, '');
+function stripDailyHeader(body: string, header: string) {
+  const generated = new Set(header.split('\n').filter(Boolean));
+  const lines = body.split('\n');
+  const start = lines.findIndex(line => line.startsWith('## ') && line !== '## 代码统计');
+  return lines.filter((line, i) => (start >= 0 && i >= start) || !generated.delete(line)).join('\n');
+}
+function dailyContents(r: Snapshot) {
+  const header = r.dailyBase?.header;
+  // In edited drafts remove only known generated lines before the first content section.
+  // In particular a Markdown quote may be a user's own risk assessment.
+  const body = header
+    ? stripDailyHeader(r.body, header)
+    : r.body
+        .replace(/^# .*\n/, '')
+        .replace(/^> .*$/gm, '')
+        .replace(/^## 代码统计$(?:\n(?!## ).*)*/gm, '');
   return [body.trim(), r.manual].filter(Boolean).join('\n\n');
 }
-export function fingerprint(store: Store, filter: Filter, data: Stats, date: string) {
+export function fingerprint(store: Store, filter: Filter, data: Stats, date: string, noteIds?: Set<string>) {
   const c = store.config;
   const entries = data.rows.filter(r => r.date === date && !r.reason).map(r => [r.pid, r.hash, r.person, r.team, r.source, r.add, r.del, r.subject]);
   const projects = store.projects.filter(p => p.enabled).map(p => [p.id, p.link, p.name, p.group, p.tags, p.selected, p.ignore]);
-  const notes = selectNotes(store, { ...filter, from: date, to: date });
+  const notes = selectNotes(store, { ...filter, from: date, to: date }).filter(n => !noteIds || noteIds.has(n.id));
   return createHash('sha256').update(JSON.stringify([scope(filter), c.zone, c.smart, c.merges, c.bots, c.keep, c.ignore, c.aliases, c.groupBy, c.following, c.ignored, c.collections, c.rules, c.overrides, c.includeBots, c.meId, c.me, projects, entries, notes])).digest('hex');
 }
 export function confirmedDays(store: Store, filter: Filter, kind: string, data: Stats) {
@@ -69,6 +70,7 @@ export function createReport(
   kind: string,
   mode: string,
   aiText = '',
+  reader?: WorkReader,
 ): Snapshot {
   const { from, to } = filter;
   const config = store.config;
@@ -79,8 +81,7 @@ export function createReport(
   const series = createHash('sha256')
     .update(JSON.stringify([kind, from, to, scope(filter)]))
     .digest('hex');
-  const version
-    = 1 + Math.max(0, ...store.reports.filter(r => r.series === series).map(r => r.version));
+  const version = 1 + store.latestReportVersion(series);
   const title = `工作${kind === '自定义' ? '报告' : kind} · ${from}${to === from ? '' : ` 至 ${to}`}`;
   const parts = [`# ${title}`];
   const used = new Set<string>();
@@ -89,7 +90,12 @@ export function createReport(
     name(pid),
     m,
   ]);
-  if (stats.status === '不可用') {
+  const noCodeProjects = !projects.some(p => p.enabled);
+  const notesOnlyNotice = mode === '事项' && noCodeProjects && stats.status === '不可用';
+  if (notesOnlyNotice) {
+    parts.push('> 未启用代码项目，代码统计不可用，提交数量未知。');
+  }
+  else if (stats.status === '不可用') {
     parts.push('> 统计数据不可用，提交数量未知。');
   }
   else {
@@ -100,8 +106,9 @@ export function createReport(
     if (detail.length)
       parts.push(detail.join('\n'));
   }
-  if (stats.status !== '完整')
+  if (stats.status !== '完整' && !notesOnlyNotice)
     parts.push(`> 数据状态：${stats.status}。请查看本地完整性提示。`);
+  const header = parts.join('\n\n');
   if (mode !== '数据' && ['周报', '月报'].includes(kind)) {
     for (const [d, r] of [...confirmedDays(store, filter, kind, stats)].sort(([a], [b]) =>
       a.localeCompare(b),
@@ -114,7 +121,34 @@ export function createReport(
       used.add(d);
     }
   }
-  if (mode === 'AI' && aiText) {
+  const progress = new ProgressWriter();
+  if (mode === '事项') {
+    if (kind !== '日报' || !personalDay(filter, config, noCodeProjects))
+      throw new Error('按事项仅适用于个人日报');
+    const work = reportProgress(store, stats, filter, reader);
+    const origins = new Set(work.flatMap(i => i.ordered.map(f => f.pid)));
+    const [singleProject] = origins.size === 1 ? origins : [];
+    let inSingles = false;
+    for (const { item, ordered, summary, mixedHeading } of work) {
+      const first = ordered[0];
+      const lines = summary ? [{ pid: first.pid, text: summary }] : progressLines(ordered, item.named ? item.title : '', mixedHeading);
+      const compact = !!summary || (!item.named && lines.length === 1 && first.text.includes(item.title));
+      if (mixedHeading)
+        progress.heading(`${mixedHeading} · ${name(first.pid)}`);
+      else if (!compact)
+        progress.heading(progressHeading(item, ordered));
+      else if (!inSingles)
+        progress.heading(singleProject ? `工作进展 · ${name(singleProject)}` : '工作进展');
+      inSingles = compact;
+      for (const line of lines) {
+        const origin = line.pid && !mixedHeading && !(compact && singleProject) ? `${name(line.pid)} · ` : '';
+        progress.bullet(origin, line);
+      }
+    }
+    if (progress.text)
+      parts.push(progress.text);
+  }
+  else if (mode === 'AI' && aiText) {
     parts.push('## 工作总结', aiText);
   }
   else if (mode !== '数据') {
@@ -134,15 +168,17 @@ export function createReport(
     .filter(n => !used.has(n.date))
     .reverse();
   if (mode !== '数据' && notes.length) {
-    parts.push(
-      '## 工作记录',
-      notes
-        .map(
-          n =>
-            `- ${from !== to ? `${n.date} ` : ''}${n.time} · ${n.pid ? `${name(n.pid)} · ` : ''}${n.category} · ${n.text.replace(/\r?\n/g, '\n  ')}`,
-        )
-        .join('\n'),
-    );
+    if (mode !== '事项') {
+      parts.push(
+        '## 工作记录',
+        notes
+          .map(
+            n =>
+              `- ${from !== to ? `${n.date} ` : ''}${n.time} · ${n.pid ? `${name(n.pid)} · ` : ''}${n.category} · ${n.text.replace(/\r?\n/g, '\n  ')}`,
+          )
+          .join('\n'),
+      );
+    }
     refs.push(...notes.map(n => `工作记录 ${n.date} ${n.time} ${n.id}`));
   }
   const { zone, smart, merges, bots, keep, ignore, aliases, groupBy } = config;
@@ -161,6 +197,7 @@ export function createReport(
     ignored: config.ignored,
     following: config.following,
     collections: config.collections,
+    noteProjects: mode === '数据' ? [] : notes.map(({ id, pid }) => ({ id, pid })),
     projects: projects
       .filter(p => p.enabled && (!filter.ids.length || filter.ids.includes(p.link || p.id)))
       .map(({ id, name, selected, ignore, link }) => ({ id, name, selected, ignore, link })),
@@ -171,6 +208,7 @@ export function createReport(
     version,
     title,
     body: parts.join('\n\n'),
+    progressOmissions: progress.omissions.length ? progress.omissions : undefined,
     manual: '',
     time: Date.now(),
     state: '草稿',
@@ -181,6 +219,10 @@ export function createReport(
     warnings: stats.warnings,
     status: stats.status,
     rules,
+    dailyBase: kind === '日报' && (stats.status === '完整' || noCodeProjects) && (mode === '提交' || mode === '事项')
+      && personalDay(filter, config, noCodeProjects)
+      ? { commits: rows.map(workCommitKey), notes: notes.map(n => n.id), header, mixedCommits: progress.displayedCommits.length ? progress.displayedCommits : undefined }
+      : undefined,
     fingerprint: kind === '日报' ? fingerprint(store, filter, stats, from) : undefined,
     refs: [...refs, ...rows.map(r => `${name(r.pid)} ${r.hash}`)],
     kind,

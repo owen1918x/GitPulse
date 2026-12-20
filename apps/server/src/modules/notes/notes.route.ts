@@ -1,11 +1,13 @@
 import type { Store } from '@gitpulse/database';
 import type { Note } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { deleteNote, saveNote } from './notes.service';
+import { registerWork } from './work.route';
 
 const idSchema = z.object({ id: z.uuid() });
 export function registerNotes(app: FastifyInstance, store: Store) {
+  registerWork(app, store);
   app.post('/api/notes/save', (req) => {
     const n: Note = z
       .object({
@@ -17,12 +19,11 @@ export function registerNotes(app: FastifyInstance, store: Store) {
         text: z.string().trim().min(1).max(10000),
       })
       .parse(req.body);
-    n.id ||= randomUUID();
-    store.put('note', n.id, n);
-    return n;
+    return saveNote(store, n);
   });
   app.post('/api/notes/delete', (req) => {
-    store.remove('note', idSchema.parse(req.body).id);
+    const { id } = idSchema.parse(req.body);
+    deleteNote(store, id);
     return { ok: true };
   });
 }

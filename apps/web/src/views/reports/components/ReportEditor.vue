@@ -7,6 +7,8 @@ import MarkdownReadonlyView from '@/components/editor/MarkdownReadonlyView.vue';
 import { Button, SegmentedControl, SelectField } from '@/components/ui';
 import Disclosure from '@/components/ui/Disclosure.vue';
 import { useReports } from '../composables/useReports';
+import DailyUpdate from './DailyUpdate.vue';
+import ProgressCopy from './ProgressCopy.vue';
 import ReportCoverage from './ReportCoverage.vue';
 
 const { current, versions, busy, tab, copy, body, manual, compare, id, changed, edit }
@@ -125,10 +127,12 @@ function saveShortcut(event: KeyboardEvent) {
         <span>V{{ current.version }} · {{ current.state }}</span>
         <span>{{ current.filter.from }}{{ current.filter.to !== current.filter.from ? ` 至 ${current.filter.to}` : '' }}</span>
         <span class="grow" />
+        <ProgressCopy v-if="current.progressStart && section === '正文'" :report="current" :body="body" :manual="manual" :busy="busy" />
         <span v-if="changed" class="unsaved">未保存</span>
         <span v-else class="saved"><Check :size="14" />已保存到本地</span>
       </div>
       <ReportCoverage :current="current" />
+      <DailyUpdate v-if="current.kind === '日报'" :key="current.id" />
 
       <article v-show="section === '正文'" class="report-body-wrap">
         <div :class="{ 'split-surface': bodyView === 'split' }">

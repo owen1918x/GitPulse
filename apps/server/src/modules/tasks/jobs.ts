@@ -285,7 +285,7 @@ export class Jobs {
       signal.throwIfAborted();
       if (scheduled && !enabled())
         return;
-      const report = createReport(this.store, data, filter, kind, mode, text);
+      const report = createReport(this.store, data, filter, kind, mode, text, stats);
       if (plan)
         report.title = `${plan.name} · ${filter.from}`;
       this.store.transaction(() => {

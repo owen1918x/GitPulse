@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Week } from '../composables/useWeek';
+import { personalDay } from '@gitpulse/shared';
 import { Plus } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
 import { stripMarkdownToPlain } from '@/components/editor/codemirror/frontmatter';
 import { Button } from '@/components/ui';
@@ -10,7 +11,7 @@ import { useDiscovery } from '@/stores/discovery';
 import { awaitingReview, syncFailed } from '@/utils/pending';
 import { useStatistics } from '../composables/useStatistics';
 
-const props = defineProps<{ week: Week }>();
+const props = defineProps<{ week: Week, summarizeNotes: boolean }>();
 const { state, filter } = useApp();
 const { stats, isFetching, today, selected, name, selectDate } = useStatistics();
 const discovery = useDiscovery();
@@ -42,9 +43,31 @@ const slices = computed(() => {
     return { ...project, start, length };
   });
 });
+// An unconfigured identity must not claim anyone's commits. The user's own
+// quick notes remain readable independently of Git identity setup.
+const unassigned = computed(() => !state.config.meId && !state.config.me && !filter.team && !filter.people.length && filter.from === filter.to);
 const notes = computed(() =>
-  state.notes.filter(n => n.date === today.value).sort((a, b) => b.time.localeCompare(a.time)),
+  state.notes.filter((n) => {
+    if ((!unassigned.value && !personalDay(filter, state.config, !state.projects.some(p => p.enabled))) || filter.includeNotes === false || n.date !== filter.from)
+      return false;
+    if (!n.pid)
+      return !(filter.ids.length || filter.tag || filter.group);
+    const p = state.projects.find(p => p.id === n.pid);
+    return p?.enabled && (!filter.ids.length || filter.ids.includes(p.link || p.id)) && (!filter.group || p.group === filter.group) && (!filter.tag || p.tags.split(/[,，\s]+/).includes(filter.tag));
+  }).sort((a, b) => b.time.localeCompare(a.time)),
 );
+const showNotes = ref(false);
+watch(() => [props.summarizeNotes, filter.from, filter.to, filter.ids, filter.people, filter.team, filter.group, filter.tag, filter.includeNotes], () => {
+  showNotes.value = false;
+}, { deep: true });
+const categories = computed(() => {
+  const totals = new Map<string, number>();
+  for (const note of notes.value)
+    totals.set(note.category, (totals.get(note.category) ?? 0) + 1);
+  const sorted = [...totals].sort((a, b) => b[1] - a[1]);
+  const top = sorted.slice(0, 3).map(([name, count]) => `${name} ${count}`).join(' · ');
+  return sorted.length > 3 ? `${top} 等 ${sorted.length} 类` : top;
+});
 function short(date: string) {
   return date.slice(5).replace('-', '/');
 }
@@ -52,85 +75,95 @@ function short(date: string) {
 
 <template>
   <section class="summary">
-    <div class="toolbar">
-      <h2 class="grow">
-        本周提交
-      </h2>
-      <small>{{ short(week.days[0].date) }} – {{ short(week.days[6].date) }}</small>
-    </div>
-    <div class="total">
-      <b>{{ week.available ? week.total : '—' }}</b> 次
-      <small v-if="week.status === '部分完整'">部分完整</small>
-    </div>
-    <div v-if="week.available" class="week">
-      <button
-        v-for="day in week.days"
-        :key="day.date"
-        :class="{ today: day.date === today }"
-        :title="day.date > today ? day.date : week.status !== '完整' && !day.count
-          ? `${day.date} · 数据未知`
-          : `${day.date} · ${day.count} 次提交`"
-        :disabled="day.date > today"
-        @click="selectDate(day.date)"
-      >
-        {{ day.count || (day.date <= today && week.status !== '完整' ? '—' : '') }}<i :style="{ height: `${3 + (day.count / max) * 75}px` }" />{{
-          day.label
-        }}
-      </button>
-    </div>
-    <p v-else>
-      {{ week.loading ? '正在查询…' : '暂无可用的本周数据' }}
-    </p>
-    <hr>
-    <div class="toolbar">
-      <h2 class="grow">
-        项目分布
-      </h2>
-      <small>{{ selected }}</small>
-    </div>
-    <div v-if="projects.length" class="breakdown">
-      <svg v-if="projects.length <= 5" viewBox="0 0 100 100" aria-hidden="true">
-        <circle
-          v-for="p in slices"
-          :key="p.id"
-          cx="50"
-          cy="50"
-          r="43"
-          fill="none"
-          :stroke="p.color"
-          stroke-width="10"
-          transform="rotate(-90 50 50)"
-          pathLength="100"
-          :stroke-dasharray="`${p.length} ${100 - p.length}`"
-          :stroke-dashoffset="-p.start"
-        />
-        <text x="50" y="50" dominant-baseline="central" text-anchor="middle">{{ stats.metrics.count }}</text>
-      </svg>
-      <div v-else class="distribution">
-        <i v-for="p in projects" :key="p.id" :style="{ flex: p.count, background: p.color }" />
+    <template v-if="state.projects.some(p => p.enabled)">
+      <div class="toolbar">
+        <h2 class="grow">
+          本周提交
+        </h2>
+        <small>{{ short(week.days[0].date) }} – {{ short(week.days[6].date) }}</small>
       </div>
-      <div class="legend">
-        <button v-for="p in projects" :key="p.id" class="project" :title="p.label" @click="filter.ids = [p.id]">
-          <i :style="{ background: p.color }" /><span class="ellipsis grow">{{ p.label }}</span>{{ p.count }} 次
+      <div class="total">
+        <b>{{ week.available ? week.total : '—' }}</b> 次
+        <small v-if="week.status === '部分完整'">部分完整</small>
+      </div>
+      <div v-if="week.available" class="week">
+        <button
+          v-for="day in week.days"
+          :key="day.date"
+          :class="{ today: day.date === today }"
+          :title="day.date > today ? day.date : week.status !== '完整' && !day.count
+            ? `${day.date} · 数据未知`
+            : `${day.date} · ${day.count} 次提交`"
+          :disabled="day.date > today"
+          @click="selectDate(day.date)"
+        >
+          {{ day.count || (day.date <= today && week.status !== '完整' ? '—' : '') }}<i :style="{ height: `${3 + (day.count / max) * 75}px` }" />{{
+            day.label
+          }}
         </button>
       </div>
-    </div>
-    <p v-else-if="isFetching">
-      正在读取项目分布…
-    </p>
-    <p v-else>
-      {{ stats.status === '不可用' ? '当前范围无可用数据' : '当前范围暂无有效提交' }}
-    </p>
-    <hr>
+      <p v-else>
+        {{ week.loading ? '正在查询…' : '暂无可用的本周数据' }}
+      </p>
+      <hr>
+      <div class="toolbar">
+        <h2 class="grow">
+          项目分布
+        </h2>
+        <small>{{ selected }}</small>
+      </div>
+      <div v-if="projects.length" class="breakdown">
+        <svg v-if="projects.length <= 5" viewBox="0 0 100 100" aria-hidden="true">
+          <circle
+            v-for="p in slices"
+            :key="p.id"
+            cx="50"
+            cy="50"
+            r="43"
+            fill="none"
+            :stroke="p.color"
+            stroke-width="10"
+            transform="rotate(-90 50 50)"
+            pathLength="100"
+            :stroke-dasharray="`${p.length} ${100 - p.length}`"
+            :stroke-dashoffset="-p.start"
+          />
+          <text x="50" y="50" dominant-baseline="central" text-anchor="middle">{{ stats.metrics.count }}</text>
+        </svg>
+        <div v-else class="distribution">
+          <i v-for="p in projects" :key="p.id" :style="{ flex: p.count, background: p.color }" />
+        </div>
+        <div class="legend">
+          <button v-for="p in projects" :key="p.id" class="project" :title="p.label" @click="filter.ids = [p.id]">
+            <i :style="{ background: p.color }" /><span class="ellipsis grow">{{ p.label }}</span>{{ p.count }} 次
+          </button>
+        </div>
+      </div>
+      <p v-else-if="isFetching">
+        正在读取项目分布…
+      </p>
+      <p v-else>
+        {{ stats.status === '不可用' ? '当前范围无可用数据' : '当前范围暂无有效提交' }}
+      </p>
+      <hr>
+    </template>
     <div class="toolbar">
-      <h2><RouterLink to="/notes">{{ selected === '今日' ? '工作记录' : '今日工作记录' }}</RouterLink></h2>
+      <h2><RouterLink to="/notes">{{ unassigned ? '我的工作记录' : selected === '今日' ? '工作记录' : '当日工作记录' }}</RouterLink></h2>
       <small class="badge">{{ notes.length }}</small><span class="grow" /><Button variant="ghost" uniform aria-label="添加工作记录" @click="openQuick()">
         <Plus />
       </Button>
     </div>
-    <RouterLink v-for="note in notes" :key="note.id" class="note" to="/notes"><small>{{ note.time }}</small><span>{{ stripMarkdownToPlain(note.text) }}</span></RouterLink>
-    <p v-if="!notes.length">
-      今天还没有工作记录
+    <div v-if="summarizeNotes && notes.length" class="note-summary">
+      <span>{{ categories }}</span>
+      <Button variant="link" :aria-expanded="showNotes" @click="showNotes = !showNotes">
+        {{ showNotes ? '收起原文' : '查看记录原文' }}
+      </Button>
+    </div>
+    <template v-if="!summarizeNotes || showNotes">
+      <RouterLink v-for="note in notes" :key="note.id" class="note" :to="{ path: '/notes', query: { edit: note.id } }"><small>{{ note.time }}</small><span>{{ stripMarkdownToPlain(note.text) }}</span></RouterLink>
+    </template>
+    <p v-if="!notes.length && !summarizeNotes">
+      当前范围没有个人工作记录
     </p>
     <template v-if="pending.length">
       <hr><RouterLink v-for="item in pending" :key="item.to" :to="item.to" class="note toolbar">{{ item.label }}<span class="badge">{{ item.count }}</span></RouterLink>
@@ -247,6 +280,15 @@ hr {
   border-radius: 2px;
   width: 8px;
   height: 8px;
+}
+.note-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }
 .note,
 .note small {

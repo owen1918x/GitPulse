@@ -1,6 +1,7 @@
 import type { Store } from '@gitpulse/database';
 import type { Project } from '@gitpulse/shared';
 import { randomUUID } from 'node:crypto';
+import { forgetWorkSources } from '@gitpulse/database/work-items';
 import { resolveUpstream } from '@gitpulse/shared';
 import { z } from 'zod';
 
@@ -94,6 +95,7 @@ export function updateLifecycle(store: Store, op: z.infer<typeof lifecycleSchema
       store.remove('removed', p.id);
     }
     if (op.action === 'purge') {
+      forgetWorkSources(store, r => changed.has(r.pid));
       const config = store.config;
       for (const id of changed)
         delete config.overrides[id];

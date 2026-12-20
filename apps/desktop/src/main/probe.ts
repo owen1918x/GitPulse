@@ -24,11 +24,14 @@ export function setupProbe() {
   const profile = join(dir, 'test-profile');
   mkdirSync(profile, { recursive: true });
   app.setPath('userData', profile);
-  const record = (data: unknown) =>
-    writeFileSync(join(dir, 'desktop-test.json'), JSON.stringify(data));
+  const resultPath = join(dir, 'desktop-test.json');
+  // Shutdown can trigger another service failure. Preserve the original failed check.
+  const record = (data: unknown) => writeFileSync(resultPath, JSON.stringify(data));
   return {
-    fail: (error: unknown) =>
-      record({ error: error instanceof Error ? error.message : '启动失败' }),
+    fail: (error: unknown) => {
+      if (!existsSync(resultPath))
+        record({ error: error instanceof Error ? error.message : '启动失败' });
+    },
     async verify(
       base: string,
       gui: ReturnType<typeof createTray>,

@@ -4,13 +4,13 @@ import FilterPicker from './FilterPicker.vue';
 import { useFilterOptions } from './useFilterOptions';
 
 const { filter } = useApp();
-const { projectOptions, peopleOptions, issue } = useFilterOptions();
+const { projectOptions, peopleOptions, selfLabel, issue } = useFilterOptions();
 </script>
 
 <template>
   <div class="toolbar quick-filters">
     <small v-if="issue" class="ellipsis danger" :title="issue">{{ issue }}</small>
-    <FilterPicker v-model="filter.people" label="人员" :options="peopleOptions" direct />
+    <FilterPicker v-model="filter.people" label="人员" :fallback-label="selfLabel" :options="peopleOptions" direct />
     <FilterPicker v-model="filter.ids" label="项目" :options="projectOptions" direct />
   </div>
 </template>

@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { parseSavedConfig, redactWebhooks } from '@gitpulse/shared';
+import { hasDailyHeader, parseSavedConfig, redactWebhooks } from '@gitpulse/shared';
 import { backup, listBackups, restore } from './backups';
 import { migrate } from './migrations';
 import { recoverInterrupted } from './recovery';
@@ -91,10 +91,24 @@ export class Store {
   }
 
   // Avoid parsing all historical Excel detail rows into the UI state.
+  latestReportVersion(series: string) {
+    const row = this.db.prepare(`SELECT max(json_extract(value, '$.version')) AS version
+      FROM entries WHERE kind='report' AND json_extract(value, '$.series')=?`).get(series);
+    return Number(row?.version ?? 0);
+  }
+
   reportSummaries() {
-    return this.db.prepare('SELECT json_remove(value, \'$.details\', \'$.projectStats\') AS value FROM entries WHERE kind=\'report\' ORDER BY rowid DESC')
+    return this.db.prepare(`SELECT json_remove(value, '$.details', '$.projectStats', '$.dailyBase') AS value,
+      json_extract(value, '$.dailyBase.header') AS header FROM entries WHERE kind='report' ORDER BY rowid DESC`)
       .all()
-      .map(row => JSON.parse(String(row.value)) as Report)
+      .map((row) => {
+        const report = JSON.parse(String(row.value)) as Report;
+        const header = row.header;
+        report.progressStart = report.kind === '日报' && typeof header === 'string' && hasDailyHeader(report.body, header)
+          ? header.length
+          : undefined;
+        return report;
+      })
       .sort((a, b) => b.time - a.time);
   }
 
@@ -151,11 +165,12 @@ export class Store {
     });
   }
 
-  transaction(fn: () => void) {
+  transaction<T>(fn: () => T): T {
     this.db.exec('begin immediate');
     try {
-      fn();
+      const result = fn();
       this.db.exec('commit');
+      return result;
     }
     catch (e) {
       this.db.exec('rollback');

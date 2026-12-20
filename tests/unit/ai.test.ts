@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '@gitpulse/database';
 import { stats as readStats } from '@gitpulse/git-engine';
-import { fingerprint } from '@gitpulse/report-engine';
+import { createReport, fingerprint } from '@gitpulse/report-engine';
 import { projectSchema, zero } from '@gitpulse/shared';
 import { execa } from 'execa';
 import fastify from 'fastify';
@@ -397,6 +397,40 @@ it('decodes streamed responses without logging content', async () => {
   expect(await new Session(s, v).call(primary.id, 'test', cb)).toBe('你好');
   expect(cb).toHaveBeenCalledWith('你好');
   expect(JSON.stringify(s.logs)).not.toContain('你好');
+});
+
+it('润色必须核对生成时的记录归属，改绑和旧版缺少归属时拒绝发送', async () => {
+  const app = fastify();
+  const privateProject = { ...project, id: 'private', name: '未授权项目', ai: false };
+  s.put('project', privateProject.id, privateProject);
+  s.put('config', 'main', { ...s.config, me: 'Lin' });
+  const note = { id: randomUUID(), pid: privateProject.id, text: '内部评审', category: '评审', date: f.from, time: '10:00' };
+  s.put('note', note.id, note);
+  const make = () => createReport(s, { ...stats, rows: [] }, { ...f, people: ['Lin'] }, '日报', '事项');
+  let report = make();
+  registerPolish(app, s, v, () => report);
+  const request = (token?: string) => app.inject({
+    method: 'POST',
+    url: token ? '/api/reports/polish' : '/api/reports/polish/preview',
+    payload: { id: report.id, action: '精简内容', token },
+  });
+  try {
+    expect(report.body).toContain(note.text);
+    s.put('note', note.id, { ...note, pid: project.id });
+    expect((await request()).json().message).toContain('原项目无法核对');
+    report = make();
+    const preview = await request();
+    expect(preview.statusCode).toBe(200);
+    s.put('project', privateProject.id, { ...privateProject, ai: true });
+    s.put('note', note.id, note);
+    expect((await request(preview.json().token)).json().message).toContain('原项目无法核对');
+    report = { ...report, rules: JSON.stringify({ projects: [privateProject, project] }) };
+    expect((await request()).json().message).toContain('原项目无法核对');
+    expect(fetch).not.toHaveBeenCalled();
+  }
+  finally {
+    await app.close();
+  }
 });
 
 it('requires a single reviewed report, redacts secrets, and rejects revoked access', async () => {

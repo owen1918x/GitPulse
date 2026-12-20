@@ -1,4 +1,4 @@
-import type { Filter, Report } from '@gitpulse/shared';
+import type { DailyAppend, Filter, Report } from '@gitpulse/shared';
 import type { InjectionKey } from 'vue';
 import { day, defaultPeople, fullPeriod, templateFor } from '@gitpulse/shared';
 import { computed, inject, provide, ref, watch } from 'vue';
@@ -16,6 +16,7 @@ function createWorkspace() {
   const route = useRoute();
   const router = useRouter();
   const id = ref(state.reports[0]?.id || '');
+  const appendRequest = ref('');
   const status = ref('全部');
   const query = ref('');
   const busy = ref(false);
@@ -121,6 +122,7 @@ function createWorkspace() {
     return true;
   }
   function loadReport(r: Report) {
+    appendRequest.value = '';
     id.value = r.id;
     panel.value = '';
     tab.value = '预览';
@@ -132,6 +134,8 @@ function createWorkspace() {
   if (current.value)
     loadReport(current.value);
   watch([current, panel, () => state.reports[0]], ([selected, activePanel, first]) => {
+    if (activePanel)
+      appendRequest.value = '';
     if (!selected && !activePanel && first)
       loadReport(first);
   });
@@ -195,6 +199,8 @@ function createWorkspace() {
         query.value = '';
         status.value = '全部';
         detailsHidden.value = false;
+        if (route.query.append === '1' && report.kind === '日报' && !changed.value)
+          appendRequest.value = target;
       }
       if (route.path === '/reports' && route.query.report === target)
         await router.replace('/reports');
@@ -260,6 +266,18 @@ function createWorkspace() {
       notify('已保存到本地');
     });
   }
+  function appendDaily(input: DailyAppend) {
+    const base = input.id;
+    if (changed.value || id.value !== base)
+      return;
+    return run(async () => {
+      const next = await post<Report>('/reports/daily-append', input);
+      await refresh();
+      if (id.value === base && !changed.value)
+        loadReport(next);
+      notify('已补入进展并另存草稿，原版本已保留');
+    });
+  }
   function edit() {
     return run(async () => {
       const next = await post<Report>('/reports/edit', {
@@ -311,6 +329,8 @@ function createWorkspace() {
     align,
     create,
     edit,
+    appendDaily,
+    appendRequest,
     transition,
     sample,
     id,

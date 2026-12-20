@@ -62,6 +62,10 @@ export function useOptions(target: Ref<Pick<Filter, 'ids' | 'people' | 'team' | 
     const order = (o: Option) => Number(following.has(o.value.slice(3)));
     return [...result, ...[...items.values()].sort((a, b) => order(b) - order(a))];
   });
+  const selfLabel = computed(() => {
+    const { me, meId } = state.config;
+    return me && !meId && target.value.people[0] === me ? `我 · ${me}` : undefined;
+  });
   const issue = computed(() => filterIssue(target.value, state.config, state.projects, stats.value.people));
-  return { projectOptions, peopleOptions, groups, teams, tags, issue };
+  return { projectOptions, peopleOptions, selfLabel, groups, teams, tags, issue };
 }

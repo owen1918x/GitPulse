@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
 import { Button } from '@/components/ui';
+import { openQuick } from '@/layouts/desktop';
 
 const { state, save } = useApp();
 const router = useRouter();
@@ -60,22 +61,25 @@ async function finish() {
       </div>
     </div>
   </section>
-  <section v-else-if="!state.config.onboard" class="welcome">
+  <section v-else-if="!state.config.onboard && (!state.projects.length || (!state.config.me && !state.config.meId))" class="welcome">
     <Button variant="ghost" uniform class="close" title="结束引导" @click="finish">
       <X />
     </Button>
     <div class="copy">
-      <h2>{{ state.projects.length ? '继续设置你的工作空间' : '从第一个 Git 项目开始' }}</h2>
+      <h2>{{ state.projects.length ? '继续设置你的工作空间' : '从最近的工作开始' }}</h2>
       <p>
         {{
           state.projects.length
-            ? '设置个人身份与统计偏好，生成你的第一份工作日报。'
-            : '扫描本地目录，预览并勾选项目，自动汇总每天的代码变更。'
+            ? '确认本人身份后回顾最近工作。统计偏好、AI 和定时报告可以稍后设置。'
+            : '选择目录并勾选项目，或先记录一次排查、评审或沟通。'
         }}
       </p>
       <div class="toolbar">
         <router-link v-if="!state.projects.length" class="btn primary" to="/projects?scan=1"><FolderPlus />添加项目</router-link>
         <router-link v-else class="btn primary" to="/people">确认个人身份<ArrowRight /></router-link>
+        <Button variant="outline" @click="openQuick()">
+          先记一笔
+        </Button>
         <Button variant="link" @click="guide = !guide">
           {{ guide ? '收起' : '设置指南' }}<ArrowRight />
         </Button>
@@ -133,8 +137,9 @@ async function finish() {
 .copy .toolbar {
   grid-column: 2;
   grid-row: 1/3;
+  flex-wrap: wrap;
 }
-@media (max-width: 1050px) {
+@container (max-width: 760px) {
   .copy {
     display: flex;
     flex-direction: column;
