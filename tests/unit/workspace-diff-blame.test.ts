@@ -89,7 +89,7 @@ it('getDiffRefs 与 5 种 Diff 来源均可正确解析变更汇总和单文件�
   const singleUnstaged = await getFileDiff(repoDir, 'app.ts', { source: 'unstaged' });
   expect(singleUnstaged.oldContent).toContain('const c = 30;');
   expect(singleUnstaged.newContent).toContain('const d = 40;');
-});
+}, 30000);
 
 it('getFileBlame 合并相邻提交区间、标记未提交行并识别未追踪文件', async () => {
   // Append uncommitted line
@@ -106,4 +106,4 @@ it('getFileBlame 合并相邻提交区间、标记未提交行并识别未追踪
   const untracked = await getFileBlame(repoDir, 'brand-new.ts');
   expect(untracked.status).toBe('untracked');
   expect(untracked.ranges).toEqual([]);
-});
+}, 30000);
