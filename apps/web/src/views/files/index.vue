@@ -586,8 +586,12 @@ function restoreScroll(tab: ProjectFileTab) {
   requestAnimationFrame(step);
 }
 
-function rememberScroll(tab: ProjectFileTab | null | undefined, mode?: FileViewMode) {
-  if (!tab || tab.showChanges)
+function rememberScroll(
+  tab: ProjectFileTab | null | undefined,
+  mode?: FileViewMode,
+  wasShowingChanges = tab?.showChanges,
+) {
+  if (!tab || wasShowingChanges)
     return;
   if (showsPreview(tab, mode)) {
     const anchor = mdEditorRef.value?.topPosition();
@@ -605,7 +609,7 @@ watch(
   () => [activeTab.value?.tabId, activeTab.value?.fileMode, activeTab.value?.showChanges] as const,
   ([, , showChanges], [prevId, prevMode, prevShowChanges]) => {
     if (!prevShowChanges)
-      rememberScroll(store.tabs.find(t => t.tabId === prevId), prevMode);
+      rememberScroll(store.tabs.find(t => t.tabId === prevId), prevMode, prevShowChanges);
     const tab = activeTab.value;
     if (skipNextRestore) {
       skipNextRestore = false;

@@ -284,4 +284,19 @@ test('项目文件：右侧文件树浏览、搜索、Markdown 模式切换、�
   await expect(page.locator('.code-host')).toBeVisible();
   await page.getByRole('button', { name: '预览', exact: true }).click();
   await expect.poll(topLine).toBe(before);
+
+  // Entering and leaving Git Diff also preserves the latest preview scroll offset.
+  await previewScroller.dispatchEvent('wheel', { bubbles: true, deltaY: 1200 });
+  await previewScroller.evaluate(async (el) => {
+    el.scrollTop = 2400;
+    for (let i = 0; i < 4; i++)
+      await new Promise(requestAnimationFrame);
+  });
+  const beforeDiff = await topLine();
+  expect(beforeDiff).toMatch(/^Line \d+$/);
+  expect(beforeDiff).not.toBe(before);
+  await page.getByRole('button', { name: '显示变更' }).click();
+  await expect(page.locator('.diff-viewer-root')).toBeVisible();
+  await page.getByRole('button', { name: '显示变更' }).click();
+  await expect.poll(topLine).toBe(beforeDiff);
 });
