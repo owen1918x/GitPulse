@@ -191,7 +191,7 @@ async function go(name: 'reports' | 'main' | 'daily') {
   background: var(--blue);
 }
 .partial {
-  color: light-dark(#905314, #f9c572);
+  color: var(--color-text-warning);
 }
 .unavailable {
   display: flex;
@@ -215,9 +215,9 @@ strong {
 .today {
   margin: 0 3px 10px;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--color-border);
   background: var(--side);
-  border-radius: 9px;
+  border-radius: var(--radius-xl);
 }
 .today b {
   font-size: 13px;
@@ -228,7 +228,7 @@ strong {
   gap: 6px;
 }
 .number-projects {
-  border-left: 1px solid var(--line);
+  border-left: var(--hairline) solid var(--color-border);
   padding-left: 9px;
   margin-left: 3px;
 }
@@ -237,7 +237,7 @@ strong {
 }
 .numbers b {
   color: var(--green);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .numbers b:last-child {
   color: var(--red);
@@ -252,18 +252,19 @@ strong {
 }
 .tray-panel > button {
   width: 100%;
-  height: 38px;
+  height: 36px;
   flex-shrink: 0;
   justify-content: flex-start;
   padding: 0 11px;
   color: var(--ink);
   gap: 12px;
+  border-radius: var(--menu-item-radius);
 }
-.tray-panel > button:not(:disabled):hover {
-  background: var(--soft);
+.tray-panel > button > svg {
+  color: var(--app-color-icon-secondary);
 }
 .tray-panel > button:is(:focus-visible, :hover) > svg:first-child {
-  color: var(--blue);
+  color: var(--app-color-icon-primary);
 }
 .tray-panel > button small {
   color: var(--sub);
@@ -273,6 +274,6 @@ strong {
   margin: auto -12px 0;
   padding: 7px 12px;
   background: var(--side);
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
 }
 </style>

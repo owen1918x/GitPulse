@@ -37,7 +37,7 @@ const { draw } = useChart(host, (Chart, container) => {
     css: { '.g2-tooltip': { background: token('--raised'), color: token('--ink'), padding: '0', borderRadius: '7px', boxShadow: token('--floating-shadow') } },
     render: (_: unknown, options: { title: string, items: { name?: string, value?: unknown }[] }) => {
       const root = document.createElement('div');
-      root.style.cssText = 'padding:10px 12px;max-width:min(300px,90vw);max-height:45vh;overflow-y:auto;overflow-wrap:anywhere;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:7px';
+      root.style.cssText = 'padding:10px 12px;max-width:min(300px,90vw);max-height:45vh;overflow-y:auto;overflow-wrap:anywhere;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--raised);border:var(--hairline) solid var(--line);border-radius:7px';
       root.textContent = options.title;
       const seen = new Set<string>();
       for (const item of options.items) {
@@ -60,7 +60,7 @@ const { draw } = useChart(host, (Chart, container) => {
         if (entries.length === 2) {
           const net = entries.reduce((total, d) => total + d.value, 0);
           const line = document.createElement('div');
-          line.style.cssText = 'margin-top:6px;padding-top:5px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:15px';
+          line.style.cssText = 'margin-top:6px;padding-top:5px;border-top:var(--hairline) solid var(--line);display:flex;justify-content:space-between;gap:15px';
           line.textContent = '净增行数';
           const count = document.createElement('b');
           count.textContent = `${(net > 0 ? '+' : '') + net.toLocaleString()} 行`;
@@ -91,7 +91,7 @@ const { draw } = useChart(host, (Chart, container) => {
   const colors = [
     token('--data-color-series-1') || '#0285ff',
     token('--data-color-series-2') || '#924ff7',
-    token('--data-color-series-3') || '#00a240',
+    token('--data-color-series-3') || '#04b84c',
     token('--data-color-series-4') || '#ffc300',
     token('--data-color-series-5') || '#fb6a22',
     token('--blue-200') || '#66b5ff',

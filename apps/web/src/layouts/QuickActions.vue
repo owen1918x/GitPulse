@@ -224,7 +224,7 @@ function go(index: number) {
   gap: 12px;
   color: var(--sub);
   padding: 13px 20px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--color-border);
   flex-shrink: 0;
 }
 .search input,
@@ -282,14 +282,14 @@ button[role='option'] {
   border: none;
   justify-content: start;
   gap: 12px;
-  height: 38px;
+  height: 36px;
   background: transparent;
-  font-size: 14px;
-  border-radius: 6px;
+  font-size: var(--text-sm);
+  border-radius: var(--menu-item-radius);
 }
 button[aria-selected='true'] {
-  background: var(--accent);
-  color: var(--ink);
+  background: var(--color-background-secondary-ghost-hover);
+  color: var(--color-text-emphasis);
 }
 .glyph {
   width: 20px;
@@ -298,15 +298,15 @@ button[aria-selected='true'] {
   display: grid;
   place-items: center;
 
-  color: var(--sub);
+  color: var(--app-color-icon-secondary);
 }
 [aria-selected='true'] .glyph {
-  color: var(--blue);
+  color: var(--app-color-icon-primary);
 }
 .legend {
   background: var(--side);
   border: 0;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--color-border);
   font-size: 12px;
   gap: 7px;
 }
