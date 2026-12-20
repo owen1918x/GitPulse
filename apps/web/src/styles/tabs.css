@@ -42,6 +42,10 @@
   background: transparent;
 }
 
+:is(.tab-strip, .segment) > button:active {
+  background: transparent;
+}
+
 :is(.tab-strip, .segment)[data-selected]::before {
   content: '';
   position: absolute;

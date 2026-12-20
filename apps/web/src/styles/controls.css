@@ -96,8 +96,7 @@ button,
   transition:
     background-color var(--transition-duration-basic) var(--cubic-enter),
     color var(--transition-duration-basic) var(--cubic-enter),
-    border-color var(--transition-duration-basic) var(--cubic-enter),
-    transform 100ms var(--cubic-enter);
+    border-color var(--transition-duration-basic) var(--cubic-enter);
 }
 
 button svg,
@@ -112,16 +111,15 @@ button:not(:disabled, .icon, [data-slot='switch']):hover,
   border-color: var(--color-border-strong);
 }
 
+button:not(:disabled, .icon, .primary, [data-slot='switch'], [data-slot='select-trigger']):active,
+.btn:active {
+  background: var(--color-background-secondary-ghost-active);
+}
+
 button:disabled,
 .disabled {
   opacity: 0.48;
   cursor: not-allowed;
-}
-
-/* ChatGPT subtle press scale without vertical layout jump */
-button:not(:disabled, [data-slot='switch']):active {
-  transform: scale(0.985);
-  transition-duration: 80ms;
 }
 
 /* High-contrast monochrome primary button (Light #1a1c1f / Dark #dfdfdf) */
@@ -198,10 +196,6 @@ button.icon::before {
 button.icon:not(:disabled):hover::before {
   opacity: 1;
   scale: 1;
-}
-
-button.icon:not(:disabled):active {
-  transform: none;
 }
 
 button.icon:not(:disabled):active::before {

@@ -7,7 +7,7 @@ test('首次打开根路径显示工作台标题', async ({ page }) => {
 
 test('折叠详情后从时间线切回日历会显示月历', async ({ page }) => {
   await page.goto('/notes');
-  await page.getByTitle('切换详情面板').click();
+  await page.getByRole('button', { name: '切换详情面板' }).click();
   await expect(page.getByText('月度概览')).toBeHidden();
   await page.getByRole('button', { name: '时间线', exact: true }).click();
   await page.getByRole('button', { name: '日历', exact: true }).click();

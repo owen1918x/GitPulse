@@ -25,7 +25,7 @@ test('窄屏导航、减少动态效果和设置撤销', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 700, height: 780 });
   await page.goto('/tasks');
-  await page.getByTitle('展开导航栏').click();
+  await page.getByRole('button', { name: '展开导航栏' }).click();
   await page.getByRole('button', { name: '系统设置', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('系统设置');
   await expect(page.locator('.route-frame')).toHaveCSS('animation-name', 'none');
@@ -39,4 +39,15 @@ test('窄屏导航、减少动态效果和设置撤销', async ({ page }) => {
   await page.getByRole('button', { name: '撤销更改' }).click();
   await expect(limit).toHaveValue(prior);
   await expect(page.getByText('有未保存的更改')).toHaveCount(0);
+});
+
+test('图标按钮悬停显示文字提示与快捷键，不再叠加原生提示', async ({ page }) => {
+  await page.goto('/');
+  const toggle = page.getByRole('button', { name: '切换导航栏' });
+  await expect(toggle).not.toHaveAttribute('title');
+  await toggle.hover();
+  const tip = page.locator('[data-slot=tooltip-content]');
+  await expect(tip).toBeVisible();
+  await expect(tip).toContainText('切换导航栏');
+  await expect(tip.locator('kbd')).toHaveText(/(Ctrl|⌘) \\/);
 });

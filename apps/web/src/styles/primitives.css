@@ -57,7 +57,7 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-text) 50%, transparent);
 }
 
-/* ChatGPT Frosted-Glass Menus (16px outer / 6px gutter / 10px concentric items / 92% blur(8px)) */
+/* ChatGPT Frosted-Glass Menus (16px outer / 6px gutter / 10px concentric items / 90% blur(8px)) */
 [data-slot='select-content'],
 [data-slot='popover-content'],
 .codex-menu {
@@ -68,9 +68,15 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
   border-radius: var(--menu-radius);
   padding: var(--menu-gutter);
   box-shadow: var(--shadow-dropdown);
-  animation: dropdown-in 220ms var(--cubic-enter);
+  animation: dropdown-in 300ms var(--cubic-enter);
   font-size: var(--text-sm);
   z-index: 120;
+}
+
+/* Select closes instantly: while an exit animation runs it stays the top dismissable layer and swallows
+   the Escape a user presses right after picking an option. */
+:is([data-slot='popover-content'], .codex-menu)[data-state='closed'] {
+  animation: dropdown-out 200ms var(--cubic-exit) forwards;
 }
 
 [data-slot='popover-content'] {
@@ -93,17 +99,32 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
 [data-slot='select-item'],
 .codex-menu [role='menuitem'] {
   position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 5px 8px;
   font-size: var(--text-sm);
-  line-height: 19px;
+  line-height: 20px;
   border-radius: var(--menu-item-radius);
   cursor: var(--cursor-interaction);
   overflow-wrap: anywhere;
   outline: none;
-  transition: background-color var(--transition-duration-basic) var(--cubic-enter);
+}
+
+/* The highlight lives on ::before so it can "breathe" without moving the label. */
+:is([data-slot='select-item'], .codex-menu [role='menuitem'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--color-background-secondary-ghost-hover);
+  opacity: 0;
+  scale: 0.98;
+  transition:
+    opacity 150ms var(--cubic-enter),
+    scale 150ms var(--cubic-enter);
 }
 
 [data-slot='select-item'] {
@@ -117,8 +138,16 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
 
 [data-slot='select-item'][data-highlighted],
 .codex-menu [role='menuitem'][data-highlighted] {
-  background: var(--color-background-secondary-ghost-hover);
   color: var(--color-text-emphasis);
+}
+
+:is([data-slot='select-item'], .codex-menu [role='menuitem'])[data-highlighted]::before {
+  opacity: 1;
+  scale: 1;
+}
+
+:is([data-slot='select-item'], .codex-menu [role='menuitem']):active::before {
+  scale: 0.98;
 }
 
 .codex-menu [role='menuitem'][data-disabled] {
@@ -129,10 +158,10 @@ button[data-slot='select-trigger']:is(:focus-visible, [data-state='open']) {
 [data-slot='select-label'] {
   font-size: 11px;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.45px;
+  letter-spacing: 0.65px;
   text-transform: uppercase;
-  color: var(--color-text-tertiary);
-  padding: 6px 10px 4px;
+  color: var(--color-text-secondary);
+  padding: 6px 8px 4px;
 }
 
 /* ChatGPT 32x19px Blue-Track Switch */

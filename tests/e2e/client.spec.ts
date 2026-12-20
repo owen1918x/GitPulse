@@ -8,14 +8,16 @@ test('桌面布局记忆、紧凑模式和快捷窗口', async ({ page }) => {
   await page.reload();
   await expect.poll(() => page.locator('.split-detail').evaluate(el => el.clientWidth)).toBe(width);
   await detail.press('Home');
-  await page.getByTitle('切换详情面板').click();
+  await page.getByRole('button', { name: '切换详情面板' }).click();
   await expect(page.locator('.split-detail')).toHaveCount(0);
-  await page.getByTitle('切换详情面板').click();
+  await page.getByRole('button', { name: '切换详情面板' }).click();
   await page.getByRole('button', { name: '系统设置', exact: true }).click();
   await page.getByRole('combobox', { name: '信息密度' }).click();
   await page.getByRole('option', { name: '紧凑' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('Control+k');
   const commands = page.getByRole('combobox', { name: '搜索页面与操作' });
   await commands.fill('快速记录');

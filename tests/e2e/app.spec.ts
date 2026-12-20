@@ -8,8 +8,8 @@ test('首次访问及模块切换', async ({ page, request }) => {
   await page.screenshot({ path: 'test-results/home.png' });
   await page.getByText('设置指南').click();
   await expect(page.getByText('完成引导')).toBeVisible();
-  await page.locator('button[title^="切换主题"]').click();
-  await page.locator('button[title^="切换主题"]').click();
+  await page.getByRole('button', { name: '切换主题' }).click();
+  await page.getByRole('button', { name: '切换主题' }).click();
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.screenshot({ path: 'test-results/night.png' });
   for (const [path, name] of [

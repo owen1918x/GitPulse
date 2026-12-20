@@ -24,7 +24,7 @@ test('通知直接展开对应的异常计划，切换标签后仍可再次定�
   await page.goto('/tasks');
   for (const name of ['设计组', '开发组', '开发组']) {
     await page.getByRole('button', { name: /^执行记录/ }).click();
-    await page.getByTitle('通知', { exact: true }).click();
+    await page.getByRole('button', { name: '通知', exact: true }).click();
     await page.locator('.notifications a').filter({ hasText: name }).click();
     await expect(page.getByLabel('计划名称')).toHaveValue(name);
     await expect(page.locator('.plans .title[aria-expanded=true]')).toBeInViewport();
@@ -38,9 +38,9 @@ test('侧栏切换可完全收起并恢复自定义宽度，浅深色均无水�
   await expect(sidebar).toHaveCSS('width', '262px');
   for (const colorScheme of ['dark', 'light'] as const) {
     await page.emulateMedia({ colorScheme });
-    await page.getByTitle('切换导航栏').click();
+    await page.getByRole('button', { name: '切换导航栏' }).click();
     await expect(sidebar).toHaveCSS('width', '0px');
-    await page.getByTitle('展开导航栏').click();
+    await page.getByRole('button', { name: '展开导航栏' }).click();
     await expect(sidebar).toHaveCSS('width', '262px');
     expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }

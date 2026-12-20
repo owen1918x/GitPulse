@@ -17,11 +17,12 @@ import {
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useApp } from '@/client';
+import { TooltipHint } from '@/components/ui';
 import { useAiReadiness } from '@/services/aiReadiness';
 import { useDiscovery } from '@/stores/discovery';
 import { useLifecycle } from '@/views/projects/composables/useLifecycle';
 import { useProjects } from '@/views/projects/composables/useProjects';
-import { desktopInfo, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
+import { desktopInfo, modKey, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
 import { groups } from './navigation';
 import { useSyncStatus } from './useSyncStatus';
 
@@ -33,7 +34,7 @@ const emit = defineEmits<{
   resizing: [value: boolean]
 }>();
 
-const shortcut = navigator.platform.includes('Mac') ? '⌘ K' : 'Ctrl K';
+const shortcut = `${modKey} K`;
 const { state, post, notify } = useApp();
 const readiness = useAiReadiness();
 const discovery = useDiscovery();
@@ -111,15 +112,16 @@ onBeforeUnmount(() => {
         <span class="pulse-logo"><Activity /></span>
         <span class="brand-name">GitPulse</span>
       </RouterLink>
-      <button
-        type="button"
-        class="sidebar-collapse-btn"
-        title="切换导航栏"
-        aria-label="切换导航栏"
-        @click="$emit('toggle')"
-      >
-        <PanelLeft :size="16" />
-      </button>
+      <TooltipHint label="切换导航栏" :shortcut="`${modKey} \\`">
+        <button
+          type="button"
+          class="sidebar-collapse-btn"
+          aria-label="切换导航栏"
+          @click="$emit('toggle')"
+        >
+          <PanelLeft :size="16" />
+        </button>
+      </TooltipHint>
     </div>
 
     <button
@@ -253,15 +255,16 @@ onBeforeUnmount(() => {
           <small>{{ state.projects.length }} 个项目</small>
         </div>
       </RouterLink>
-      <button
-        type="button"
-        class="account-settings-btn"
-        title="系统设置"
-        aria-label="系统设置"
-        @click="openSettings"
-      >
-        <Settings :size="16" />
-      </button>
+      <TooltipHint label="系统设置" side="top">
+        <button
+          type="button"
+          class="account-settings-btn"
+          aria-label="系统设置"
+          @click="openSettings"
+        >
+          <Settings :size="16" />
+        </button>
+      </TooltipHint>
     </div>
   </aside>
 

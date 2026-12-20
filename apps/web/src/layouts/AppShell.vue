@@ -115,8 +115,8 @@ onKeyStroke(['b', 'B'], (e) => {
     }"
   >
     <div v-if="drawer" class="shield scrim" @click="drawer = false" />
-    <div class="shell-row" data-app-shell-workspace-row>
-      <TooltipProvider :delay-duration="260">
+    <TooltipProvider :delay-duration="260" ignore-non-keyboard-focus :disabled="mobile">
+      <div class="shell-row" data-app-shell-workspace-row>
         <AppSidebar
           :collapsed="sidebarCollapsed && !mobile"
           :mobile="mobile"
@@ -125,31 +125,31 @@ onKeyStroke(['b', 'B'], (e) => {
           @navigate="drawer = false"
           @resizing="resizing = $event"
         />
-      </TooltipProvider>
-      <div class="workspace" data-app-shell-surface-backing :inert="drawer">
-        <AppTopbar
-          :collapsed="sidebarCollapsed && !mobile"
-          :mobile="mobile"
-          @toggle="toggleSidebar"
-          @quick="actions = true"
-        />
-        <main
-          class="workspace-main scrollbar-on-hover"
-          @pointerdown.capture="markInteraction"
-          @keydown.capture="markInteraction"
-          @input.capture="markInteraction"
-          @click.capture="markInteraction"
-        >
-          <ConnectionState v-if="error || !ready" :error="error" @retry="emit('retry')" />
-          <RouterView v-else v-slot="{ Component }">
-            <KeepAlive v-if="route.meta.statistics" :key="statisticsGeneration" :max="2">
-              <component :is="Component" :key="String(route.meta.statistics)" class="route-frame" />
-            </KeepAlive>
-            <component :is="Component" v-else class="route-frame" />
-          </RouterView>
-        </main>
+        <div class="workspace" data-app-shell-surface-backing :inert="drawer">
+          <AppTopbar
+            :collapsed="sidebarCollapsed && !mobile"
+            :mobile="mobile"
+            @toggle="toggleSidebar"
+            @quick="actions = true"
+          />
+          <main
+            class="workspace-main scrollbar-on-hover"
+            @pointerdown.capture="markInteraction"
+            @keydown.capture="markInteraction"
+            @input.capture="markInteraction"
+            @click.capture="markInteraction"
+          >
+            <ConnectionState v-if="error || !ready" :error="error" @retry="emit('retry')" />
+            <RouterView v-else v-slot="{ Component }">
+              <KeepAlive v-if="route.meta.statistics" :key="statisticsGeneration" :max="2">
+                <component :is="Component" :key="String(route.meta.statistics)" class="route-frame" />
+              </KeepAlive>
+              <component :is="Component" v-else class="route-frame" />
+            </RouterView>
+          </main>
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
     <QuickActions v-model="actions" />
     <SettingsDialog v-if="settingsLoaded" />
     <Toaster close-button />

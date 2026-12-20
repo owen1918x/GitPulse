@@ -55,6 +55,14 @@
   animation: tooltip-out 250ms var(--cubic-exit) forwards;
 }
 
+[data-slot='tooltip-content'] kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in oklab, var(--tooltip-text) 25%, transparent);
+  font: inherit;
+}
+
 @keyframes tooltip-in {
   from {
     opacity: 0;

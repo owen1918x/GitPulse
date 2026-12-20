@@ -26,6 +26,7 @@ declare global {
 }
 
 export const desktop = window.gitpulseDesktop;
+export const modKey = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl';
 const panel = new URLSearchParams(location.search).get('panel');
 export const surface = panel === 'quick' || panel === 'tray' ? panel : 'main';
 export const overlay = ref<'quick' | 'tray'>();

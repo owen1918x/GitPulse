@@ -16,8 +16,8 @@ test('下拉框支持键盘选择、退出、数字值和切换主题', async ({
   await days.click();
   await page.getByRole('option', { name: '近 30 天' }).click();
   await expect(days).toHaveText('近 30 天');
-  await page.getByTitle(/切换主题/).click();
-  await page.getByTitle(/切换主题/).click();
+  await page.getByRole('button', { name: '切换主题' }).click();
+  await page.getByRole('button', { name: '切换主题' }).click();
   await date.click();
   await page.keyboard.press('Escape');
   await expect(date).toBeFocused();

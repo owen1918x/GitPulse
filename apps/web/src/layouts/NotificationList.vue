@@ -2,7 +2,7 @@
 import { Bell, ChevronRight } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { useApp } from '@/client';
-import { Button, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
+import { Button, Popover, PopoverContent, PopoverTrigger, TooltipHint } from '@/components/ui';
 import { useDiscovery } from '@/stores/discovery';
 import { invalidFilters } from '@/stores/workspace';
 import { awaitingReview, syncFailed } from '@/utils/pending';
@@ -84,11 +84,13 @@ function close(path: string) {
 
 <template>
   <Popover v-model:open="open">
-    <PopoverTrigger as-child>
-      <Button variant="ghost" title="通知" aria-label="通知" :aria-description="`${count} 条通知`">
-        <Bell /><i v-if="count" class="dot" />
-      </Button>
-    </PopoverTrigger>
+    <TooltipHint label="通知">
+      <PopoverTrigger as-child>
+        <Button variant="ghost" aria-label="通知" :aria-description="`${count} 条通知`">
+          <Bell /><i v-if="count" class="dot" />
+        </Button>
+      </PopoverTrigger>
+    </TooltipHint>
     <PopoverContent class="w-auto p-0" align="end" aria-label="通知">
       <div class="notifications">
         <header>

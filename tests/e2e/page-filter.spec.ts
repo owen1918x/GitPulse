@@ -62,7 +62,7 @@ test('空关注范围和已删除集合可定位，重置恢复默认而非全�
   await page.goto('/');
   await expect(page.getByRole('button', { name: '筛选人员' })).toContainText('已关注人员');
   await expect(page.getByText('还没有可统计的已关注人员')).toBeVisible();
-  await page.getByTitle('通知', { exact: true }).click();
+  await page.getByRole('button', { name: '通知', exact: true }).click();
   await page.locator('.notifications a').filter({ hasText: '已删除集合的筛选' }).click();
   await expect(page.getByText(/人员集合已删除，/)).toBeVisible();
   await page.getByRole('button', { name: '重置', exact: true }).click();

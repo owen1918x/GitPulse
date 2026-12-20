@@ -58,14 +58,16 @@
 
 .pill {
   font-size: var(--text-xs);
-  border-radius: var(--radius-sm);
-  padding: 2px 8px;
+  line-height: 16px;
+  min-height: 20px;
+  border-radius: var(--radius-xs);
+  padding: 2px 6px;
   background: var(--color-background-secondary-soft);
   color: var(--color-text-secondary);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-weight: var(--font-weight-medium);
+  gap: 4px;
+  font-weight: var(--font-weight-semibold);
 }
 
 .warning {

@@ -13,12 +13,13 @@ import {
 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { Button } from '@/components/ui';
+import { Button, TooltipHint } from '@/components/ui';
 import {
   desktop,
   desktopInfo,
   detailsHidden,
   fileTreeHidden,
+  modKey,
   openQuick,
 } from './desktop';
 import NotificationList from './NotificationList.vue';
@@ -69,80 +70,60 @@ function cycleTheme() {
     }"
   >
     <div class="appbar-left">
-      <Button
-        v-if="collapsed || mobile"
-        variant="ghost"
-        class="nav-trigger"
-        title="展开导航栏"
-        aria-label="展开导航栏"
-        @click="$emit('toggle')"
-      >
-        <PanelLeft :size="16" />
-      </Button>
-      <Button
-        v-if="collapsed || mobile"
-        variant="ghost"
-        class="shortcut-circle"
-        title="快捷操作"
-        aria-label="快捷操作"
-        @click="$emit('quick')"
-      >
-        <Search :size="16" />
-      </Button>
-      <Button
-        variant="ghost"
-        class="history-btn"
-        title="后退"
-        aria-label="后退"
-        @click="$router.back()"
-      >
-        <ArrowLeft :size="16" />
-      </Button>
-      <Button
-        variant="ghost"
-        class="history-btn"
-        title="前进"
-        aria-label="前进"
-        @click="$router.forward()"
-      >
-        <ArrowRight :size="16" />
-      </Button>
+      <TooltipHint v-if="collapsed || mobile" label="展开导航栏" :shortcut="`${modKey} \\`">
+        <Button variant="ghost" class="nav-trigger" aria-label="展开导航栏" @click="$emit('toggle')">
+          <PanelLeft :size="16" />
+        </Button>
+      </TooltipHint>
+      <TooltipHint v-if="collapsed || mobile" label="快捷操作" :shortcut="`${modKey} K`">
+        <Button variant="ghost" class="shortcut-circle" aria-label="快捷操作" @click="$emit('quick')">
+          <Search :size="16" />
+        </Button>
+      </TooltipHint>
+      <TooltipHint label="后退">
+        <Button variant="ghost" class="history-btn" aria-label="后退" @click="$router.back()">
+          <ArrowLeft :size="16" />
+        </Button>
+      </TooltipHint>
+      <TooltipHint label="前进">
+        <Button variant="ghost" class="history-btn" aria-label="前进" @click="$router.forward()">
+          <ArrowRight :size="16" />
+        </Button>
+      </TooltipHint>
       <span class="appbar-title ellipsis">{{ route.meta.title || 'GitPulse' }}</span>
     </div>
 
     <span class="grow" />
 
     <div class="appbar-right">
-      <Button
-        variant="ghost"
-        title="快速记录"
-        aria-label="快速记录"
-        @click="openQuick"
-      >
-        <NotebookPen :size="16" />
-      </Button>
-      <Button
-        variant="ghost"
-        :title="`切换主题 · ${{ auto: '跟随系统', light: '浅色', dark: '深色' }[theme]}`"
-        aria-label="切换主题"
-        @click="cycleTheme"
-      >
-        <Monitor v-if="theme === 'auto'" :size="16" />
-        <Moon v-else-if="theme === 'dark'" :size="16" />
-        <Sun v-else :size="16" />
-      </Button>
+      <TooltipHint label="快速记录">
+        <Button variant="ghost" aria-label="快速记录" @click="openQuick">
+          <NotebookPen :size="16" />
+        </Button>
+      </TooltipHint>
+      <TooltipHint :label="`切换主题 · ${{ auto: '跟随系统', light: '浅色', dark: '深色' }[theme]}`">
+        <Button variant="ghost" aria-label="切换主题" @click="cycleTheme">
+          <Monitor v-if="theme === 'auto'" :size="16" />
+          <Moon v-else-if="theme === 'dark'" :size="16" />
+          <Sun v-else :size="16" />
+        </Button>
+      </TooltipHint>
       <NotificationList v-model="alerts" />
-      <Button
+      <TooltipHint
         v-if="hasRightPane"
-        variant="ghost"
-        class="detail-btn"
-        :title="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
-        :aria-label="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
-        :aria-pressed="rightPaneOpen"
-        @click="toggleRightPane"
+        :label="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
+        :shortcut="isFilesRoute ? `${modKey} B` : undefined"
       >
-        <PanelRight :size="16" />
-      </Button>
+        <Button
+          variant="ghost"
+          class="detail-btn"
+          :aria-label="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
+          :aria-pressed="rightPaneOpen"
+          @click="toggleRightPane"
+        >
+          <PanelRight :size="16" />
+        </Button>
+      </TooltipHint>
     </div>
   </header>
 </template>

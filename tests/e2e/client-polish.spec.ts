@@ -45,7 +45,7 @@ test('重复打开项目通知可重新定位，切换报告前保护编辑内�
   await seed(page);
   await page.goto('/projects');
   async function notice(text: string) {
-    await page.getByTitle('通知', { exact: true }).click();
+    await page.getByRole('button', { name: '通知', exact: true }).click();
     await page.locator('.notifications a').filter({ hasText: text }).click();
   }
   const project = (name: string) => page.getByRole('article').getByRole('button', { name });
@@ -69,7 +69,7 @@ test('启动重试、窄屏导航、快捷新建与托盘日报', async ({ page 
   await page.setViewportSize({ width: 700, height: 750 });
   await page.goto('/notes');
   await page.locator('.connection').getByRole('button', { name: '重试' }).click();
-  await page.getByTitle('展开导航栏').press('Enter');
+  await page.getByRole('button', { name: '展开导航栏' }).press('Enter');
   await expect(page.locator('nav a[href="/notes"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.nav-trigger')).toBeFocused();
