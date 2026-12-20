@@ -1,0 +1,2 @@
+# pnpm hashes patch files into the lockfile, so their bytes must not change on checkout.
+*.patch text eol=lf
