@@ -321,7 +321,7 @@ legend {
   line-height: 1.6;
 }
 .hint {
-  color: light-dark(#87500b, #ffcc78);
+  color: var(--color-text-warning);
 }
 .branches {
   overflow: auto;

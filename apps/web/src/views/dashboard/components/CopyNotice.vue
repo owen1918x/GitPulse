@@ -53,9 +53,6 @@ const involved = computed(() => new Set(pairs.value.flatMap(p => [p.main, p.copy
   color: var(--sub);
 }
 .copies svg:first-child {
-  color: #a15d0a;
-}
-.dark .copies svg:first-child {
-  color: #efb469;
+  color: var(--color-text-warning);
 }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePreferredReducedMotion } from '@vueuse/core';
 import { ref, watch } from 'vue';
+import { resolveColor } from '@/components/charts/resolveColor';
 import { useChart } from '@/components/charts/useChart';
 
 const props = defineProps<{
@@ -22,8 +23,7 @@ const { draw } = useChart(host, (Chart, container) => {
   else chart.animate({ enter: { duration: 340 } });
 
   first = false;
-  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const ink = token('--muted');
+  const ink = resolveColor('--muted');
   const keys = [...new Set(data.map(item => item.key))];
   const years = keys[0]?.slice(0, 4) !== keys.at(-1)?.slice(0, 4);
   const budget = Math.max(2, Math.floor((container.clientWidth - 55) / (years ? 104 : 68)));
@@ -34,7 +34,7 @@ const { draw } = useChart(host, (Chart, container) => {
   };
   chart.interaction('tooltip', {
     shared: props.type !== 'ring',
-    css: { '.g2-tooltip': { background: token('--raised'), color: token('--ink'), padding: '0', borderRadius: token('--radius-xl') || '12px', boxShadow: token('--floating-shadow') } },
+    css: { '.g2-tooltip': { 'background': 'var(--raised)', 'color': 'var(--ink)', 'padding': '0', 'border-radius': 'var(--radius-xl)', 'box-shadow': 'var(--floating-shadow)' } },
     render: (_: unknown, options: { title: string, items: { name?: string, value?: unknown }[] }) => {
       const root = document.createElement('div');
       root.style.cssText = 'padding:10px 12px;max-width:min(300px,90vw);max-height:45vh;overflow-y:auto;overflow-wrap:anywhere;font-size:12px;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:var(--radius-xl)';
@@ -86,22 +86,22 @@ const { draw } = useChart(host, (Chart, container) => {
       labelAutoRotate: false,
       labelAutoHide: false,
     },
-    y: { title: false, labelFill: ink, gridStroke: token('--color-border'), gridLineDash: [3, 4] },
+    y: { title: false, tick: false, labelFill: ink, gridStroke: resolveColor('--color-border'), gridLineDash: [3, 4] },
   };
   const colors = [
-    token('--data-color-series-1') || '#0285ff',
-    token('--data-color-series-2') || '#924ff7',
-    token('--data-color-series-3') || '#04b84c',
-    token('--data-color-series-4') || '#ffc300',
-    token('--data-color-series-5') || '#fb6a22',
-    token('--blue-200') || '#66b5ff',
+    resolveColor('--data-color-series-1'),
+    resolveColor('--data-color-series-2'),
+    resolveColor('--data-color-series-3'),
+    resolveColor('--data-color-series-4'),
+    resolveColor('--data-color-series-5'),
+    resolveColor('--blue-200'),
   ];
   if (props.prior?.length && (props.type === 'bar' || props.type === 'line')) {
     const mark = props.prior.length === 1 ? chart.point() : chart.line();
     mark.data(props.prior)
       .encode('x', 'key')
       .encode('y', 'value')
-      .style('stroke', token('--weak'))
+      .style('stroke', resolveColor('--weak'))
       .style('lineDash', props.prior.length === 1 ? [] : [4, 4])
       .style('lineWidth', 1.5)
       .style('zIndex', 2)
@@ -145,7 +145,7 @@ const { draw } = useChart(host, (Chart, container) => {
       .data(data)
       .encode('x', 'key')
       .encode('y', 'value')
-      .style('fill', 'l(90) 0:rgba(2,133,255,0.22) 1:rgba(2,133,255,0.01)');
+      .style('fill', `l(90) 0:${resolveColor('--data-color-series-1', 0.22)} 1:${resolveColor('--data-color-series-1', 0.01)}`);
     chart
       .line()
       .tooltip(tooltip)
@@ -160,7 +160,7 @@ const { draw } = useChart(host, (Chart, container) => {
       .data(data)
       .encode('x', 'key')
       .encode('y', 'value')
-      .style('fill', token('--paper'))
+      .style('fill', resolveColor('--paper'))
       .style('stroke', colors[0])
       .style('lineWidth', 2);
   }
@@ -177,7 +177,7 @@ const { draw } = useChart(host, (Chart, container) => {
       .style('radiusTopRight', 4);
     if (props.type === 'pair') {
       chart.legend('color', { itemLabelFill: ink });
-      bar.encode('color', 'series').scale('color', { range: [token('--green'), token('--red')] });
+      bar.encode('color', 'series').scale('color', { range: [resolveColor('--green'), resolveColor('--red')] });
     }
     else {
       bar.style('fill', colors[0]);

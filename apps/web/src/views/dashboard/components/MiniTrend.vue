@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePreferredReducedMotion, useResizeObserver } from '@vueuse/core';
 import { ref, watch } from 'vue';
+import { resolveColor } from '@/components/charts/resolveColor';
 import { useChart } from '@/components/charts/useChart';
 
 const props = defineProps<{ values: number[], color: string }>();
@@ -9,7 +10,7 @@ const motion = usePreferredReducedMotion();
 let first = true;
 let visible = false;
 const { draw, dispose } = useChart(target, (Chart, container) => {
-  const color = getComputedStyle(document.documentElement).getPropertyValue(props.color).trim();
+  const color = resolveColor(props.color);
   const chart = new Chart({ container, autoFit: false, width: container.clientWidth, height: container.clientHeight, inset: 0, margin: 0, padding: 2 });
   chart.axis(false).legend(false).interaction('tooltip', false);
   if (!first || motion.value === 'reduce')

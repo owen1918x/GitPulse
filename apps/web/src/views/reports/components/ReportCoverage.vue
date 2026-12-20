@@ -27,7 +27,7 @@ defineProps<{ current: Report }>();
   line-height: 1.7;
 }
 .coverage svg {
-  color: light-dark(#905314, #f9c572);
+  color: var(--color-text-warning);
   flex: none;
   align-self: start;
   margin-top: 3px;

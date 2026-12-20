@@ -180,7 +180,7 @@ h2,
 }
 .week i {
   display: block;
-  background: light-dark(#c9cddc, #52596c);
+  background: light-dark(var(--gray-fixed-200), var(--gray-fixed-500));
   border-radius: 4px 4px 1px 1px;
   width: min(22px, 90%);
   transition: height 0.32s var(--ease-out);

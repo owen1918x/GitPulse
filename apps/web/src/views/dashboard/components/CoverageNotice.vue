@@ -83,10 +83,7 @@ const label = computed(() => {
   color: var(--sub);
 }
 .coverage svg:first-child {
-  color: #a15d0a;
-}
-.dark .coverage svg:first-child {
-  color: #efb469;
+  color: var(--color-text-warning);
 }
 .coverage.unavailable,
 .coverage.unavailable svg:first-child {

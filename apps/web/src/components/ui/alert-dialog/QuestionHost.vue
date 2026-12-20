@@ -143,12 +143,12 @@ function submit() {
   overflow: auto;
 }
 .destructive.primary {
-  background: #bc3934;
-  color: #fff;
+  background: var(--red-500);
+  color: var(--white);
   border-color: transparent;
 }
 .destructive.primary:not(:disabled):hover {
-  background: #a22c28;
+  background: var(--red-600);
 }
 label {
   display: grid;
