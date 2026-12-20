@@ -111,7 +111,7 @@ async function finish() {
 .welcome {
   padding: 16px 18px;
   background: var(--side);
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: 10px;
   display: flex;
   align-items: center;

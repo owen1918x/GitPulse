@@ -115,7 +115,7 @@ function navigate(event: KeyboardEvent) {
 .page-head {
   margin: 0;
   padding: 12px var(--page-x);
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   min-height: var(--head);
   flex-shrink: 0;
 }
@@ -149,7 +149,7 @@ function navigate(event: KeyboardEvent) {
 }
 .range > * + * {
   padding-left: 12px;
-  border-left: 1px solid var(--line);
+  border-left: var(--hairline) solid var(--line);
 }
 .range strong {
   color: var(--ink);
@@ -183,7 +183,7 @@ small,
   padding: 12px;
   text-align: right;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   background: none;
   font-variant-numeric: tabular-nums;
 }

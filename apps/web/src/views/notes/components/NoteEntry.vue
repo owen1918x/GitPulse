@@ -56,9 +56,7 @@ article {
 }
 time {
   color: var(--sub);
-  font:
-    13px/25px Consolas,
-    monospace;
+  font: 13px/25px var(--font-mono);
   text-align: center;
 }
 article.active time {

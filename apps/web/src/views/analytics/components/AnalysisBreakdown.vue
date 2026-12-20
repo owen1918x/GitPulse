@@ -254,7 +254,7 @@ const unavailable = computed(() => isFetching.value ? '正在读取统计…' : 
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   padding-block: 18px;
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
 }
 .breakdowns > div {
   min-width: 0;

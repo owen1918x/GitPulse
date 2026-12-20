@@ -86,7 +86,7 @@ function add() {
 
 <style scoped>
 .plans {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   margin-top: 22px;
   padding-top: 22px;
 }
@@ -106,7 +106,7 @@ function add() {
   color: var(--caution);
 }
 article {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   margin-top: 12px;
   padding-top: 10px;
 }

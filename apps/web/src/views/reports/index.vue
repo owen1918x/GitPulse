@@ -132,7 +132,7 @@ watch(panel, async (active, previous) => {
 .columns > .history {
   position: sticky;
   top: 0;
-  border-right: 1px solid var(--line);
+  border-right: var(--hairline) solid var(--line);
   height: calc(100vh - var(--title) - var(--status) - var(--head));
 }
 .page-head button:is([data-report-action='slack'], [data-report-action='templates']) {

@@ -115,7 +115,7 @@ header {
 .retry {
   justify-content: space-between;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   align-items: baseline;
 }
 details {

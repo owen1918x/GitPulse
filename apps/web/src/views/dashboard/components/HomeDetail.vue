@@ -193,7 +193,7 @@ h2,
 }
 hr {
   border: none;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   margin: 24px 0;
 }
 .summary {

@@ -163,7 +163,7 @@ small {
 .toolbar {
   flex-wrap: wrap;
   font-size: 12px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding: 4px 6px 0;
 }
 </style>

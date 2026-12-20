@@ -7,7 +7,7 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding: 17px 0;
   font-size: 13px;
 }
@@ -24,7 +24,7 @@
   margin-top: 4px;
 }
 .hint {
-  color: #bb831b;
+  color: var(--color-text-warning);
   font-size: 12px;
 }
 .check {

@@ -139,7 +139,7 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
 }
 .analytics-content :deep(.split:not(.full)) {
   padding-block: 16px;
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
 }
 @container (max-width:479px) {
   .analytics-content :deep(.metrics) {

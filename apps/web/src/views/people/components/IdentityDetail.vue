@@ -147,7 +147,7 @@ dt,
 }
 dl,
 h3 {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding-top: 18px;
 }
 dl {

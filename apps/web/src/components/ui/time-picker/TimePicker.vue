@@ -100,8 +100,8 @@ footer {
 .clock {
   padding: 0 3px 0 8px;
   min-height: 33px;
-  border-radius: 7px;
-  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong);
   background: var(--paper);
   transition:
     border-color 0.14s,
@@ -161,7 +161,7 @@ footer {
 .columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
 }
 footer {
   justify-content: flex-end;

@@ -21,7 +21,7 @@
   border-radius: 0;
   background: none;
   padding: 0 0 22px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
 }
 .ai :deep(.panel:last-child) {
   border-bottom: 0;

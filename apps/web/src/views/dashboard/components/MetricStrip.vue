@@ -136,7 +136,7 @@ summary {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 20px 0;
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
 }
 button.metric {
   display: block;
@@ -145,7 +145,7 @@ button.metric {
   background: none;
   border: 0;
   border-radius: 0;
-  border-left: 1px solid var(--line);
+  border-left: var(--hairline) solid var(--line);
   color: var(--sub);
   font-size: 12px;
   position: relative;
@@ -156,9 +156,7 @@ button.metric:first-child {
 }
 .metric b {
   display: block;
-  font:
-    500 clamp(17px, 2vw, 27px)/1.3 Consolas,
-    monospace;
+  font: 500 clamp(17px, 2vw, 27px)/1.3 var(--font-mono);
   letter-spacing: -0.04em;
   color: var(--ink);
   margin-top: 6px;

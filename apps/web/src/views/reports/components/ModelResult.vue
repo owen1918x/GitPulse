@@ -61,7 +61,7 @@ function undo() {
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: 6px;
 }
 strong {

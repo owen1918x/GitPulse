@@ -197,7 +197,7 @@ textarea.resolved {
 }
 .tree {
   min-width: 0;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: 7px;
 }
 .node {

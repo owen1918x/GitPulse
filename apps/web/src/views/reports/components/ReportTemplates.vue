@@ -91,7 +91,7 @@ h2 {
   z-index: 2;
   margin-top: calc(-1 * var(--page-y));
   padding: var(--page-y) 0 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   background: var(--paper);
 }
 h3 {
@@ -100,7 +100,7 @@ h3 {
   font-weight: 600;
 }
 section {
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   padding: 22px 0;
 }
 section:last-of-type {
@@ -177,7 +177,7 @@ footer {
   justify-content: flex-end;
   padding: 16px 0 calc(16px + var(--page-y));
   margin-bottom: calc(-1 * var(--page-y));
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   background: var(--paper);
 }
 footer span {

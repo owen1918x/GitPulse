@@ -157,7 +157,7 @@ function move(event: KeyboardEvent, direction: number) {
 .heading {
   gap: 9px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
 }
 .heading h2 {
   font-size: 15px;

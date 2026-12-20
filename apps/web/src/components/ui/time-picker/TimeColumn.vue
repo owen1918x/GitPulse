@@ -35,7 +35,7 @@ onMounted(() => {
   padding: 6px 4px;
 }
 .column + .column {
-  border-left: 1px solid var(--line);
+  border-left: var(--hairline) solid var(--line);
 }
 small {
   display: block;

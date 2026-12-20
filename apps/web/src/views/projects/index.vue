@@ -383,7 +383,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
 }
 .history li {
   padding-block: 12px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   overflow-wrap: anywhere;
 }
 .history li:first-child {

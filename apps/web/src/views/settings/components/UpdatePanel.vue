@@ -117,7 +117,7 @@ async function install() {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   background: var(--side);
   border-radius: var(--rad);
   animation: pop 180ms var(--ease-out);

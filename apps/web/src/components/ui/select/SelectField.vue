@@ -147,8 +147,6 @@ button.search-trigger {
   max-width: 100%;
   width: fit-content;
   min-width: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
   padding: 0 10px;
   height: var(--control-h, 32px);
   font-size: 13px;

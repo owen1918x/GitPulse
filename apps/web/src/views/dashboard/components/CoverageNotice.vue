@@ -113,7 +113,7 @@ const label = computed(() => {
 .coverage-sheet li + li,
 .coverage-sheet .toolbar {
   margin-top: 12px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
 }
 .coverage-sheet .toolbar {
   padding-top: 12px;

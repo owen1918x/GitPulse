@@ -20,12 +20,10 @@
 .settings :deep(textarea) {
   display: block;
   margin-top: 8px;
-  font:
-    13px/1.6 Consolas,
-    monospace;
+  font: 13px/1.6 var(--font-mono);
 }
 .settings :deep(.row) {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding: 14px 0 0;
   overflow-wrap: anywhere;
 }
@@ -117,7 +115,7 @@
 }
 .settings :deep(.preferences-body .panel + .panel) {
   padding-top: 22px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
 }
 .settings :deep(.panel > h2) {
   padding-bottom: 4px;

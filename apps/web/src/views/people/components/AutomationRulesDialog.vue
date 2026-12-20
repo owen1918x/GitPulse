@@ -110,9 +110,7 @@ defineExpose({ open });
   font-size: 12px;
 }
 .editor textarea {
-  font:
-    13px/1.75 Consolas,
-    monospace;
+  font: 13px/1.75 var(--font-mono);
   padding: 10px 12px;
   resize: vertical;
   min-height: 120px;

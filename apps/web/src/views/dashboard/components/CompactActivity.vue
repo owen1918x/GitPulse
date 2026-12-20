@@ -112,7 +112,7 @@ function navigate(e: KeyboardEvent) {
 <style scoped>
 .activity {
   container-type: inline-size;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
 }
 .activity button {
   min-height: 0;
@@ -212,9 +212,7 @@ time,
 .line .detail {
   display: grid;
   grid-template-columns: var(--hash) repeat(2, var(--num));
-  font:
-    12px Consolas,
-    monospace;
+  font: 12px var(--font-mono);
   gap: 0;
   text-align: right;
 }

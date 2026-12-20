@@ -189,7 +189,7 @@ section,
 section + section {
   margin-top: 18px;
   padding-top: 16px;
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
 }
 .details p,
 h2 span {

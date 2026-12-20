@@ -24,7 +24,7 @@
   font-size: 12px;
   color: var(--sub);
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   margin-bottom: 18px;
 }
 .defaults :deep([role='combobox']) {
@@ -63,7 +63,7 @@
 .selected {
   padding: 8px 12px;
   background: var(--side);
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
   font-size: 13px;
 }
 .roster {

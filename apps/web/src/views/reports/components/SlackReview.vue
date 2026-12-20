@@ -56,7 +56,7 @@ dt {
   margin: 18px 0;
   padding-block: 16px;
   align-items: baseline;
-  border-block: 1px solid var(--line);
+  border-block: var(--hairline) solid var(--line);
 }
 dd {
   margin: 0;
@@ -65,7 +65,7 @@ dd {
   background: var(--side);
   margin: 10px 0 18px;
   padding: 16px;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: 6px;
   font-size: 14px;
   line-height: 1.8;

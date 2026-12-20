@@ -366,7 +366,7 @@ async function keep(hash: string) {
   overflow: auto;
 }
 .commit-body {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding: 17px var(--dialog-inset);
   overflow: auto;
   overflow-wrap: anywhere;
@@ -392,10 +392,8 @@ async function keep(hash: string) {
 }
 .file-row {
   padding: 8px 0;
-  border-top: 1px solid var(--line);
-  font:
-    13px Consolas,
-    monospace;
+  border-top: var(--hairline) solid var(--line);
+  font: 13px var(--font-mono);
 }
 .file-row code {
   flex: 1;
@@ -406,7 +404,7 @@ async function keep(hash: string) {
 }
 .commit-footer {
   background: var(--side);
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   padding: 13px var(--dialog-inset);
   justify-content: space-between;
   flex-wrap: wrap;
@@ -437,9 +435,7 @@ async function keep(hash: string) {
 .commit time,
 .commit .link,
 .commit .danger {
-  font:
-    12px Consolas,
-    monospace;
+  font: 12px var(--font-mono);
 }
 .commit time {
   color: var(--sub);
@@ -518,7 +514,7 @@ async function keep(hash: string) {
   font-size: 13px;
   justify-content: start;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   border-radius: 0;
   text-align: left;
   background: transparent;
@@ -561,7 +557,7 @@ async function keep(hash: string) {
   gap: 10px;
   padding: 14px 6px 6px;
   background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   font-variant-numeric: tabular-nums;
 }
 .group-head strong {
@@ -574,11 +570,9 @@ async function keep(hash: string) {
   white-space: nowrap;
 }
 .group-head :is(.link, .danger) {
-  width: 48px;
+  min-width: 48px;
   text-align: right;
-  font:
-    12px Consolas,
-    monospace;
+  font: 12px var(--font-mono);
 }
 .group-head .link {
   color: var(--green);
@@ -594,7 +588,7 @@ async function keep(hash: string) {
   width: 100%;
   padding: 8px 6px;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--blue);
@@ -622,7 +616,7 @@ async function keep(hash: string) {
   max-width: 240px;
   min-height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: var(--hairline) solid var(--line);
   border-radius: 999px;
   background: var(--paper);
   color: var(--ink);

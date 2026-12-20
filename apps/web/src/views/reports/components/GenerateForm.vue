@@ -178,7 +178,7 @@ h3 {
 }
 .dates,
 section {
-  border-bottom: 1px solid var(--line);
+  border-bottom: var(--hairline) solid var(--line);
   padding: 22px 0;
 }
 .dates {

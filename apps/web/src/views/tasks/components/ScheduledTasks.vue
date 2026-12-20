@@ -79,7 +79,7 @@ function toggleDaily(value: boolean) {
   font-size: 13px;
 }
 section + section {
-  border-top: 1px solid var(--line);
+  border-top: var(--hairline) solid var(--line);
   margin-top: 22px;
   padding-top: 22px;
 }
