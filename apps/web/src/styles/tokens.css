@@ -427,7 +427,8 @@
    * 4. Unified Semantic Bindings (keeps all existing views aligned to ChatGPT palette)
    * ========================================================================== */
   --paper: var(--color-surface);
-  --side: var(--color-surface-secondary);
+  /* Inset fill on the canvas, not the window backdrop. */
+  --side: light-dark(var(--gray-fixed-50), var(--gray-fixed-800));
   --ink: var(--color-text);
   --sub: var(--color-text-secondary);
   --weak: var(--color-text-tertiary);

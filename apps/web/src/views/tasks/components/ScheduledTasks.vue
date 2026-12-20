@@ -116,7 +116,7 @@ a:hover {
   padding: 5px 0;
 }
 .schedule label.option {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   display: flex;
   width: 100%;
 }

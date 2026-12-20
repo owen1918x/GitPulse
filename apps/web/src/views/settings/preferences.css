@@ -65,7 +65,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   min-height: 28px;
 }
 .settings :deep(label:has(input:disabled, button:disabled)) {

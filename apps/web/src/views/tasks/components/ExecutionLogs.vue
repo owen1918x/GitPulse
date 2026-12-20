@@ -123,7 +123,7 @@ details {
   min-width: 0;
 }
 summary {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   color: var(--red);
   font-weight: 550;
 }

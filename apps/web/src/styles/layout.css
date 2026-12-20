@@ -81,6 +81,6 @@
 
 .warning summary {
   color: var(--color-text-warning);
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   font-weight: var(--font-weight-medium);
 }

@@ -32,13 +32,13 @@
   - **代码与 Diff 等宽**：内置 **`JetBrains Mono`**（Variable `woff2`，Windows 上彻底替代 Consolas；macOS 兼容 `SF Mono`）；
   - 全局禁用浏览器伪粗体（`font-synthesis-weight: none`），启用抗锯齿（`-webkit-font-smoothing: antialiased`），Electron 桌面端 `--font-ui-weight: 430`、`--text-sm: 13px`、`--text-xs: 12px`，代码 `12px` 配 `1.8` 倍行高，数字列统一 `tabular-nums`。
 - **标准 / 紧凑双密度（用户确认）**：保留 `standard` / `compact` 切换；标准档采用 ChatGPT 桌面尺度（侧栏导航行 `30px` 圆角 `10px`、桌面工具按钮 `28px`、表单控件 `32px`、代码与报告正文宽松行距），紧凑档按比例收紧列表行高与文件树 `--trees-density`。
-- **交互指针（用户确认）**：Electron 桌面端下按钮、菜单项、标签页采用 `cursor: default`（靠 `::before` 独立层悬停底色与 `scale(0.98)` 微反馈）；Web 浏览器访问保持 `cursor: pointer`；所有文本链接与 Markdown 内链接在双端一律显式 `cursor: pointer`。
+- **交互指针（用户确认）**：Electron 桌面端下按钮、菜单项、标签页采用 `cursor: default`（靠 `::before` 独立层悬停底色与 `scale(0.98)` 微反馈）；Web 浏览器访问保持 `cursor: pointer`；所有文本链接与 Markdown 内链接在双端一律显式 `cursor: pointer`；外观像链接的展开/收起标题（`summary`）仍属于控件，使用 `--cursor-interaction`。
 - **滚动质感**：顶栏下方采用 5 段 `oklab` 非线性边缘渐隐替代硬分割线；Windows 桌面端默认悬停/聚焦显隐细滚动条。
 
 ## 弹窗、控件与系统设置
 
 - **基础组件规范（Reka UI + Tailwind v4）**：
-  - 按钮采用双伪元素（`::before` 背景/缩放零文字抖动、`::after` 焦点环），提供 `solid / soft / outline / ghost / surface` 5 变体；标题栏内按钮通过 `@scope` 强制全圆形 `9999px`。
+  - 按钮按下时文字与图标始终不动。透明按钮（`ghost`）的悬停与按下底色画在 `::before` 上并做 `scale` 微反馈；实心与描边按钮保留元素自身底色，按下只加深底色、不做背景缩放，因为业务页大量按钮直接覆盖元素背景，改为伪元素底色会让这些覆盖失效。标题栏内按钮通过 `@scope` 强制全圆形 `9999px`。
   - 下拉菜单与右键菜单采用 `90%` 半透明 + `blur(8px)` 磨砂底、`16px` 外圆角 + `6px` 内边距 + `10px` 同心选项圆角 + `0.5px` 发丝描边 + `scale(0.98→1)` 选项高亮。
   - 分段切换器统一采用滑块 **`SegmentedControl`**（同心圆角 `outer - 2px`），复用于报告、项目文件与 Diff 模式切换。
   - Tooltip 为浅黑 `#181818` / 深灰 `#212121` 反色胶囊；加载态采用 `conic-gradient` 渐隐旋转环与节律扫光。

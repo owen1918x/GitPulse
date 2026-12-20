@@ -99,7 +99,7 @@ th:nth-child(5) {
 td {
   height: 40px;
   padding-block: 3px;
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   font-size: 13px;
   color: var(--sub);
   border-bottom: var(--hairline) solid var(--color-border-subtle);

@@ -118,7 +118,7 @@ function choose(date?: DateValue) {
   min-height: 32px;
   border: 0;
   font-weight: 400;
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
 }
 .calendar-panel [data-outside-view] {
   color: var(--sub);

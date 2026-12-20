@@ -375,7 +375,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
   overflow-wrap: anywhere;
 }
 .warning summary {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
 }
 .history {
   margin: 0;

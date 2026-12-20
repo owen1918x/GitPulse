@@ -52,7 +52,7 @@ small {
   height: 32px;
   line-height: 32px;
   border-radius: 6px;
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   font-variant-numeric: tabular-nums;
   transition:
     background-color 0.14s,

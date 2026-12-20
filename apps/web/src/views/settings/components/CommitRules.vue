@@ -159,7 +159,7 @@ const search = ref('');
   padding: 6px;
 }
 .rules summary {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   margin-bottom: 8px;
 }
 </style>

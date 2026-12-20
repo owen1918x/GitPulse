@@ -20,6 +20,13 @@
   backdrop-filter: blur(2px);
 }
 
+/* Elevated surfaces are #212121 in dark mode, so inset fills step one level further. */
+.dialog,
+[data-slot='alert-dialog-content'],
+.floating-panel {
+  --side: light-dark(var(--gray-fixed-50), var(--gray-fixed-750));
+}
+
 .dialog,
 [data-slot='alert-dialog-content'] {
   --dialog-inset: clamp(18px, 3vw, 24px);

@@ -254,7 +254,7 @@ details .note {
   margin-top: 8px;
 }
 summary {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   color: var(--blue);
   font-size: 12px;
 }

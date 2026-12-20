@@ -248,7 +248,7 @@ a,
 }
 summary {
   width: fit-content;
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
   margin-top: 12px;
 }
 details[open] svg {

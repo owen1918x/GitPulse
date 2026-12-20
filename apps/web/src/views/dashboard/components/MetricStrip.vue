@@ -109,7 +109,7 @@ function change(k: keyof Metrics | 'total') {
   font-variant-numeric: tabular-nums;
 }
 summary {
-  cursor: pointer;
+  cursor: var(--cursor-interaction);
 }
 .rules {
   display: flex;
