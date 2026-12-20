@@ -5,7 +5,7 @@ import { computed, reactive, ref } from 'vue';
 
 export type FileViewMode = 'preview' | 'source' | 'split';
 
-export interface WorkspaceTab {
+export interface ProjectFileTab {
   tabId: string
   projectId: string
   path: string
@@ -48,10 +48,10 @@ export function ancestorDirs(filePath: string): string[] {
   return dirs;
 }
 
-export const useWorkspaceEditorStore = defineStore('workspaceEditor', () => {
+export const useProjectFilesStore = defineStore('projectFiles', () => {
   const activeProjectId = useStorage('gp-files-project', '');
   const savedModes = useStorage<Record<string, FileViewMode>>('gp-file-preview-modes', { markdown: 'preview' });
-  const tabs = ref<WorkspaceTab[]>([]);
+  const tabs = ref<ProjectFileTab[]>([]);
   const activeTabId = ref<string | null>(null);
   const treeStates = reactive<Record<string, ProjectTreeUiState>>({});
   // Electron quits silently when beforeunload is cancelled; its close only hides the window.
@@ -119,7 +119,7 @@ export const useWorkspaceEditorStore = defineStore('workspaceEditor', () => {
       return existing;
     }
 
-    const nextTab: WorkspaceTab = {
+    const nextTab: ProjectFileTab = {
       tabId,
       projectId,
       path: cleanPath,

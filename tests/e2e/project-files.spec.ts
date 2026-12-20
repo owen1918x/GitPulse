@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { projectSchema } from '../../packages/shared/index';
 
-test('项目文件工作区：右侧文件树浏览、搜索、Markdown 模式切换、保存与冲突审核', async ({ page }) => {
+test('项目文件：右侧文件树浏览、搜索、Markdown 模式切换、保存与冲突审核', async ({ page }) => {
   const project = projectSchema.parse({
     id: 'ws-demo',
     name: 'DemoRepo',
@@ -150,6 +150,9 @@ test('项目文件工作区：右侧文件树浏览、搜索、Markdown 模式�
     }));
 
   await page.goto('/files?project=ws-demo&file=README.md');
+  const treeRow = page.getByRole('treeitem', { name: /^README\.md/ });
+  await expect(treeRow).toBeVisible();
+  expect((await page.locator('.pierre-tree-wrap').boundingBox())!.height).toBeGreaterThan(100);
 
   // Verify right-side file tree placement (to the right of editor column)
   const editorBox = await page.locator('.editor-column').boundingBox();
@@ -203,4 +206,37 @@ test('项目文件工作区：右侧文件树浏览、搜索、Markdown 模式�
   await expect(page.locator('.file-tree-pane')).toHaveCount(0);
   await page.keyboard.press('Control+b');
   await expect(page.locator('.file-tree-pane')).toBeVisible();
+
+  const handle = page.getByRole('separator', { name: '调整文件树宽度' });
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('aria-valuenow', '270');
+  await page.keyboard.press('End');
+  await expect(handle).toHaveAttribute('aria-valuenow', '420');
+  await page.keyboard.press('Home');
+  await expect(handle).toHaveAttribute('aria-valuenow', '200');
+  await expect(page.locator('.file-tree-pane')).toHaveCSS('width', '200px');
+
+  await treeRow.focus();
+  await page.keyboard.press('Shift+F10');
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: '打开文件' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: '在固定标签页打开' })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: '复制绝对路径' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: '打开文件' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(treeRow).toBeFocused();
+
+  await treeRow.click({ button: 'right' });
+  await expect(menu).toBeFocused();
+  await expect(menu.locator('[data-highlighted]')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: '打开文件' })).toHaveAttribute('data-highlighted', '');
+  await page.keyboard.press('Tab');
+  await expect(menu).toHaveCount(0);
+  await expect(treeRow).toBeFocused();
 });

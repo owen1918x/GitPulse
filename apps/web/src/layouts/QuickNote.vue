@@ -4,8 +4,8 @@ import { formatInTimeZone } from 'date-fns-tz';
 import { Activity, CornerDownLeft, FolderGit2, Tag } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useApp } from '@/client';
+import LiveMarkdownEditor from '@/components/editor/LiveMarkdownEditor.vue';
 import { Button, SelectField } from '@/components/ui';
-import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
 import { noteCategories, noteProjects } from '@/views/notes/noteOptions';
 import { closePanel, events, surface } from './desktop';
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Check, Copy, FileCode2 } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+import FileDiffViewer from '@/components/editor/FileDiffViewer.vue';
+import LiveMarkdownEditor from '@/components/editor/LiveMarkdownEditor.vue';
+import MarkdownReadonlyView from '@/components/editor/MarkdownReadonlyView.vue';
 import { Button, SegmentedControl, SelectField } from '@/components/ui';
 import Disclosure from '@/components/ui/Disclosure.vue';
-import FileDiffViewer from '@/components/workspace/FileDiffViewer.vue';
-import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
-import MarkdownReadonlyView from '@/components/workspace/MarkdownReadonlyView.vue';
 import { useReports } from '../composables/useReports';
 import ReportCoverage from './ReportCoverage.vue';
 

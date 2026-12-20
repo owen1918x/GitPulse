@@ -3,6 +3,7 @@ import { refDebounced } from '@vueuse/core';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue';
+import { resolveImageSrc } from '@/api/projectFiles';
 import { parseFrontmatter } from './codemirror/frontmatter';
 import FrontmatterBar from './FrontmatterBar.vue';
 import { renderMermaid } from './mermaid';
@@ -31,36 +32,14 @@ const parsed = computed(() => {
   return fm ? { entries: fm.entries, body: fm.body } : { entries: [], body: content.value };
 });
 
-function resolveImageUrl(href: string): string {
-  if (/^(?:https?:\/\/|data:image\/)/i.test(href) || !props.projectId)
-    return href;
-  const dir = props.currentFilePath?.includes('/')
-    ? props.currentFilePath.slice(0, props.currentFilePath.lastIndexOf('/'))
-    : '';
-  const combined = href.startsWith('/') ? href.slice(1) : (dir ? `${dir}/${href}` : href);
-  const parts: string[] = [];
-  for (const seg of combined.split('/')) {
-    if (!seg || seg === '.')
-      continue;
-    if (seg === '..') {
-      if (!parts.length)
-        return href;
-      parts.pop();
-    }
-    else {
-      parts.push(seg);
-    }
-  }
-  return `/api/projects/${encodeURIComponent(props.projectId)}/workspace/files/raw?path=${encodeURIComponent(parts.join('/'))}`;
-}
-
 const html = computed(() => {
   const renderer = new marked.Renderer();
   renderer.image = ({ href, title, text }) => {
-    const src = resolveImageUrl(href || '');
+    const src = resolveImageSrc(props.projectId, props.currentFilePath, href || '');
+    const s = src ? ` src="${src.replaceAll('"', '&quot;')}"` : '';
     const t = title ? ` title="${title.replaceAll('"', '&quot;')}"` : '';
     const a = (text || '').replaceAll('"', '&quot;');
-    return `<img src="${src}" alt="${a}"${t} loading="lazy" />`;
+    return `<img${s} alt="${a}"${t} loading="lazy" />`;
   };
   renderer.link = ({ href, title, text }) => {
     const safeHref = (href || '').replaceAll('"', '&quot;');

@@ -2,8 +2,8 @@
 import type { TextFilePayload } from '@gitpulse/shared';
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-vue-next';
 import { ref } from 'vue';
+import FileDiffViewer from '@/components/editor/FileDiffViewer.vue';
 import { Button } from '@/components/ui';
-import FileDiffViewer from './FileDiffViewer.vue';
 
 defineProps<{
   filename: string

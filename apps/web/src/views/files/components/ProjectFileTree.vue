@@ -30,13 +30,14 @@ import {
   Search,
   X,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { fetchDirectoryTree, revealInFolder, searchFiles } from '@/api/workspace';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { fetchDirectoryTree, revealInFolder, searchFiles } from '@/api/projectFiles';
+import { useResolvedDark } from '@/components/editor/pierreWorker';
 import { Button, Input, SelectField } from '@/components/ui';
 import { desktop } from '@/layouts/desktop';
 import { notify } from '@/services/notify';
-import { ancestorDirs } from '@/stores/workspaceEditor';
-import { useResolvedDark } from './pierreWorker';
+import { ancestorDirs } from '@/stores/projectFiles';
+import { basename, dirname } from '@/utils/projectPath';
 
 const props = defineProps<{
   projects: Project[]
@@ -56,10 +57,21 @@ const emit = defineEmits<{
   'refresh': []
 }>();
 
-const treeWidth = useStorage('gp-workspace-tree-width', 260);
+const TREE_MIN = 200;
+const TREE_MAX = 420;
+const TREE_DEFAULT = 260;
+const storedWidth = useStorage('gp-workspace-tree-width', TREE_DEFAULT);
+const clampWidth = (value: number) => Math.max(TREE_MIN, Math.min(TREE_MAX, Math.round(Number.isFinite(value) ? value : TREE_DEFAULT)));
+const treeWidth = computed({
+  get: () => clampWidth(storedWidth.value),
+  set: (value: number) => { storedWidth.value = clampWidth(value); },
+});
 const isDark = useResolvedDark();
 const hostRef = ref<HTMLElement>();
+const menuRef = ref<HTMLElement>();
 const resizing = ref(false);
+let stopResize: (() => void) | null = null;
+let lastSecondaryPointer = Number.NEGATIVE_INFINITY;
 
 const searchQuery = ref('');
 const searchResults = ref<SearchFileHit[]>([]);
@@ -147,16 +159,6 @@ const changedMap = computed(() => {
     map.set(f.path, f);
   return map;
 });
-
-function basename(p: string): string {
-  const idx = p.lastIndexOf('/');
-  return idx >= 0 ? p.slice(idx + 1) : p;
-}
-
-function dirname(p: string): string {
-  const idx = p.lastIndexOf('/');
-  return idx >= 0 ? p.slice(0, idx) : '';
-}
 
 function mapGitStatus(kind: ChangedFileEntry['changeKind']): GitStatus {
   switch (kind) {
@@ -266,6 +268,7 @@ function buildGitStatusEntries(): GitStatusEntry[] {
 }
 
 function destroyTree() {
+  contextMenu.value = null;
   try {
     loadConn?.dispose();
   }
@@ -353,6 +356,8 @@ function mountTree(preserveExpanded?: readonly string[]) {
         buttonVisibility: 'when-needed',
         onOpen(item, ctx) {
           contextMenu.value = { item, rect: ctx.anchorRect, close: ctx.close };
+          const byPointer = performance.now() - lastSecondaryPointer < 1000;
+          void nextTick(() => (byPointer ? menuRef.value : menuItems()[0])?.focus());
         },
         onClose() {
           contextMenu.value = null;
@@ -440,6 +445,11 @@ async function revealPath(filePath: string) {
   }
 }
 
+function onTreePointerDown(event: PointerEvent) {
+  if (event.button === 2 || event.ctrlKey || event.pointerType === 'touch')
+    lastSecondaryPointer = performance.now();
+}
+
 function onTreeDblClick() {
   if (lastSelectedFilePath)
     emit('openFile', { path: lastSelectedFilePath, isPreview: false });
@@ -493,8 +503,42 @@ function refreshAll() {
 }
 
 function closeContextMenu() {
-  contextMenu.value?.close({ restoreFocus: false });
+  contextMenu.value?.close();
   contextMenu.value = null;
+}
+
+function menuItems() {
+  return [...menuRef.value?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []];
+}
+
+function onMenuPointerMove(event: PointerEvent) {
+  const item = (event.target as HTMLElement).closest<HTMLElement>('[role="menuitem"]');
+  if (item && item !== document.activeElement)
+    item.focus();
+}
+
+function setHighlight(event: FocusEvent, on: boolean) {
+  const item = (event.target as HTMLElement).closest('[role="menuitem"]');
+  item?.toggleAttribute('data-highlighted', on);
+}
+
+function onMenuKeydown(event: KeyboardEvent) {
+  const items = menuItems();
+  const current = items.indexOf(document.activeElement as HTMLElement);
+  const focusAt = (index: number) => items[(index + items.length) % items.length]?.focus();
+  if (event.key === 'ArrowDown')
+    focusAt(current + 1);
+  else if (event.key === 'ArrowUp')
+    focusAt(current < 0 ? -1 : current - 1);
+  else if (event.key === 'Home')
+    focusAt(0);
+  else if (event.key === 'End')
+    focusAt(-1);
+  else if (event.key === 'Tab')
+    closeContextMenu();
+  else
+    return;
+  event.preventDefault();
 }
 
 async function copyText(text: string, label: string) {
@@ -550,6 +594,7 @@ function startResize(event: PointerEvent) {
   if (event.button !== 0)
     return;
   event.preventDefault();
+  stopResize?.();
   const startX = event.clientX;
   const startWidth = treeWidth.value;
   resizing.value = true;
@@ -557,8 +602,7 @@ function startResize(event: PointerEvent) {
   document.body.style.cursor = 'col-resize';
 
   const onMove = (e: PointerEvent) => {
-    const next = Math.max(200, Math.min(420, Math.round(startWidth + (startX - e.clientX))));
-    treeWidth.value = next;
+    treeWidth.value = startWidth + (startX - e.clientX);
   };
   const onUp = () => {
     resizing.value = false;
@@ -566,9 +610,28 @@ function startResize(event: PointerEvent) {
     document.body.style.cursor = '';
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    stopResize = null;
   };
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  stopResize = onUp;
+}
+
+function onResizeKeydown(event: KeyboardEvent) {
+  const step = event.shiftKey ? 40 : 10;
+  if (event.key === 'ArrowLeft')
+    treeWidth.value += step;
+  else if (event.key === 'ArrowRight')
+    treeWidth.value -= step;
+  else if (event.key === 'Home')
+    treeWidth.value = TREE_MIN;
+  else if (event.key === 'End')
+    treeWidth.value = TREE_MAX;
+  else
+    return;
+  event.preventDefault();
 }
 
 watch(() => props.projectId, () => {
@@ -603,6 +666,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  stopResize?.();
   searchController?.abort();
   destroyTree();
 });
@@ -610,6 +674,7 @@ onBeforeUnmount(() => {
 
 <template>
   <aside
+    id="project-file-tree"
     class="file-tree-pane"
     :class="{ resizing }"
     :style="{ width: `${treeWidth}px` }"
@@ -618,9 +683,15 @@ onBeforeUnmount(() => {
     <div
       class="tree-resize-handle"
       role="separator"
+      tabindex="0"
       aria-orientation="vertical"
+      aria-controls="project-file-tree"
       aria-label="调整文件树宽度"
+      :aria-valuenow="treeWidth"
+      :aria-valuemin="TREE_MIN"
+      :aria-valuemax="TREE_MAX"
       @pointerdown="startResize"
+      @keydown="onResizeKeydown"
     />
 
     <header class="tree-header">
@@ -785,6 +856,7 @@ onBeforeUnmount(() => {
         <div
           ref="hostRef"
           class="pierre-tree-host"
+          @pointerdown.capture="onTreePointerDown"
           @dblclick="onTreeDblClick"
         />
       </section>
@@ -793,32 +865,40 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div
         v-if="contextMenu"
+        ref="menuRef"
         class="codex-menu tree-context-menu"
         data-file-tree-context-menu-root="true"
         role="menu"
+        :aria-label="contextMenu.item.name"
+        tabindex="-1"
         :style="contextMenuStyle"
+        @keydown="onMenuKeydown"
+        @pointermove="onMenuPointerMove"
+        @pointerleave="menuRef?.focus()"
+        @focusin="setHighlight($event, true)"
+        @focusout="setHighlight($event, false)"
       >
         <template v-if="contextMenu.item.kind === 'file'">
-          <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('open')">
+          <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('open')">
             <FileCode2 :size="14" />打开文件
           </button>
-          <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('pin')">
+          <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('pin')">
             <Pin :size="14" />在固定标签页打开
           </button>
-          <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('diff')">
+          <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('diff')">
             <GitCompareArrows :size="14" />查看 Git 差异
           </button>
-          <div class="ctx-sep" />
+          <div class="ctx-sep" role="separator" />
         </template>
-        <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('copy-rel')">
+        <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('copy-rel')">
           <Copy :size="14" />复制相对路径
         </button>
-        <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('copy-abs')">
+        <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('copy-abs')">
           <Copy :size="14" />复制绝对路径
         </button>
         <template v-if="desktop">
-          <div class="ctx-sep" />
-          <button type="button" role="menuitem" class="ctx-item" @click="runContextAction('reveal')">
+          <div class="ctx-sep" role="separator" />
+          <button type="button" role="menuitem" tabindex="-1" class="ctx-item" @click="runContextAction('reveal')">
             <FolderOpen :size="14" />在资源管理器中显示
           </button>
         </template>
@@ -860,9 +940,16 @@ onBeforeUnmount(() => {
   background: transparent;
   transition: background 120ms ease 150ms;
 }
+.tree-resize-handle:focus {
+  outline: none;
+}
 .tree-resize-handle:hover::after,
 .file-tree-pane.resizing .tree-resize-handle::after {
   background: var(--color-border-strong);
+}
+.tree-resize-handle:focus-visible::after {
+  background: var(--color-ring);
+  transition-delay: 0s;
 }
 .tree-header {
   display: flex;
@@ -956,9 +1043,20 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
 }
+.tree-scroll-body {
+  overflow-y: hidden;
+}
 .changed-section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-height: 40%;
   border-bottom: var(--hairline) solid var(--color-border-subtle);
   padding-bottom: 4px;
+}
+.changed-list {
+  min-height: 0;
+  overflow-y: auto;
 }
 .section-toggle,
 .section-label {
@@ -1080,11 +1178,20 @@ onBeforeUnmount(() => {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: 120px;
+  min-height: 0;
 }
 .pierre-tree-host {
+  position: relative;
   flex: 1;
-  padding: 0 4px 12px;
+  min-height: 0;
+}
+/* The tree virtualizes its rows, so its injected wrapper needs a definite height to render any. */
+.pierre-tree-host :deep(.pierre-tree-wrap) {
+  position: absolute;
+  inset: 0 4px 12px;
+}
+.pierre-tree-host :deep(file-tree-container) {
+  height: 100%;
 }
 .tree-state {
   display: flex;
@@ -1115,8 +1222,8 @@ onBeforeUnmount(() => {
   justify-content: flex-start;
   gap: 8px;
 }
-.ctx-item:hover {
-  background: var(--color-background-secondary-ghost-hover);
+.tree-context-menu:focus {
+  outline: none;
 }
 .ctx-sep {
   height: 1px;

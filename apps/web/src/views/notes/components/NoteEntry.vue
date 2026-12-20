@@ -2,8 +2,8 @@
 import type { Note } from '@gitpulse/shared';
 import { FolderGit2, Pencil, Trash2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
+import MarkdownReadonlyView from '@/components/editor/MarkdownReadonlyView.vue';
 import { Button } from '@/components/ui';
-import MarkdownReadonlyView from '@/components/workspace/MarkdownReadonlyView.vue';
 
 const props = defineProps<{ note: Note, project: string, disabled: boolean, active: boolean }>();
 defineEmits<{ edit: [], remove: [] }>();

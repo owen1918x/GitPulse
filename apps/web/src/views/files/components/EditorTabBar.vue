@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { WorkspaceTab } from '@/stores/workspaceEditor';
+import type { ProjectFileTab } from '@/stores/projectFiles';
 import { FileCode2, FileText, GitCompareArrows, X } from 'lucide-vue-next';
 import { computed, nextTick } from 'vue';
-import { isMarkdownPath } from '@/stores/workspaceEditor';
+import { isMarkdownPath } from '@/stores/projectFiles';
+import { basename, dirname } from '@/utils/projectPath';
 
 const props = defineProps<{
-  tabs: WorkspaceTab[]
+  tabs: ProjectFileTab[]
   activeTabId: string | null
 }>();
 
@@ -15,16 +16,10 @@ const emit = defineEmits<{
   close: [tabId: string]
 }>();
 
-function basename(filePath: string): string {
-  const idx = filePath.lastIndexOf('/');
-  return idx >= 0 ? filePath.slice(idx + 1) : filePath;
-}
-
 function parentDir(filePath: string): string {
-  const idx = filePath.lastIndexOf('/');
-  if (idx < 0)
+  const dir = dirname(filePath);
+  if (!dir)
     return '';
-  const dir = filePath.slice(0, idx);
   const parts = dir.split('/');
   return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : dir;
 }

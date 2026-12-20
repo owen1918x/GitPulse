@@ -2,10 +2,10 @@
 import type { Note } from '@gitpulse/shared';
 import { computed, ref, watch } from 'vue';
 import { useApp } from '@/client';
+import LiveMarkdownEditor from '@/components/editor/LiveMarkdownEditor.vue';
 import { Button, SelectField } from '@/components/ui';
 import SuggestionInput from '@/components/ui/SuggestionInput.vue';
 import TimePicker from '@/components/ui/time-picker/TimePicker.vue';
-import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
 import WorkspaceDate from '@/components/WorkspaceDate.vue';
 import { noteCategories, noteProjects } from '@/views/notes/noteOptions';
 

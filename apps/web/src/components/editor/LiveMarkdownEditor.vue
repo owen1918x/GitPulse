@@ -5,6 +5,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { FolderGit2 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { resolveImageSrc } from '@/api/projectFiles';
 import { createLiveMarkdownExtensions, readOnlyCompartment, readOnlyExtension } from './codemirror';
 import { frontmatterField } from './codemirror/state-fields';
 import FrontmatterBar from './FrontmatterBar.vue';
@@ -61,33 +62,6 @@ watch(filteredProjects, (items) => {
   if (mentionIndex.value >= items.length)
     mentionIndex.value = 0;
 });
-
-function resolveImageSrc(rawHref: string): string | null {
-  if (/^(?:https?:\/\/|data:image\/)/i.test(rawHref))
-    return rawHref;
-  if (!props.projectId || rawHref.startsWith('//') || rawHref.startsWith('\\'))
-    return null;
-  const dir = props.currentFilePath?.includes('/')
-    ? props.currentFilePath.slice(0, props.currentFilePath.lastIndexOf('/'))
-    : '';
-  const combined = rawHref.startsWith('/') ? rawHref.slice(1) : (dir ? `${dir}/${rawHref}` : rawHref);
-  const parts: string[] = [];
-  for (const seg of combined.split('/')) {
-    if (!seg || seg === '.')
-      continue;
-    if (seg === '..') {
-      if (!parts.length)
-        return null;
-      parts.pop();
-    }
-    else {
-      parts.push(seg);
-    }
-  }
-  if (!parts.length)
-    return null;
-  return `/api/projects/${encodeURIComponent(props.projectId)}/workspace/files/raw?path=${encodeURIComponent(parts.join('/'))}`;
-}
 
 function registerMermaidHost(portal: MermaidPortalHost) {
   mermaidPortals.value = [...mermaidPortals.value.filter(p => p.host !== portal.host), portal];
@@ -176,7 +150,7 @@ function mountEditor() {
     onSave: () => emit('save'),
     onCancel: () => emit('cancel'),
     openFileLink: href => emit('openFileLink', href),
-    resolveImageSrc: props.preset === 'full' ? resolveImageSrc : undefined,
+    resolveImageSrc: props.preset === 'full' ? href => resolveImageSrc(props.projectId, props.currentFilePath, href) : undefined,
     registerMermaidHost: props.preset === 'full' ? registerMermaidHost : undefined,
     onMentionTrigger: props.projects
       ? (q, coords) => {

@@ -8,7 +8,7 @@ import type {
   FileDiffResponse,
   TextFilePayload,
 } from '@gitpulse/shared';
-import type { FileViewMode } from '@/stores/workspaceEditor';
+import type { FileViewMode } from '@/stores/projectFiles';
 import { onKeyStroke, useWindowSize } from '@vueuse/core';
 import {
   Copy,
@@ -32,8 +32,11 @@ import {
   rawFileUrl,
   SaveFileConflictError,
   saveFileContent,
-} from '@/api/workspace';
+} from '@/api/projectFiles';
 import { useApp } from '@/client';
+import FileDiffViewer from '@/components/editor/FileDiffViewer.vue';
+import LiveMarkdownEditor from '@/components/editor/LiveMarkdownEditor.vue';
+import MarkdownReadonlyView from '@/components/editor/MarkdownReadonlyView.vue';
 import {
   Button,
   Dialog,
@@ -44,29 +47,26 @@ import {
   DialogTitle,
   SegmentedControl,
 } from '@/components/ui';
-import CodeFileEditor from '@/components/workspace/CodeFileEditor.vue';
-import ConflictReviewBanner from '@/components/workspace/ConflictReviewBanner.vue';
-import DiffComparisonBar from '@/components/workspace/DiffComparisonBar.vue';
-import EditorTabBar from '@/components/workspace/EditorTabBar.vue';
-import FileDiffViewer from '@/components/workspace/FileDiffViewer.vue';
-import GitBlameOverlay from '@/components/workspace/GitBlameOverlay.vue';
-import LiveMarkdownEditor from '@/components/workspace/LiveMarkdownEditor.vue';
-import MarkdownReadonlyView from '@/components/workspace/MarkdownReadonlyView.vue';
-import ProjectFileTree from '@/components/workspace/ProjectFileTree.vue';
 import { fileTreeHidden, sidebarCollapsed } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
 import { notify } from '@/services/notify';
 import {
-
   isImagePath,
   isMarkdownPath,
-  useWorkspaceEditorStore,
-} from '@/stores/workspaceEditor';
+  useProjectFilesStore,
+} from '@/stores/projectFiles';
+import { resolveProjectPath } from '@/utils/projectPath';
+import CodeFileEditor from './components/CodeFileEditor.vue';
+import ConflictReviewBanner from './components/ConflictReviewBanner.vue';
+import DiffComparisonBar from './components/DiffComparisonBar.vue';
+import EditorTabBar from './components/EditorTabBar.vue';
+import GitBlameOverlay from './components/GitBlameOverlay.vue';
+import ProjectFileTree from './components/ProjectFileTree.vue';
 
 const { state } = useApp();
 const route = useRoute();
 const router = useRouter();
-const store = useWorkspaceEditorStore();
+const store = useProjectFilesStore();
 const { width: viewportWidth } = useWindowSize();
 
 const mdEditorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
@@ -377,33 +377,8 @@ function handleOpenFile(payload: { path: string, isPreview: boolean, showChanges
   void loadTabFile(tab.tabId);
 }
 
-function resolveRelativeLink(href: string): string | null {
-  const tab = activeTab.value;
-  if (!tab)
-    return null;
-  const cleanHref = href.split('#')[0].split('?')[0].trim();
-  if (!cleanHref)
-    return null;
-  const dir = tab.path.includes('/') ? tab.path.slice(0, tab.path.lastIndexOf('/')) : '';
-  const combined = cleanHref.startsWith('/') ? cleanHref.slice(1) : (dir ? `${dir}/${cleanHref}` : cleanHref);
-  const parts: string[] = [];
-  for (const seg of combined.split('/')) {
-    if (!seg || seg === '.')
-      continue;
-    if (seg === '..') {
-      if (!parts.length)
-        return null;
-      parts.pop();
-    }
-    else {
-      parts.push(seg);
-    }
-  }
-  return parts.length ? parts.join('/') : null;
-}
-
 function onOpenFileLink(href: string) {
-  const target = resolveRelativeLink(href);
+  const target = activeTab.value ? resolveProjectPath(activeTab.value.path, href) : null;
   if (!target || !currentProjectId.value)
     return;
   handleOpenFile({ path: target, isPreview: true });
@@ -588,9 +563,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="desktop-page workspace-page" aria-label="项目文件">
+  <section class="desktop-page files-page" aria-label="项目文件">
     <!-- Empty state when no active projects exist -->
-    <div v-if="!activeProjects.length" class="workspace-empty">
+    <div v-if="!activeProjects.length" class="files-empty">
       <FolderOpen :size="36" class="empty-icon" />
       <h2>尚未添加本地项目仓库</h2>
       <p class="muted">
@@ -601,7 +576,7 @@ onBeforeUnmount(() => {
       </Button>
     </div>
 
-    <div v-else class="workspace-body">
+    <div v-else class="files-body">
       <!-- Center Content Area (Tabs + Toolbar + Editor/Markdown/Diff) -->
       <div class="editor-column">
         <EditorTabBar
@@ -708,7 +683,7 @@ onBeforeUnmount(() => {
         <!-- Main Viewer / Editor Surface -->
         <div class="editor-stage">
           <!-- No file selected -->
-          <div v-if="!activeTab" class="workspace-empty">
+          <div v-if="!activeTab" class="files-empty">
             <FolderOpen :size="32" class="empty-icon" />
             <h3>{{ currentProject?.name || '项目文件' }}</h3>
             <p class="muted">
@@ -720,7 +695,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Loading -->
-          <div v-else-if="loadingTabs[activeTab.tabId]" class="workspace-empty">
+          <div v-else-if="loadingTabs[activeTab.tabId]" class="files-empty">
             <RefreshCw :size="20" class="spin muted" />
             <p class="muted">
               正在读取 {{ activeTab.path }}…
@@ -728,7 +703,7 @@ onBeforeUnmount(() => {
           </div>
 
           <!-- Load Error -->
-          <div v-else-if="errorTabs[activeTab.tabId]" class="workspace-empty">
+          <div v-else-if="errorTabs[activeTab.tabId]" class="files-empty">
             <FileWarning :size="28" class="empty-icon" />
             <p>{{ errorTabs[activeTab.tabId] }}</p>
             <Button variant="outline" size="sm" @click="loadTabFile(activeTab.tabId, true)">
@@ -738,31 +713,31 @@ onBeforeUnmount(() => {
 
           <!-- Git Diff View -->
           <template v-else-if="activeTab.showChanges">
-            <div v-if="activeDiffLoading" class="workspace-empty">
+            <div v-if="activeDiffLoading" class="files-empty">
               <RefreshCw :size="20" class="spin muted" />
               <p class="muted">
                 正在计算 Git 差异…
               </p>
             </div>
-            <div v-else-if="activeDiffError" class="workspace-empty">
+            <div v-else-if="activeDiffError" class="files-empty">
               <p>{{ activeDiffError }}</p>
               <Button variant="outline" size="sm" @click="loadActiveFileDiff">
                 重试
               </Button>
             </div>
-            <div v-else-if="activeDiff?.isBinary" class="workspace-empty">
+            <div v-else-if="activeDiff?.isBinary" class="files-empty">
               <FileWarning :size="28" class="empty-icon" />
               <p class="muted">
                 二进制文件暂不支持文本差异对比。
               </p>
             </div>
-            <div v-else-if="activeDiff?.diffTooLarge" class="workspace-empty">
+            <div v-else-if="activeDiff?.diffTooLarge" class="files-empty">
               <FileWarning :size="28" class="empty-icon" />
               <p class="muted">
                 该文件差异超过体积上限，已跳过逐行对比。
               </p>
             </div>
-            <div v-else-if="!activeDiff || activeDiff.changeKind === 'unchanged'" class="workspace-empty">
+            <div v-else-if="!activeDiff || activeDiff.changeKind === 'unchanged'" class="files-empty">
               <p class="muted">
                 当前对比范围内，{{ activeTab.path }} 没有文本差异。
               </p>
@@ -791,7 +766,7 @@ onBeforeUnmount(() => {
                 {{ activeBinary.mimeType }} · {{ formatBytes(activeBinary.sizeBytes) }}
               </p>
             </div>
-            <div v-else class="workspace-empty">
+            <div v-else class="files-empty">
               <FileWarning :size="30" class="empty-icon" />
               <h3>二进制文件</h3>
               <p class="muted">
@@ -917,11 +892,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.workspace-page {
+.files-page {
   min-width: 0;
   overflow: hidden;
 }
-.workspace-body {
+.files-body {
   display: flex;
   flex: 1;
   min-height: 0;
@@ -1037,7 +1012,7 @@ onBeforeUnmount(() => {
 .binary-meta {
   font-size: var(--text-xs);
 }
-.workspace-empty {
+.files-empty {
   display: flex;
   flex-direction: column;
   align-items: center;

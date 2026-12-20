@@ -5,8 +5,8 @@ import { Editor } from '@pierre/diffs/edit';
 import { useStorage } from '@vueuse/core';
 import { CornerDownLeft, Lock, WrapText, X } from 'lucide-vue-next';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { getSharedPierreWorkerPool, useResolvedDark } from '@/components/editor/pierreWorker';
 import { Button, Input } from '@/components/ui';
-import { getSharedPierreWorkerPool, useResolvedDark } from './pierreWorker';
 
 const props = withDefaults(defineProps<{
   filename: string

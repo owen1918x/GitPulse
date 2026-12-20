@@ -4,6 +4,7 @@ import { groupByProject } from '@gitpulse/shared';
 import { ChevronDown, ChevronLeft, ChevronRight, GitBranch, GitCommitHorizontal, LoaderCircle, Search, X } from 'lucide-vue-next';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useApp } from '@/client';
+import FileDiffViewer from '@/components/editor/FileDiffViewer.vue';
 import {
   Button,
   Dialog,
@@ -13,7 +14,6 @@ import {
   Input,
   SelectField,
 } from '@/components/ui';
-import FileDiffViewer from '@/components/workspace/FileDiffViewer.vue';
 import { useStatistics } from '@/views/dashboard/composables/useStatistics';
 import CompactActivity from './CompactActivity.vue';
 

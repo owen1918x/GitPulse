@@ -12,6 +12,7 @@ import type {
   SaveFileResponse,
   TextFilePayload,
 } from '@gitpulse/shared';
+import { isExternalHref, resolveProjectPath } from '@/utils/projectPath';
 
 export class SaveFileConflictError extends Error {
   constructor(
@@ -121,4 +122,13 @@ export function fetchFileDiff(
 
 export function rawFileUrl(projectId: string, path: string) {
   return `${base(projectId)}/files/raw?path=${encodeURIComponent(path)}`;
+}
+
+export function resolveImageSrc(projectId: string | undefined, fromFile: string | undefined, href: string) {
+  if (isExternalHref(href))
+    return href;
+  if (!projectId)
+    return null;
+  const path = resolveProjectPath(fromFile, href);
+  return path ? rawFileUrl(projectId, path) : null;
 }
