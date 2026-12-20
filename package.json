@@ -11,6 +11,7 @@
     "start:web": "node dist/server.mjs",
     "dev:desktop": "node scripts/desktop/run.mjs dev",
     "test:desktop-dev": "node scripts/test-desktop-dev.mjs",
+    "test:desktop": "node scripts/test-desktop.mjs",
     "start:desktop": "node scripts/desktop/run.mjs packaged",
     "build": "pnpm --filter @gitpulse/web build && node tooling/build-server.mjs",
     "test": "vitest run tests/unit",

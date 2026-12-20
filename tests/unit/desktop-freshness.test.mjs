@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -78,13 +78,82 @@ it.each([true, false])('仅轮换未经手动修改的自动构建，目录是�
   await publishBuild({ target, root: build, stage, digest, automatic: true });
   expect(isCurrent({ target, executable: join(target, 'program') }, digest)).toBe(true);
   if (modified) {
-    const { readdir } = await import('node:fs/promises');
     const saved = (await readdir(root)).find(name => name.startsWith('app.previous-'));
     expect(await readFile(join(root, saved, 'notes'), 'utf8')).toBe('keep');
   }
   else {
     expect(await readFile(join(stage, 'superseded', 'program'), 'utf8')).toBe('old');
   }
+});
+
+async function publish(version, automatic = false, blockedBackup) {
+  const stage = await mkdtemp(join(root, 'stage-'));
+  if (blockedBackup) {
+    const destination = join(stage, blockedBackup.replace('app.previous-', 'superseded-'));
+    await mkdir(destination);
+    await writeFile(join(destination, 'locked'), 'locked');
+  }
+  const build = join(stage, 'app');
+  await mkdir(build);
+  await writeFile(join(build, 'program'), version);
+  await publishBuild({ target: join(root, 'app'), root: build, stage, digest: 'a'.repeat(64), automatic });
+  await rm(stage, { recursive: true });
+}
+
+const backups = async () => (await readdir(root)).filter(name => name.startsWith('app.previous-'));
+
+it('连续手动打包只保留最近一份回退版本', async () => {
+  for (const version of ['1', '2', '3', '4'])
+    await publish(version);
+  const saved = await backups();
+  expect(saved).toHaveLength(1);
+  expect(await readFile(join(root, saved[0], 'program'), 'utf8')).toBe('3');
+});
+
+it('回退副本暂时无法移动时下次轮换会重试', async () => {
+  await publish('1');
+  await publish('2');
+  const [blocked] = await backups();
+  await publish('3', false, blocked);
+  expect(await backups()).toHaveLength(2);
+  await publish('4');
+  const saved = await backups();
+  expect(saved).toHaveLength(1);
+  expect(await readFile(join(root, saved[0], 'program'), 'utf8')).toBe('3');
+});
+
+it('拒绝通过符号链接读取或覆盖回退记录', async (context) => {
+  await publish('1');
+  await publish('2');
+  const record = join(root, 'app.rollback');
+  await rename(record, join(root, 'other'));
+  try {
+    await symlink(join(root, 'other'), record, 'file');
+  }
+  catch (error) {
+    if (error.code === 'EPERM')
+      return context.skip();
+    throw error;
+  }
+  await publish('3');
+  expect((await lstat(record)).isSymbolicLink()).toBe(true);
+  expect(await backups()).toHaveLength(2);
+});
+
+it('轮换不删除旧格式目录、改动过的回退版本和发布包', async () => {
+  await publish('1');
+  await publish('2', true);
+  const [saved] = await backups();
+  await writeFile(join(root, saved, 'notes'), 'keep');
+  await mkdir(join(root, 'app.previous-1234567890123'));
+  await writeFile(join(root, 'release.zip'), 'zip');
+  await publish('3');
+  await publish('4');
+  await publish('5');
+  expect(await readFile(join(root, saved, 'notes'), 'utf8')).toBe('keep');
+  expect(await backups()).toContain('app.previous-1234567890123');
+  expect(await readFile(join(root, 'release.zip'), 'utf8')).toBe('zip');
+  expect(await backups()).toHaveLength(3);
 });
 
 it('提交构建指纹失败时恢复原程序', async () => {

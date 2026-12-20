@@ -104,12 +104,58 @@ export function isCurrent({ target, executable }, digest) {
   }
 }
 
+// Only retire a backup we recorded ourselves and whose contents still match.
+async function rotateBackup(target, stage, timestamp, previous) {
+  const old = `${target}.previous-${timestamp}`;
+  const stamp = /^(?<automatic>auto:)?[a-f0-9]{64}:(?<digest>[a-f0-9]{64})$/.exec(previous)?.groups;
+  if (!stamp || runtimeDigest(old) !== stamp.digest) {
+    process.stderr.write('旧程序缺少有效指纹或内容已变更，已单独保留。\n');
+    return;
+  }
+  if (stamp.automatic) {
+    await rename(old, join(stage, 'superseded'));
+    return;
+  }
+
+  const record = `${target}.rollback`;
+  const info = lstatSync(record, { throwIfNoEntry: false });
+  if (info && !info.isFile())
+    throw new Error('回退记录不是普通文件');
+  const entries = info ? readFileSync(record, 'utf8').split('\n') : [];
+  const retained = [`${timestamp}:${stamp.digest}`];
+  for (const entry of entries) {
+    const prior = /^(?<time>\d{13}):(?<digest>[a-f0-9]{64})$/.exec(entry)?.groups;
+    if (!prior || prior.time === timestamp)
+      continue;
+    const backup = `${target}.previous-${prior.time}`;
+    try {
+      if (!lstatSync(backup, { throwIfNoEntry: false }))
+        continue;
+      if (runtimeDigest(backup) !== prior.digest) {
+        process.stderr.write('回退副本内容已变更，已单独保留。\n');
+        continue;
+      }
+      await rename(backup, join(stage, `superseded-${prior.time}`));
+    }
+    catch {
+      retained.push(entry);
+      process.stderr.write('旧回退副本暂时无法清理，下次轮换时重试。\n');
+    }
+  }
+  const next = join(stage, 'rollback');
+  await writeFile(next, retained.join('\n'));
+  await rename(next, record);
+}
+
 export async function publishBuild({ root, target, stage, digest, automatic }) {
   const record = `${target}.sha256`;
   const next = join(stage, 'stamp');
-  const old = `${target}.previous-${Date.now()}`;
+  let time = Date.now();
+  while (existsSync(`${target}.previous-${time}`))
+    time++;
+  const old = `${target}.previous-${time}`;
   const exists = existsSync(target);
-  const previous = automatic && exists && existsSync(record) ? readFileSync(record, 'utf8') : '';
+  const previous = exists && existsSync(record) && lstatSync(record).isFile() ? readFileSync(record, 'utf8') : '';
   const stamp = buildStamp(root, digest);
   await writeFile(next, automatic ? `auto:${stamp}` : stamp);
   if (exists) {
@@ -135,12 +181,9 @@ export async function publishBuild({ root, target, stage, digest, automatic }) {
       await rename(old, target);
     throw error;
   }
-  // An old marker alone cannot prove that the directory is still ours.
-  const cached = /^auto:[a-f0-9]{64}:([a-f0-9]{64})$/.exec(previous);
-  if (cached) {
+  if (exists) {
     try {
-      if (cached[1] === runtimeDigest(old))
-        await rename(old, join(stage, 'superseded'));
+      await rotateBackup(target, stage, String(time), previous);
     }
     catch {
       process.stderr.write('旧构建无法安全清理，已保留回退副本。\n');
