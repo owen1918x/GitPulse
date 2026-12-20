@@ -93,7 +93,7 @@ function onOpenChange(next: boolean) {
 
 <template>
   <Dialog :open="settingsOpen" @update:open="onOpenChange">
-    <DialogContent class="settings-modal settings system" :show-close="false">
+    <DialogContent class="settings-modal" :show-close="false">
       <DialogTitle class="sr-only">
         系统设置
       </DialogTitle>
@@ -101,7 +101,8 @@ function onOpenChange(next: boolean) {
         管理桌面外观、统计规则、数据备份与隐私权限
       </DialogDescription>
 
-      <div class="settings-dialog-shell" @click.capture="onBodyClick">
+      <!-- The section styles are scoped here: DialogContent is portalled and doesn't carry this component's scope id. -->
+      <div class="settings-dialog-shell settings system" @click.capture="onBodyClick">
         <aside class="settings-dialog-sidebar">
           <div class="settings-sidebar-top">
             <button
@@ -159,7 +160,7 @@ function onOpenChange(next: boolean) {
             </div>
           </header>
 
-          <div :key="`${tab}-${settingsLink.seq}`" class="settings-dialog-body scrollbar-on-hover" :inert="busy" :aria-busy="busy">
+          <div :key="`${tab}-${settingsLink.seq}`" class="settings-dialog-body preferences-body scrollbar-on-hover" :inert="busy" :aria-busy="busy">
             <GeneralPreferences v-if="tab === '基础设置'" />
             <StatisticsRules v-else-if="tab === '统计规则'" />
             <DataMaintenance v-else-if="tab === '数据管理'" />
@@ -279,10 +280,17 @@ function onOpenChange(next: boolean) {
 }
 
 .settings-dialog-body {
+  /* Rendered outside the app shell, so the page spacing variables the section styles use are set here. */
+  --page-x: 28px;
+  --page-y: 20px;
   flex: 1;
   min-height: 0;
+}
+
+/* Outranks the task page's narrow-window `overflow: visible`; the dialog itself clips overflow. */
+.settings-dialog-shell .settings-dialog-body {
   overflow: auto;
-  padding: 20px 28px 28px;
+  padding-bottom: 28px;
 }
 
 @media (max-width: 720px) {
