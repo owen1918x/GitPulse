@@ -1,0 +1,37 @@
+diff --git a/lib/disk.js b/lib/disk.js
+index 2a477720ef1ae97015829ff7192672433453bfb7..ecfc1533310dc77a92d4c7ee33485eb6adaca62c 100644
+--- a/lib/disk.js
++++ b/lib/disk.js
+@@ -48,6 +48,14 @@ const util_1 = require("util");
+ const stream = __importStar(require("stream"));
+ const pipeline = (0, util_1.promisify)(stream.pipeline);
+ let filesystemCache = Object.create(null);
++// Resolve only once the archive is flushed and closed, so callers can read it immediately.
++function finishStream(out) {
++    return new Promise((resolve, reject) => {
++        out.once('error', reject);
++        out.once('close', () => resolve());
++        out.end();
++    });
++}
+ async function copyFile(dest, src, filename) {
+     const srcFile = path.join(src, filename);
+     const targetFile = path.join(dest, filename);
+@@ -85,7 +93,7 @@ const writeFileListToStream = async function (dest, filesystem, out, lists, meta
+         const link = await wrapped_fs_1.default.readlink(file.filename);
+         await createSymlink(dest, filename, link);
+     }
+-    return out.end();
++    return finishStream(out);
+ };
+ async function writeFilesystem(dest, filesystem, lists, metadata) {
+     const out = await createFilesystemWriteStream(filesystem, dest);
+@@ -123,7 +131,7 @@ async function streamFilesystem(dest, filesystem, lists) {
+         // the symlink needs to be recreated outside in .unpacked
+         await createSymlink(dest, file.filename, file.link);
+     }
+-    return out.end();
++    return finishStream(out);
+ }
+ function readArchiveHeaderSync(archivePath) {
+     const fd = wrapped_fs_1.default.openSync(archivePath, 'r');
