@@ -8,7 +8,12 @@ import { buttonVariants } from './variants';
 
 interface Props extends PrimitiveProps {
   variant?: ButtonVariants['variant']
+  tone?: ButtonVariants['tone']
   size?: ButtonVariants['size']
+  /** Square button sized to the control height, for icon-only actions. */
+  uniform?: boolean
+  pill?: boolean
+  squircle?: boolean
   class?: HTMLAttributes['class']
 }
 const props = withDefaults(defineProps<Props>(), { as: 'button' });
@@ -19,7 +24,11 @@ const props = withDefaults(defineProps<Props>(), { as: 'button' });
     :as="as"
     :as-child="asChild"
     data-slot="button"
-    :class="cn(buttonVariants({ variant, size }), props.class)"
+    :data-variant="variant ?? 'solid'"
+    :data-uniform="uniform || undefined"
+    :data-pill="pill || undefined"
+    :data-squircle="squircle || undefined"
+    :class="cn(buttonVariants({ variant, tone, size, uniform, pill }), props.class)"
   >
     <slot />
   </Primitive>

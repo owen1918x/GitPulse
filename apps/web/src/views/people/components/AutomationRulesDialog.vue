@@ -9,6 +9,7 @@ import {
   DialogTitle,
   Textarea,
 } from '@/components/ui';
+import { shakeDialog } from '@/utils/shake';
 
 const { state, save, notify } = useApp();
 const rules = ref<string>();
@@ -46,6 +47,7 @@ async function ruleSave() {
   catch {
     state.config.bots = previous;
     failed.value = true;
+    shakeDialog();
   }
   finally {
     saving.value = false;

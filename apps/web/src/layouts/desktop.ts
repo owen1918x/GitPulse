@@ -50,6 +50,10 @@ export function openSettings(link: { tab?: string, rule?: string, project?: stri
 export function isSettingsLink(to: { path: string }) {
   return to.path === '/settings';
 }
+
+export function modalOpen() {
+  return !!document.querySelector(':is(.overlay,[data-slot=dialog-content],[data-slot=alert-dialog-content]):not([data-state=closed])');
+}
 export const desktopInfo = ref<AppInfo & Preferences>();
 
 export async function openQuick() {

@@ -124,7 +124,7 @@ function short(date: string) {
     <hr>
     <div class="toolbar">
       <h2><RouterLink to="/notes">{{ selected === '今日' ? '工作记录' : '今日工作记录' }}</RouterLink></h2>
-      <small class="badge">{{ notes.length }}</small><span class="grow" /><Button variant="ghost" aria-label="添加工作记录" @click="openQuick()">
+      <small class="badge">{{ notes.length }}</small><span class="grow" /><Button variant="ghost" uniform aria-label="添加工作记录" @click="openQuick()">
         <Plus />
       </Button>
     </div>

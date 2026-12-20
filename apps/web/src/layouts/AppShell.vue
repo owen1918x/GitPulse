@@ -8,7 +8,7 @@ import { Toaster, TooltipProvider } from '@/components/ui';
 import AppSidebar from './AppSidebar.vue';
 import AppTopbar from './AppTopbar.vue';
 import ConnectionState from './ConnectionState.vue';
-import { desktop, desktopInfo, fileTreeHidden, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
+import { desktop, desktopInfo, fileTreeHidden, modalOpen, settingsOpen, sidebarCollapsed, sidebarWidth } from './desktop';
 import QuickActions from './QuickActions.vue';
 
 defineProps<{ error: string }>();
@@ -81,7 +81,7 @@ onKeyStroke(['k', 'K'], (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.repeat)
     return;
   e.preventDefault();
-  if (document.querySelector(':is(.overlay,[role=dialog],[role=alertdialog]):not([data-state=closed])') && !actions.value)
+  if (modalOpen() && !actions.value)
     return;
   drawer.value = false;
   actions.value = !actions.value;
@@ -93,7 +93,7 @@ onKeyStroke('\\', (e) => {
   toggleSidebar();
 });
 onKeyStroke(['b', 'B'], (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.repeat || route.path !== '/files')
+  if (!(e.metaKey || e.ctrlKey) || e.repeat || route.path !== '/files' || modalOpen())
     return;
   e.preventDefault();
   fileTreeHidden.value = !fileTreeHidden.value;

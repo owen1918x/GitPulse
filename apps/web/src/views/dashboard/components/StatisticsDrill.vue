@@ -55,9 +55,9 @@ function navigate(event: KeyboardEvent) {
           {{ drill.title }}
         </h1>
         <span v-if="singleDay" class="day-nav">
-          <Button variant="ghost" size="sm" aria-label="前一天" title="前一天（←）" @click="shiftDay(-1)"><ChevronLeft /></Button>
+          <Button variant="ghost" uniform size="sm" aria-label="前一天" title="前一天（←）" @click="shiftDay(-1)"><ChevronLeft /></Button>
           <small>{{ detailFilter.from }}</small>
-          <Button variant="ghost" size="sm" aria-label="后一天" title="后一天（→）" :disabled="detailFilter.from >= today" @click="shiftDay(1)"><ChevronRight /></Button>
+          <Button variant="ghost" uniform size="sm" aria-label="后一天" title="后一天（→）" :disabled="detailFilter.from >= today" @click="shiftDay(1)"><ChevronRight /></Button>
         </span>
         <small v-else>{{ detailFilter.from }}<template v-if="detailFilter.to !== detailFilter.from"> 至 {{ detailFilter.to }}</template></small>
       </div>

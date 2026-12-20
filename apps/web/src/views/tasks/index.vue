@@ -28,7 +28,7 @@ watch(() => route.query.plan, (id) => {
   <section class="desktop-page settings">
     <SettingsTabs title="任务中心">
       <template #actions>
-        <Button variant="ghost" title="刷新" aria-label="刷新" :disabled="busy" @click="perform(() => refresh())">
+        <Button variant="ghost" uniform title="刷新" aria-label="刷新" :disabled="busy" @click="perform(() => refresh())">
           <RotateCw :size="15" />
         </Button><Button
           variant="outline"

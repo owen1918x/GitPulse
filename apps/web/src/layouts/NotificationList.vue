@@ -86,7 +86,7 @@ function close(path: string) {
   <Popover v-model:open="open">
     <TooltipHint label="通知">
       <PopoverTrigger as-child>
-        <Button variant="ghost" aria-label="通知" :aria-description="`${count} 条通知`">
+        <Button variant="ghost" uniform aria-label="通知" :aria-description="`${count} 条通知`">
           <Bell /><i v-if="count" class="dot" />
         </Button>
       </PopoverTrigger>

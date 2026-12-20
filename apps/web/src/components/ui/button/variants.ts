@@ -6,22 +6,37 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'primary',
+        solid: 'primary',
+        soft: 'btn soft',
         outline: 'btn',
-        secondary: 'btn bg-[var(--hover)]!',
         ghost: 'icon',
-        quiet: 'icon quiet',
+        surface: 'btn surface',
         link: 'link',
-        destructive: 'btn text-[var(--danger)]!',
+      },
+      tone: {
+        neutral: '',
+        danger: 'danger',
       },
       size: {
-        default: '',
         sm: 'min-h-7! px-2! py-1! text-xs!',
-        lg: 'min-h-11! px-5!',
-        icon: 'icon size-8! p-0!',
+        md: '',
+        lg: 'min-h-8! px-3!',
+      },
+      uniform: {
+        true: '',
+        false: '',
+      },
+      pill: {
+        true: '',
+        false: '',
       },
     },
-    defaultVariants: { variant: 'default', size: 'default' },
+    compoundVariants: [
+      { variant: 'ghost', uniform: false, class: 'quiet' },
+      { size: 'sm', uniform: true, class: 'px-0!' },
+      { size: 'sm', uniform: false, pill: true, class: 'px-[11px]!' },
+    ],
+    defaultVariants: { variant: 'solid', tone: 'neutral', size: 'md', uniform: false, pill: false },
   },
 );
 export type ButtonVariants = VariantProps<typeof buttonVariants>;

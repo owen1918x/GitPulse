@@ -35,10 +35,10 @@ const preview = computed(() => {
       </div>
     </div>
     <div class="actions">
-      <Button class="edit-record" variant="ghost" :disabled="disabled" aria-label="编辑记录" title="编辑记录" @click="$emit('edit')">
+      <Button class="edit-record" variant="ghost" uniform :disabled="disabled" aria-label="编辑记录" title="编辑记录" @click="$emit('edit')">
         <Pencil :size="14" />
       </Button>
-      <Button variant="ghost" aria-label="删除记录" title="删除记录" :disabled="disabled" @click="$emit('remove')">
+      <Button variant="ghost" uniform aria-label="删除记录" title="删除记录" :disabled="disabled" @click="$emit('remove')">
         <Trash2 :size="14" />
       </Button>
     </div>

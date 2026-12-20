@@ -48,21 +48,6 @@
   }
 }
 
-@keyframes shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  20%,
-  60% {
-    transform: translateX(-5px);
-  }
-  40%,
-  80% {
-    transform: translateX(5px);
-  }
-}
-
 @keyframes gp-spin {
   to {
     transform: rotate(360deg);
@@ -98,10 +83,6 @@
 
 [data-slot='dialog-overlay'][data-state='closed'] {
   animation: appear 150ms var(--cubic-exit) reverse;
-}
-
-.shake-error {
-  animation: shake 400ms var(--cubic-enter);
 }
 
 /* ChatGPT conic-gradient tapered loading ring */

@@ -25,7 +25,7 @@ const emit = defineEmits<{
 }>();
 
 const hostRef = ref<HTMLElement>();
-const goToInputRef = ref<HTMLInputElement>();
+const goToFormRef = ref<HTMLFormElement>();
 const isDark = useResolvedDark();
 const wrapLines = useStorage('gp-code-wrap', false);
 const goToOpen = ref(false);
@@ -136,8 +136,7 @@ function openGoToLine() {
   goToOpen.value = true;
   goToValue.value = '';
   void nextTick(() => {
-    const el = goToInputRef.value ?? document.querySelector<HTMLInputElement>('.goto-popover input');
-    el?.focus();
+    goToFormRef.value?.querySelector('input')?.focus();
   });
 }
 
@@ -206,6 +205,9 @@ defineExpose({
   focus() {
     editorInst?.focus();
   },
+  scrollElement() {
+    return hostRef.value;
+  },
 });
 </script>
 
@@ -217,7 +219,7 @@ defineExpose({
       </span>
       <span class="grow" />
       <Button
-        variant="quiet"
+        variant="ghost"
         size="sm"
         title="跳转至指定行 (Ctrl/Cmd+G)"
         @click="openGoToLine"
@@ -225,7 +227,7 @@ defineExpose({
         跳转行
       </Button>
       <Button
-        variant="quiet"
+        variant="ghost"
         size="sm"
         :aria-pressed="wrapLines"
         title="切换自动换行"
@@ -237,6 +239,7 @@ defineExpose({
 
     <form
       v-if="goToOpen"
+      ref="goToFormRef"
       class="goto-popover"
       @submit.prevent="submitGoToLine"
     >
@@ -248,10 +251,10 @@ defineExpose({
         aria-label="跳转到行号"
         @keydown.escape.stop="goToOpen = false"
       />
-      <Button type="submit" size="sm" variant="secondary" aria-label="跳转">
+      <Button type="submit" size="sm" variant="soft" aria-label="跳转">
         <CornerDownLeft :size="13" />
       </Button>
-      <Button type="button" size="sm" variant="ghost" aria-label="关闭" @click="goToOpen = false">
+      <Button type="button" size="sm" variant="ghost" uniform aria-label="关闭" @click="goToOpen = false">
         <X :size="13" />
       </Button>
     </form>

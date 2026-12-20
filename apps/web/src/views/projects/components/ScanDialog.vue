@@ -88,7 +88,7 @@ defineExpose({ openScan });
         >
           <Button
             v-if="!n.project"
-            variant="ghost"
+            variant="ghost" uniform
             :aria-label="n.name"
             :aria-expanded="!collapsed.has(n.path)"
             @click="toggleFolder(n.path)"
@@ -143,14 +143,14 @@ defineExpose({ openScan });
       </span>
       <span v-else class="grow" />
       <Button
-        :variant="found ? 'outline' : 'default'"
+        :variant="found ? 'outline' : 'solid'"
         :disabled="busy || !directories.length"
         @click="preview"
       >
         {{ busy && !found ? '扫描中…' : '开始扫描' }}
       </Button>
       <template v-if="found">
-        <Button variant="default" :disabled="busy" @click="apply">
+        <Button variant="solid" :disabled="busy" @click="apply">
           {{ busy ? '保存中…' : '确认选择' }}
         </Button>
       </template>

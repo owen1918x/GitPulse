@@ -42,7 +42,7 @@ async function finish() {
 
 <template>
   <section v-if="state.config.reviewPeople" class="welcome">
-    <Button variant="ghost" class="close" aria-label="关闭人员整理引导" @click="dismissReview(false)">
+    <Button variant="ghost" uniform class="close" aria-label="关闭人员整理引导" @click="dismissReview(false)">
       <X />
     </Button>
     <div class="copy">
@@ -61,7 +61,7 @@ async function finish() {
     </div>
   </section>
   <section v-else-if="!state.config.onboard" class="welcome">
-    <Button variant="ghost" class="close" title="结束引导" @click="finish">
+    <Button variant="ghost" uniform class="close" title="结束引导" @click="finish">
       <X />
     </Button>
     <div class="copy">

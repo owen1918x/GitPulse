@@ -61,7 +61,7 @@ defineExpose({ show });
       <Button variant="outline" :disabled="busy" @click="open = false">
         {{ current ? '取消' : '关闭' }}
       </Button>
-      <Button v-if="current" variant="destructive" :disabled="busy" @click="remove">
+      <Button v-if="current" variant="outline" tone="danger" :disabled="busy" @click="remove">
         {{ successor ? '更换主仓库并移除' : '确认移除' }}
       </Button>
     </template>

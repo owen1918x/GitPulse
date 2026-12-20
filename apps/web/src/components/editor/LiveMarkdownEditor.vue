@@ -231,6 +231,20 @@ defineExpose({
   getView() {
     return viewRef.value;
   },
+  topPosition() {
+    const view = viewRef.value;
+    if (!view)
+      return undefined;
+    const scrolled = view.scrollDOM.getBoundingClientRect().top - view.documentTop;
+    return scrolled > 0 ? view.lineBlockAtHeight(scrolled).from : 0;
+  },
+  scrollToPosition(pos: number) {
+    const view = viewRef.value;
+    if (!view)
+      return false;
+    view.dispatch({ effects: EditorView.scrollIntoView(Math.min(pos, view.state.doc.length), { y: 'start', yMargin: 0 }) });
+    return true;
+  },
 });
 </script>
 

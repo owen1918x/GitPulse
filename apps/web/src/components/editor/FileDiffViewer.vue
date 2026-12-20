@@ -29,6 +29,10 @@ const isDark = useResolvedDark();
 const diffViewMode = useStorage<'auto' | 'split' | 'unified'>('gp-diff-view-mode', 'auto');
 const wrapLines = useStorage('gp-diff-wrap', false);
 const wordDiffs = useStorage('gp-diff-word', true);
+const ignoreWhitespace = useStorage('gp-diff-ignore-whitespace', false);
+const expandUnchanged = useStorage('gp-diff-expand-unchanged', false);
+// Patches only carry the context git wrote, so whitespace and expansion need both full files.
+const fullFiles = computed(() => !props.patch && (props.oldContent !== undefined || props.newContent !== undefined));
 
 const modeOptions = [
   { label: '自动', value: 'auto' as const },
@@ -53,6 +57,7 @@ const parsedFiles = computed<FileDiffMetadata[]>(() => {
         parseDiffFromFile(
           { name, contents: props.oldContent ?? '' },
           { name, contents: props.newContent ?? '' },
+          { ignoreWhitespace: ignoreWhitespace.value },
         ),
       ];
     }
@@ -62,6 +67,10 @@ const parsedFiles = computed<FileDiffMetadata[]>(() => {
   }
   return [];
 });
+
+const whitespaceOnly = computed(() =>
+  fullFiles.value && ignoreWhitespace.value && (props.oldContent ?? '') !== (props.newContent ?? '')
+  && parsedFiles.value.every(file => !file.hunks.length));
 
 let instances: FileDiff[] = [];
 
@@ -102,7 +111,8 @@ function renderAll() {
         diffStyle,
         overflow: wrapLines.value ? 'wrap' : 'scroll',
         lineDiffType: wordDiffs.value ? 'word' : 'none',
-        hunkSeparators: 'simple',
+        hunkSeparators: fullFiles.value ? 'line-info' : 'simple',
+        expandUnchanged: fullFiles.value && expandUnchanged.value,
         disableFileHeader: props.disableFileHeader && files.length === 1,
       },
       pool,
@@ -114,7 +124,7 @@ function renderAll() {
 
 onMounted(renderAll);
 watch(
-  [parsedFiles, diffViewMode, wrapLines, wordDiffs, () => hostWidth.value >= 900],
+  [parsedFiles, diffViewMode, wrapLines, wordDiffs, expandUnchanged, () => hostWidth.value >= 900],
   renderAll,
 );
 watch(isDark, (dark) => {
@@ -130,7 +140,7 @@ onBeforeUnmount(cleanup);
     <div v-if="showToolbar" class="diff-toolbar">
       <SegmentedControl v-model="diffViewMode" :options="modeOptions" aria-label="差异视图模式" />
       <Button
-        variant="quiet"
+        variant="ghost"
         size="sm"
         :aria-pressed="wrapLines"
         title="切换自动换行"
@@ -139,7 +149,7 @@ onBeforeUnmount(cleanup);
         <WrapText :size="14" />换行
       </Button>
       <Button
-        variant="quiet"
+        variant="ghost"
         size="sm"
         :aria-pressed="wordDiffs"
         title="切换词级差异高亮"
@@ -147,10 +157,36 @@ onBeforeUnmount(cleanup);
       >
         词级差异
       </Button>
+      <template v-if="fullFiles">
+        <Button
+          variant="ghost"
+          size="sm"
+          :aria-pressed="ignoreWhitespace"
+          title="忽略行首行尾空白的改动"
+          @click="ignoreWhitespace = !ignoreWhitespace"
+        >
+          隐藏空白
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          :aria-pressed="expandUnchanged"
+          title="显示全部未变更的行"
+          @click="expandUnchanged = !expandUnchanged"
+        >
+          展开全部
+        </Button>
+      </template>
       <span class="grow" />
       <small v-if="parsedFiles.length > 1" class="muted">{{ parsedFiles.length }} 个文件</small>
     </div>
 
+    <p v-if="whitespaceOnly" class="whitespace-note muted">
+      两侧只有空白差异，已按「隐藏空白」折叠。
+      <Button variant="link" @click="ignoreWhitespace = false">
+        显示空白改动
+      </Button>
+    </p>
     <div ref="hostRef" class="diff-host scrollbar-on-hover" />
 
     <div v-if="!parsedFiles.length" class="empty">
@@ -190,6 +226,14 @@ onBeforeUnmount(cleanup);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: var(--hairline) solid var(--color-border);
+}
+.whitespace-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 10px 12px 0;
+  font-size: var(--text-sm);
 }
 .fallback-pre {
   text-align: left;

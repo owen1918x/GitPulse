@@ -103,7 +103,7 @@ watch(current, () => {
           :disabled="!!job"
           @update:model-value="switchProvider"
         /><Button
-          variant="ghost"
+          variant="ghost" uniform
           aria-label="删除服务"
           :disabled="!!job"
           title="删除"

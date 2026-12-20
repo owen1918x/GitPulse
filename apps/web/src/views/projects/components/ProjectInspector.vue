@@ -74,10 +74,10 @@ function openFiles() {
   <aside class="inspector" aria-label="项目详情">
     <header>
       <Layers :style="{ color: project.color }" :size="20" />
-      <h2>{{ project.name }}</h2><Button v-if="!project.link" variant="ghost" :title="project.pinned ? '取消置顶' : '置顶项目'" :aria-label="project.pinned ? '取消置顶' : '置顶项目'" :disabled="busy" @click="pin(project)">
+      <h2>{{ project.name }}</h2><Button v-if="!project.link" variant="ghost" uniform :title="project.pinned ? '取消置顶' : '置顶项目'" :aria-label="project.pinned ? '取消置顶' : '置顶项目'" :disabled="busy" @click="pin(project)">
         <PinOff v-if="project.pinned" /><Pin v-else />
       </Button>
-      <Button variant="ghost" :aria-label="`工作区 ${project.name}`" title="工作区变更" @click="$emit('inspect')">
+      <Button variant="ghost" uniform :aria-label="`工作区 ${project.name}`" title="工作区变更" @click="$emit('inspect')">
         <Files :size="16" />
       </Button>
     </header>
@@ -94,7 +94,7 @@ function openFiles() {
       <Button variant="outline" @click="$emit('edit')">
         <SlidersHorizontal :size="16" />项目设置
       </Button>
-      <Button variant="ghost" :disabled="busy" :title="project.link ? '移除仓库副本' : '移除项目'" :aria-label="project.link ? '移除仓库副本' : '移除项目'" @click="$emit('remove')">
+      <Button variant="ghost" uniform :disabled="busy" :title="project.link ? '移除仓库副本' : '移除项目'" :aria-label="project.link ? '移除仓库副本' : '移除项目'" @click="$emit('remove')">
         <Trash2 />
       </Button>
     </div>

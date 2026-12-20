@@ -41,7 +41,7 @@ async function apply(before: string, after = '') {
     <Button
       v-for="a in actions"
       :key="a.title"
-      variant="ghost"
+      variant="ghost" uniform
       :title="a.title"
       :aria-label="a.title"
       :disabled="busy"

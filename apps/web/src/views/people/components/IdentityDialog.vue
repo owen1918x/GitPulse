@@ -13,6 +13,7 @@ import {
   Input,
 } from '@/components/ui';
 import SuggestionInput from '@/components/ui/SuggestionInput.vue';
+import { shakeDialog } from '@/utils/shake';
 
 const props = defineProps<{ teams: string[], people: Person[] }>();
 const emit = defineEmits<{ mark: [person: string, id: string], saved: [] }>();
@@ -100,6 +101,7 @@ async function apply() {
   catch {
     Object.assign(state.config, before);
     failed.value = true;
+    shakeDialog();
   }
   finally {
     saving.value = false;

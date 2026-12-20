@@ -96,7 +96,7 @@ const selectedCommit = computed<string>({
 
     <span class="grow" />
     <Button
-      variant="quiet"
+      variant="ghost"
       size="sm"
       :disabled="loading"
       title="刷新差异"

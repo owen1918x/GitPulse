@@ -96,10 +96,10 @@ function move(event: KeyboardEvent, direction: number) {
           <h2>{{ calendar ? describe(date) : '全部记录' }}</h2>
           <small aria-live="polite">{{ records.length }} 条</small>
           <div v-if="calendar" class="pager">
-            <Button variant="ghost" aria-label="前一天" title="前一天" @click="shift(-1)">
+            <Button variant="ghost" uniform aria-label="前一天" title="前一天" @click="shift(-1)">
               <ChevronLeft />
             </Button>
-            <Button variant="ghost" aria-label="后一天" title="后一天" @click="shift(1)">
+            <Button variant="ghost" uniform aria-label="后一天" title="后一天" @click="shift(1)">
               <ChevronRight />
             </Button>
           </div>

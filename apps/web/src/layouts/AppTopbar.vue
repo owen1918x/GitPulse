@@ -71,22 +71,22 @@ function cycleTheme() {
   >
     <div class="appbar-left">
       <TooltipHint v-if="collapsed || mobile" label="展开导航栏" :shortcut="`${modKey} \\`">
-        <Button variant="ghost" class="nav-trigger" aria-label="展开导航栏" @click="$emit('toggle')">
+        <Button variant="ghost" uniform class="nav-trigger" aria-label="展开导航栏" @click="$emit('toggle')">
           <PanelLeft :size="16" />
         </Button>
       </TooltipHint>
       <TooltipHint v-if="collapsed || mobile" label="快捷操作" :shortcut="`${modKey} K`">
-        <Button variant="ghost" class="shortcut-circle" aria-label="快捷操作" @click="$emit('quick')">
+        <Button variant="ghost" uniform class="shortcut-circle" aria-label="快捷操作" @click="$emit('quick')">
           <Search :size="16" />
         </Button>
       </TooltipHint>
       <TooltipHint label="后退">
-        <Button variant="ghost" class="history-btn" aria-label="后退" @click="$router.back()">
+        <Button variant="ghost" uniform class="history-btn" aria-label="后退" @click="$router.back()">
           <ArrowLeft :size="16" />
         </Button>
       </TooltipHint>
       <TooltipHint label="前进">
-        <Button variant="ghost" class="history-btn" aria-label="前进" @click="$router.forward()">
+        <Button variant="ghost" uniform class="history-btn" aria-label="前进" @click="$router.forward()">
           <ArrowRight :size="16" />
         </Button>
       </TooltipHint>
@@ -97,12 +97,12 @@ function cycleTheme() {
 
     <div class="appbar-right">
       <TooltipHint label="快速记录">
-        <Button variant="ghost" aria-label="快速记录" @click="openQuick">
+        <Button variant="ghost" uniform aria-label="快速记录" @click="openQuick">
           <NotebookPen :size="16" />
         </Button>
       </TooltipHint>
       <TooltipHint :label="`切换主题 · ${{ auto: '跟随系统', light: '浅色', dark: '深色' }[theme]}`">
-        <Button variant="ghost" aria-label="切换主题" @click="cycleTheme">
+        <Button variant="ghost" uniform aria-label="切换主题" @click="cycleTheme">
           <Monitor v-if="theme === 'auto'" :size="16" />
           <Moon v-else-if="theme === 'dark'" :size="16" />
           <Sun v-else :size="16" />
@@ -115,7 +115,7 @@ function cycleTheme() {
         :shortcut="isFilesRoute ? `${modKey} B` : undefined"
       >
         <Button
-          variant="ghost"
+          variant="ghost" uniform
           class="detail-btn"
           :aria-label="isFilesRoute ? '切换项目文件树' : '切换详情面板'"
           :aria-pressed="rightPaneOpen"

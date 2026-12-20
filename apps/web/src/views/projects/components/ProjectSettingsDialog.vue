@@ -268,7 +268,7 @@ defineExpose({ edit });
       </Button><span class="grow" /><Button variant="outline" :disabled="saving" @click="editing = undefined">
         取消
       </Button><Button
-        variant="default"
+        variant="solid"
         :disabled="!editing.name.trim() || saving || verifying"
         @click="update"
       >

@@ -60,7 +60,7 @@ function apply() {
       <PopoverTrigger as-child>
         <Button
           type="button"
-          variant="ghost"
+          variant="ghost" uniform
           class="trigger"
           :aria-label="`选择${label}`"
           :disabled="disabled"

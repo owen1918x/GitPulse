@@ -127,7 +127,7 @@ function type(e: Event) {
       <PopoverTrigger as-child>
         <Button
           type="button"
-          variant="ghost"
+          variant="ghost" uniform
           :disabled="disabled"
           :aria-label="`打开${label}日历`"
         >

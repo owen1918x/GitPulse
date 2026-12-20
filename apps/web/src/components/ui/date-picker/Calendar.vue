@@ -52,13 +52,13 @@ function choose(date?: DateValue) {
   >
     <CalendarHeader class="month-heading">
       <CalendarPrev as-child>
-        <Button variant="ghost" type="button" aria-label="上个月">
+        <Button variant="ghost" uniform type="button" aria-label="上个月">
           <ChevronLeft />
         </Button>
       </CalendarPrev>
       <CalendarHeading class="font-semibold" />
       <CalendarNext as-child>
-        <Button variant="ghost" type="button" aria-label="下个月">
+        <Button variant="ghost" uniform type="button" aria-label="下个月">
           <ChevronRight />
         </Button>
       </CalendarNext>

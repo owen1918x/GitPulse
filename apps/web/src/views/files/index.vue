@@ -8,7 +8,7 @@ import type {
   FileDiffResponse,
   TextFilePayload,
 } from '@gitpulse/shared';
-import type { FileViewMode } from '@/stores/projectFiles';
+import type { FileViewMode, ProjectFileTab } from '@/stores/projectFiles';
 import { onKeyStroke, useWindowSize } from '@vueuse/core';
 import {
   Copy,
@@ -21,7 +21,7 @@ import {
   RefreshCw,
   Save,
 } from 'lucide-vue-next';
-import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   fetchDiffRefs,
@@ -47,7 +47,7 @@ import {
   DialogTitle,
   SegmentedControl,
 } from '@/components/ui';
-import { fileTreeHidden, sidebarCollapsed } from '@/layouts/desktop';
+import { fileTreeHidden, modalOpen, sidebarCollapsed } from '@/layouts/desktop';
 import { confirm as confirmAction } from '@/services/dialog';
 import { notify } from '@/services/notify';
 import {
@@ -71,6 +71,7 @@ const { width: viewportWidth } = useWindowSize();
 
 const mdEditorRef = ref<InstanceType<typeof LiveMarkdownEditor>>();
 const codeEditorRef = ref<InstanceType<typeof CodeFileEditor>>();
+const treeRef = ref<InstanceType<typeof ProjectFileTree>>();
 
 const activeProjects = computed(() => state.projects);
 
@@ -430,10 +431,21 @@ function updateDiffTarget(next: DiffComparisonTarget) {
     void loadActiveFileDiff();
 }
 
+let restoreToken = 0;
+let restoring = false;
+let skipNextRestore = false;
+function cancelScrollRestore() {
+  restoreToken++;
+  restoring = false;
+}
+
 async function revealLine(line: number) {
   const tab = activeTab.value;
   if (!tab)
     return;
+  cancelScrollRestore();
+  if (tab.showChanges)
+    skipNextRestore = true;
   const markdownPreview = isMarkdownPath(tab.path) && tab.fileMode === 'preview';
   if (!markdownPreview) {
     tab.lineToReveal = line;
@@ -528,6 +540,87 @@ watch(
   },
 );
 
+function showsPreview(tab: ProjectFileTab, mode = tab.fileMode) {
+  return isMarkdownPath(tab.path) && mode === 'preview';
+}
+
+// Editors fill in their content asynchronously and may reset the offset, so keep applying it
+// until it holds for a few frames, the user takes over, or the deadline passes. The preview
+// restores by document position because CodeMirror re-measures line heights after scrolling.
+function restoreScroll(tab: ProjectFileTab) {
+  const token = ++restoreToken;
+  restoring = false;
+  const preview = showsPreview(tab);
+  const target = preview ? tab.previewAnchor : tab.sourceScrollTop;
+  if (!target || tab.lineToReveal != null)
+    return;
+  restoring = true;
+  const deadline = performance.now() + 1500;
+  let stable = 0;
+  const step = () => {
+    if (token !== restoreToken)
+      return;
+    if (stable >= 3 || performance.now() > deadline) {
+      restoring = false;
+      return;
+    }
+    if (preview) {
+      const md = mdEditorRef.value;
+      const doc = md?.getView()?.state.doc;
+      if (md && doc?.length) {
+        const goal = doc.lineAt(Math.min(target, doc.length)).from;
+        stable = md.topPosition() === goal ? stable + 1 : 0;
+        if (!stable)
+          md.scrollToPosition(goal);
+      }
+    }
+    else {
+      const scroller = codeEditorRef.value?.scrollElement();
+      if (scroller && scroller.scrollHeight - scroller.clientHeight >= target) {
+        stable = Math.abs(scroller.scrollTop - target) < 1 ? stable + 1 : 0;
+        scroller.scrollTop = target;
+      }
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function rememberScroll(tab: ProjectFileTab | null | undefined, mode?: FileViewMode) {
+  if (!tab || tab.showChanges)
+    return;
+  if (showsPreview(tab, mode)) {
+    const anchor = mdEditorRef.value?.topPosition();
+    if (anchor !== undefined)
+      tab.previewAnchor = anchor;
+    return;
+  }
+  const scroller = codeEditorRef.value?.scrollElement();
+  if (scroller)
+    tab.sourceScrollTop = scroller.scrollTop;
+}
+
+// Runs before the DOM swaps editors, so the refs still point at what the user was looking at.
+watch(
+  () => [activeTab.value?.tabId, activeTab.value?.fileMode, activeTab.value?.showChanges] as const,
+  ([, , showChanges], [prevId, prevMode, prevShowChanges]) => {
+    if (!prevShowChanges)
+      rememberScroll(store.tabs.find(t => t.tabId === prevId), prevMode);
+    const tab = activeTab.value;
+    if (skipNextRestore) {
+      skipNextRestore = false;
+      return;
+    }
+    if (tab && !showChanges)
+      void nextTick(() => restoreScroll(tab));
+  },
+);
+
+onMounted(() => {
+  if (activeTab.value && !activeTab.value.showChanges)
+    restoreScroll(activeTab.value);
+});
+
 watch(blameOpen, (open) => {
   if (open)
     void loadActiveBlame();
@@ -535,26 +628,38 @@ watch(blameOpen, (open) => {
     blameData.value = null;
 });
 
-// Page-level Ctrl/Cmd+S & Ctrl/Cmd+W shortcuts
+// While a dialog is open these still swallow the browser's save, close-tab and print defaults.
 onKeyStroke(['s', 'S'], (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented)
-    return;
-  if (!activeTab.value)
+  if (!(e.metaKey || e.ctrlKey) || e.defaultPrevented || !activeTab.value)
     return;
   e.preventDefault();
-  void saveActiveTab(false);
+  if (!modalOpen())
+    void saveActiveTab(false);
 });
 
 onKeyStroke(['w', 'W'], (e) => {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey)
-    return;
-  if (!activeTab.value)
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !activeTab.value)
     return;
   e.preventDefault();
-  requestCloseTab(activeTab.value.tabId);
+  if (!modalOpen())
+    requestCloseTab(activeTab.value.tabId);
+});
+
+onKeyStroke(['p', 'P'], async (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey)
+    return;
+  e.preventDefault();
+  if (modalOpen())
+    return;
+  fileTreeHidden.value = false;
+  await nextTick();
+  treeRef.value?.focusSearch();
 });
 
 onBeforeUnmount(() => {
+  if (!restoring)
+    rememberScroll(activeTab.value);
+  cancelScrollRestore();
   contentCtrl?.abort();
   diffCtrl?.abort();
   summaryCtrl?.abort();
@@ -571,7 +676,7 @@ onBeforeUnmount(() => {
       <p class="muted">
         请先在「项目管理」中导入本地 Git 仓库，随后即可在此浏览文件树、在线编辑代码与 Markdown 文档并对比 Git 差异。
       </p>
-      <Button variant="default" @click="router.push('/projects')">
+      <Button variant="solid" @click="router.push('/projects')">
         前往项目管理
       </Button>
     </div>
@@ -611,7 +716,7 @@ onBeforeUnmount(() => {
             />
 
             <Button
-              variant="quiet"
+              variant="ghost"
               size="sm"
               :aria-pressed="activeTab.showChanges"
               title="切换 Git 差异视图"
@@ -622,7 +727,7 @@ onBeforeUnmount(() => {
 
             <Button
               v-if="!activeBinary"
-              variant="quiet"
+              variant="ghost"
               size="sm"
               :aria-pressed="blameOpen"
               title="查看 Git Blame 归属"
@@ -633,7 +738,7 @@ onBeforeUnmount(() => {
 
             <Button
               v-if="!activeBinary && !activeTab.readonly"
-              :variant="activeTab.isDirty ? 'default' : 'outline'"
+              :variant="activeTab.isDirty ? 'solid' : 'outline'"
               size="sm"
               :disabled="!activeTab.isDirty || saving"
               title="保存更改 (Ctrl/Cmd+S)"
@@ -642,13 +747,13 @@ onBeforeUnmount(() => {
               <Save :size="13" />{{ saving ? '保存中…' : '保存' }}
             </Button>
 
-            <Button variant="ghost" size="sm" title="复制相对路径" @click="copyActivePath">
+            <Button variant="ghost" uniform size="sm" title="复制相对路径" @click="copyActivePath">
               <Copy :size="13" />
             </Button>
 
             <Button
               v-if="fileTreeHidden"
-              variant="ghost"
+              variant="ghost" uniform
               size="sm"
               title="展开右侧文件树 (Ctrl/Cmd+B)"
               @click="fileTreeHidden = false"
@@ -681,7 +786,12 @@ onBeforeUnmount(() => {
         />
 
         <!-- Main Viewer / Editor Surface -->
-        <div class="editor-stage">
+        <div
+          class="editor-stage"
+          @wheel.passive="cancelScrollRestore"
+          @pointerdown="cancelScrollRestore"
+          @keydown="cancelScrollRestore"
+        >
           <!-- No file selected -->
           <div v-if="!activeTab" class="files-empty">
             <FolderOpen :size="32" class="empty-icon" />
@@ -854,6 +964,7 @@ onBeforeUnmount(() => {
       <!-- Right-side Project File Tree (per confirmed Q6 layout) -->
       <ProjectFileTree
         v-if="!fileTreeHidden && treeState"
+        ref="treeRef"
         v-model:project-id="currentProjectId"
         v-model:show-changed-section="treeState.showChangedSection"
         v-model:hide-generated-files="treeState.hideGeneratedFiles"
@@ -876,13 +987,13 @@ onBeforeUnmount(() => {
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="quiet" @click="pendingCloseTabId = null">
+          <Button variant="ghost" @click="pendingCloseTabId = null">
             取消
           </Button>
           <Button variant="outline" @click="pendingCloseTab && finalizeCloseTab(pendingCloseTab.tabId)">
             不保存并关闭
           </Button>
-          <Button variant="default" :disabled="saving" @click="saveAndClosePending">
+          <Button variant="solid" :disabled="saving" @click="saveAndClosePending">
             保存并关闭
           </Button>
         </DialogFooter>

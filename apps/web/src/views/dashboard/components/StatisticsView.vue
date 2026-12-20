@@ -49,7 +49,7 @@ const filters = ref<InstanceType<typeof StatsFilters>>();
         <Button variant="outline" @click="showAll()">
           <List />提交明细
         </Button>
-        <Button variant="default" @click="router.push('/reports?new=1&source=analytics')">
+        <Button variant="solid" @click="router.push('/reports?new=1&source=analytics')">
           <FilePenLine />生成报告
         </Button>
       </div>

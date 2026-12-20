@@ -11,6 +11,7 @@ import {
   Input,
 } from '@/components/ui';
 import { activeQuestion, answer } from '@/services/dialog';
+import { shakeDialog } from '@/utils/shake';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -57,6 +58,12 @@ function submit() {
   if (!issue.value && name.value.trim())
     answer(name.value.trim());
 }
+function rejectEnter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229)
+    return;
+  if (event.target instanceof HTMLInputElement && (issue.value || !name.value.trim()))
+    shakeDialog();
+}
 </script>
 
 <template>
@@ -72,7 +79,7 @@ function submit() {
         </AlertDialogDescription>
         <AlertDialogFooter>
           <AlertDialogCancel>取消</AlertDialogCancel>
-          <Button :class="{ destructive: question.destructive }" @click="answer('yes')">
+          <Button :tone="question.destructive ? 'danger' : 'neutral'" @click="answer('yes')">
             {{
               question.action
             }}
@@ -88,7 +95,7 @@ function submit() {
         <DialogDescription class="sr-only">
           输入唯一的模板名称，然后按回车创建。
         </DialogDescription>
-        <form @submit.prevent="submit">
+        <form @submit.prevent="submit" @keydown.enter="rejectEnter">
           <label>{{ question.message
           }}<Input
             v-model="name"
@@ -141,14 +148,6 @@ function submit() {
   margin: 10px 0 21px;
   max-height: 45dvh;
   overflow: auto;
-}
-.destructive.primary {
-  background: var(--red-500);
-  color: var(--white);
-  border-color: transparent;
-}
-.destructive.primary:not(:disabled):hover {
-  background: var(--red-600);
 }
 label {
   display: grid;

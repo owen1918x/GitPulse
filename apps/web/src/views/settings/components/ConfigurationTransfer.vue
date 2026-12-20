@@ -30,7 +30,7 @@ const { download, upload, readFile, apply, staging, busy } = useTransfer();
       </p>
       <pre class="scroll copies">{{ JSON.stringify(staging, null, 2) }}</pre>
       <div class="toolbar">
-        <Button variant="default" :disabled="busy" @click="apply">
+        <Button variant="solid" :disabled="busy" @click="apply">
           确认导入
         </Button><Button variant="outline" @click="staging = undefined">
           取消

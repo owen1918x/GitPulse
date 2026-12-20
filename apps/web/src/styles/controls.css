@@ -206,6 +206,70 @@ button.icon:not(:disabled):active::before {
   color: var(--color-text-danger);
 }
 
+.btn.soft {
+  border-color: transparent;
+  background: light-dark(var(--alpha-08), var(--alpha-12));
+}
+
+.btn.soft:not(:disabled):hover {
+  border-color: transparent;
+  background: light-dark(var(--alpha-12), var(--alpha-16));
+}
+
+.btn.soft:not(:disabled):active {
+  background: light-dark(var(--alpha-16), var(--alpha-20));
+}
+
+.btn.surface {
+  border-color: transparent;
+  background: light-dark(var(--color-surface), var(--alpha-04));
+  box-shadow:
+    0 0 0 1px light-dark(#0000000a, var(--color-border)) inset,
+    0 2px 8px light-dark(#0000000a, transparent);
+}
+
+.btn.surface:not(:disabled):hover {
+  border-color: transparent;
+  background: light-dark(
+    color-mix(in oklab, var(--color-surface), var(--alpha-base) 3%),
+    var(--alpha-08)
+  );
+}
+
+.primary.danger,
+.primary.danger:not(:disabled):hover {
+  background: var(--red-500);
+  color: var(--white);
+}
+
+.primary.danger:not(:disabled):hover {
+  background: var(--red-600);
+}
+
+.primary.danger:not(:disabled):active {
+  background: var(--red-700);
+}
+
+:is(.btn, .primary)[data-uniform] {
+  width: var(--control);
+  min-width: var(--control);
+  padding: 0;
+}
+
+[data-slot='button'][data-pill] {
+  border-radius: var(--radius-full);
+  padding-inline: calc(10px * 1.33);
+}
+
+[data-slot='button'][data-pill]:is([data-uniform], .icon:not(.quiet)) {
+  padding-inline: 0;
+}
+
+[data-slot='button'][data-squircle] {
+  border-radius: calc(var(--control-radius) * 1.25);
+  corner-shape: superellipse(1.5);
+}
+
 label {
   font-size: var(--text-sm);
 }

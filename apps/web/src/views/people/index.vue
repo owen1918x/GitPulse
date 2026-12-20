@@ -258,7 +258,7 @@ function focus(email: string) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Button class="edit" variant="ghost" title="编辑身份" :aria-label="`编辑 ${p.email}`" @click="identity?.open([p])">
+                  <Button class="edit" variant="ghost" uniform title="编辑身份" :aria-label="`编辑 ${p.email}`" @click="identity?.open([p])">
                     <Pencil :size="14" />
                   </Button>
                 </TableCell>

@@ -97,3 +97,13 @@ test('从页面打开设置不触发离开确认，设置内链接在有未保�
   await expect(page).toHaveURL(/\/ai\?tab=/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+test('窄屏下弹窗贴底呈现为 Sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto('/settings');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: '基础设置', level: 1 })).toBeVisible();
+  await expect.poll(async () => {
+    const box = await dialog.boundingBox();
+    return box && [Math.round(box.x), Math.round(box.width), Math.round(box.y + box.height)];
+  }).toEqual([0, 600, 800]);
+});

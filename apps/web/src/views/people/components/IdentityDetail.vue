@@ -78,7 +78,7 @@ async function clear(email: string, index: number) {
         </button>
         <Button
           v-if="selected.length"
-          variant="ghost"
+          variant="ghost" uniform
           class="remove"
           :aria-label="`取消选择 ${p.email}`"
           @click="clear(p.email, i)"

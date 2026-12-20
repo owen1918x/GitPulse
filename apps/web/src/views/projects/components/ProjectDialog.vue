@@ -30,7 +30,7 @@ function restore(event: Event) {
   >
     <DialogContent
       class="repo"
-      :class="[wide ? 'w-[min(830px,94vw)]!' : '']"
+      :class="{ 'repo-wide': wide }"
       @open-auto-focus="remember"
       @close-auto-focus="restore"
       @pointer-down-outside.prevent
@@ -46,3 +46,9 @@ function restore(event: Event) {
     </DialogContent>
   </Dialog>
 </template>
+
+<style scoped>
+:global(.dialog.repo-wide) {
+  width: min(830px, 94vw);
+}
+</style>

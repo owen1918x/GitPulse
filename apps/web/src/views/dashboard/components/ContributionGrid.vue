@@ -159,7 +159,7 @@ function move(e: KeyboardEvent, index: number) {
       </Button>
       <Button
         v-if="!analysis"
-        variant="ghost"
+        variant="ghost" uniform
         title="查看年度热力图"
         :aria-expanded="showYear"
         @click="showYear = !showYear"

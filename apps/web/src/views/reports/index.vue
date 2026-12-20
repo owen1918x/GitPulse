@@ -49,7 +49,7 @@ watch(panel, async (active, previous) => {
       <h1>工作报告</h1>
       <Popover v-if="current && !panel && compact" v-model:open="browsing">
         <PopoverTrigger as-child>
-          <Button variant="ghost" title="报告历史" aria-label="报告历史">
+          <Button variant="ghost" uniform title="报告历史" aria-label="报告历史">
             <History :size="16" />
           </Button>
         </PopoverTrigger>

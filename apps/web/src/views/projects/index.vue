@@ -183,7 +183,7 @@ watch([selected, search, mode, group, batch, detailsHidden], () => {
       <div class="toolbar">
         <Button v-if="state.removedProjects?.length" variant="link" @click="removal?.show()">
           已移除 · {{ state.removedProjects.length }}
-        </Button><Button variant="ghost" aria-label="同步记录" title="同步记录" @click="showLog = true">
+        </Button><Button variant="ghost" uniform aria-label="同步记录" title="同步记录" @click="showLog = true">
           <History :size="15" />
         </Button>
         <Button v-if="projects.length && !batch" variant="outline" :disabled="!projects.some(p => p.enabled)" @click="sync()">

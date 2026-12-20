@@ -49,10 +49,10 @@ function lineLabel(range: BlameRange): string {
         <span v-if="data?.status === 'success'" class="muted">{{ data.ranges.length }} 段提交归属</span>
       </div>
       <div class="blame-head-actions">
-        <Button variant="ghost" size="sm" :disabled="loading" title="重新加载" @click="emit('retry')">
+        <Button variant="ghost" uniform size="sm" :disabled="loading" title="重新加载" @click="emit('retry')">
           <RefreshCw :size="12" />
         </Button>
-        <Button variant="ghost" size="sm" aria-label="关闭 Blame" @click="emit('close')">
+        <Button variant="ghost" uniform size="sm" aria-label="关闭 Blame" @click="emit('close')">
           <X :size="13" />
         </Button>
       </div>

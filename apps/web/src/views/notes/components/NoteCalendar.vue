@@ -75,13 +75,13 @@ async function navigate(event: KeyboardEvent, day: string) {
       <h2 class="grow" aria-live="polite">
         {{ format(first, 'yyyy 年 M 月') }}
       </h2>
-      <Button variant="ghost" aria-label="上个月" @click="changeMonth(-1)">
+      <Button variant="ghost" uniform aria-label="上个月" @click="changeMonth(-1)">
         <ChevronLeft />
       </Button>
       <Button variant="link" @click="select(today())">
         今天
       </Button>
-      <Button variant="ghost" aria-label="下个月" @click="changeMonth(1)">
+      <Button variant="ghost" uniform aria-label="下个月" @click="changeMonth(1)">
         <ChevronRight />
       </Button>
     </div>

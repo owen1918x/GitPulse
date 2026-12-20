@@ -55,7 +55,7 @@ defineExpose({ inspect });
       >
         在项目文件中查看
       </Button>
-      <Button v-if="content" variant="default" @click="toNote">
+      <Button v-if="content" variant="solid" @click="toNote">
         加入工作记录
       </Button>
     </template>

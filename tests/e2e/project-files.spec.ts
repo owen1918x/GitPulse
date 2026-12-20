@@ -239,4 +239,49 @@ test('项目文件：右侧文件树浏览、搜索、Markdown 模式切换、�
   await page.keyboard.press('Tab');
   await expect(menu).toHaveCount(0);
   await expect(treeRow).toBeFocused();
+
+  await page.keyboard.press('Control+p');
+  await expect(searchBox).toBeFocused();
+
+  // main.ts was opened from search, so its row is already selected; double-clicking still pins it.
+  const mainTab = page.locator('.editor-tab', { hasText: 'main.ts' });
+  await expect(mainTab).toHaveClass(/preview/);
+  await page.getByRole('treeitem', { name: /^main\.ts/ }).dblclick();
+  await expect(mainTab).not.toHaveClass(/preview/);
+
+  // Page shortcuts stay inert while another dialog owns the keyboard.
+  await page.locator('.editor-tab', { hasText: 'README.md' }).click();
+  await page.getByRole('button', { name: '显示变更' }).click();
+  await editor.fill(`# Long\n\n${Array.from({ length: 160 }, (_, i) => `Line ${i + 1}`).join('\n\n')}\n`);
+  const savesBefore = saves.length;
+  const tabsBefore = await page.locator('.editor-tab').count();
+  await page.keyboard.press('Control+k');
+  const commands = page.getByRole('combobox', { name: '搜索页面与操作' });
+  await expect(commands).toBeFocused();
+  await page.keyboard.press('Control+s');
+  await page.keyboard.press('Control+w');
+  await page.keyboard.press('Escape');
+  await expect(commands).toBeHidden();
+  expect(saves).toHaveLength(savesBefore);
+  await expect(page.locator('.editor-tab')).toHaveCount(tabsBefore);
+
+  // Preview and source each keep their own scroll offset.
+  const previewScroller = page.locator('.live-md-host .cm-scroller');
+  const topLine = () => previewScroller.evaluate((el) => {
+    const top = el.getBoundingClientRect().top;
+    const lines = [...el.querySelectorAll('.cm-line')];
+    return lines.find(line => line.textContent && line.getBoundingClientRect().top >= top)?.textContent ?? '';
+  });
+  // CodeMirror redraws its viewport a frame or two after a programmatic scroll.
+  await previewScroller.evaluate(async (el) => {
+    el.scrollTop = 1200;
+    for (let i = 0; i < 4; i++)
+      await new Promise(requestAnimationFrame);
+  });
+  const before = await topLine();
+  expect(before).toMatch(/^Line \d+$/);
+  await page.getByRole('button', { name: '源码', exact: true }).click();
+  await expect(page.locator('.code-host')).toBeVisible();
+  await page.getByRole('button', { name: '预览', exact: true }).click();
+  await expect.poll(topLine).toBe(before);
 });

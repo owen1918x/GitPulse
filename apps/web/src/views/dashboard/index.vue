@@ -66,7 +66,7 @@ function toggle() {
       <div class="toolbar">
         <Button variant="outline" @click="openQuick()">
           <Plus />记录工作
-        </Button><Button variant="default" @click="router.push(hasReport ? '/reports' : '/reports?new=1&source=home')">
+        </Button><Button variant="solid" @click="router.push(hasReport ? '/reports' : '/reports?new=1&source=home')">
           <FilePenLine />{{
             hasReport ? '查看日报' : selected === '今日' ? '生成日报' : '生成报告'
           }}

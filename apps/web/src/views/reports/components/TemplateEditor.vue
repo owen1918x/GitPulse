@@ -96,7 +96,7 @@ async function insert(variable: string) {
         </Button><Button variant="outline" type="button" :disabled="!!job" @click="create(false)">
           <Copy />另存
         </Button><Button
-          variant="ghost"
+          variant="ghost" uniform
           type="button"
           aria-label="删除模板"
           title="删除模板"

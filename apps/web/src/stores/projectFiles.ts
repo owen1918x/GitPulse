@@ -19,7 +19,8 @@ export interface ProjectFileTab {
   readonly: boolean
   fileMode: FileViewMode
   showChanges: boolean
-  scrollTop: number
+  /** Document offset of the first line visible in the Live-Markdown preview. */
+  previewAnchor: number
   sourceScrollTop: number
   lineToReveal: number | null
 }
@@ -133,7 +134,7 @@ export const useProjectFilesStore = defineStore('projectFiles', () => {
       readonly: false,
       fileMode: isMarkdownPath(cleanPath) ? (savedModes.value.markdown ?? 'preview') : 'source',
       showChanges: opts.showChanges ?? false,
-      scrollTop: 0,
+      previewAnchor: 0,
       sourceScrollTop: 0,
       lineToReveal: opts.line ?? null,
     };

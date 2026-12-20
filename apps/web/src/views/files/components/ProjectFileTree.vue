@@ -67,6 +67,7 @@ const treeWidth = computed({
   set: (value: number) => { storedWidth.value = clampWidth(value); },
 });
 const isDark = useResolvedDark();
+const paneRef = ref<HTMLElement>();
 const hostRef = ref<HTMLElement>();
 const menuRef = ref<HTMLElement>();
 const resizing = ref(false);
@@ -199,8 +200,6 @@ let loadConn: FileTreeLoadConnection | null = null;
 let suppressSelectionEvent = false;
 let loadSeq = 0;
 let searchController: AbortController | null = null;
-let lastSelectedFilePath: string | null = null;
-
 function buildTreeUnsafeCss(dark: boolean): string {
   return `
 :host {
@@ -346,7 +345,6 @@ function mountTree(preserveExpanded?: readonly string[]) {
       const handle = inst.getItem(target);
       if (handle?.isDirectory())
         return;
-      lastSelectedFilePath = target;
       emit('openFile', { path: target, isPreview: true });
     },
     composition: {
@@ -445,14 +443,24 @@ async function revealPath(filePath: string) {
   }
 }
 
+function focusSearch() {
+  const input = paneRef.value?.querySelector<HTMLInputElement>('.tree-search input');
+  input?.focus();
+  input?.select();
+}
+
+defineExpose({ focusSearch });
+
 function onTreePointerDown(event: PointerEvent) {
   if (event.button === 2 || event.ctrlKey || event.pointerType === 'touch')
     lastSecondaryPointer = performance.now();
 }
 
-function onTreeDblClick() {
-  if (lastSelectedFilePath)
-    emit('openFile', { path: lastSelectedFilePath, isPreview: false });
+function onTreeDblClick(event: MouseEvent) {
+  const row = event.composedPath().find((node): node is HTMLElement => node instanceof HTMLElement && !!node.dataset.itemPath);
+  const path = row?.dataset.itemPath;
+  if (path && !path.endsWith('/') && !treeInst?.getItem(path)?.isDirectory())
+    emit('openFile', { path, isPreview: false });
 }
 
 const runSearch = useDebounceFn(async (q: string) => {
@@ -675,6 +683,7 @@ onBeforeUnmount(() => {
 <template>
   <aside
     id="project-file-tree"
+    ref="paneRef"
     class="file-tree-pane"
     :class="{ resizing }"
     :style="{ width: `${treeWidth}px` }"
@@ -706,7 +715,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="tree-header-actions">
         <Button
-          variant="ghost"
+          variant="ghost" uniform
           size="sm"
           :aria-pressed="showChangedSection"
           title="显示/隐藏变更文件区"
@@ -715,7 +724,7 @@ onBeforeUnmount(() => {
           <GitCompareArrows :size="14" />
         </Button>
         <Button
-          variant="ghost"
+          variant="ghost" uniform
           size="sm"
           :aria-pressed="hideGeneratedFiles"
           title="隐藏常见构建产物与锁文件"
@@ -724,7 +733,7 @@ onBeforeUnmount(() => {
           <Filter :size="14" />
         </Button>
         <Button
-          variant="ghost"
+          variant="ghost" uniform
           size="sm"
           :disabled="rootLoading || diffLoading"
           title="刷新文件树与 Git 状态"

@@ -31,7 +31,7 @@ const confirmingForce = ref(false);
         <span class="muted">为避免覆盖外部变更，请先核对差异再决定保留哪一侧。</span>
       </div>
       <div class="conflict-actions">
-        <Button variant="quiet" size="sm" @click="showDiff = !showDiff">
+        <Button variant="ghost" size="sm" @click="showDiff = !showDiff">
           <ChevronDown v-if="showDiff" :size="13" />
           <ChevronRight v-else :size="13" />
           {{ showDiff ? '收起差异' : '查看差异' }}
@@ -40,19 +40,19 @@ const confirmingForce = ref(false);
           采用磁盘版本
         </Button>
         <template v-if="!confirmingForce">
-          <Button variant="destructive" size="sm" :disabled="saving" @click="confirmingForce = true">
+          <Button variant="outline" tone="danger" size="sm" :disabled="saving" @click="confirmingForce = true">
             用本地覆盖磁盘
           </Button>
         </template>
         <template v-else>
-          <Button variant="destructive" size="sm" :disabled="saving" @click="confirmingForce = false; emit('overwriteDisk')">
+          <Button variant="outline" tone="danger" size="sm" :disabled="saving" @click="confirmingForce = false; emit('overwriteDisk')">
             确认强制覆盖
           </Button>
-          <Button variant="quiet" size="sm" @click="confirmingForce = false">
+          <Button variant="ghost" size="sm" @click="confirmingForce = false">
             取消
           </Button>
         </template>
-        <Button variant="quiet" size="sm" @click="emit('dismiss')">
+        <Button variant="ghost" size="sm" @click="emit('dismiss')">
           暂不处理
         </Button>
       </div>
