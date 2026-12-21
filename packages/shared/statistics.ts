@@ -15,26 +15,6 @@ export const filterSchema = z
   })
   .refine(f => f.from <= f.to, '日期范围有误');
 export type Filter = z.infer<typeof filterSchema>;
-export function reportScope(f: Filter) {
-  return JSON.stringify([[...f.ids].sort(), [...f.people].sort(), f.team, f.group, f.tag, f.includeNotes]);
-}
-export const dailyTextLimit = 100000;
-export const dailyAppendSchema = z.object({
-  id: z.uuid(),
-  token: z.string().length(64),
-  text: z.string().trim().min(1).max(dailyTextLimit),
-});
-export type DailyAppend = z.infer<typeof dailyAppendSchema>;
-export interface DailyChanges {
-  repeated?: string[]
-  status: 'unchanged' | 'review' | 'append' | 'unsupported'
-  commits: number
-  notes: number
-  text: string
-  token: string
-  message: string
-}
-
 export function includeWorkNotes(f: Filter, c: Config, noProjects: boolean) {
   if (f.includeNotes !== undefined)
     return f.includeNotes;

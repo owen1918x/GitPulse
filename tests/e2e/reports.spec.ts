@@ -34,10 +34,7 @@ test('工作记录到本地日报，编辑、对比、确认并导出 Markdown',
   await expect(preview).not.toContainText('临时草稿');
   await expect(preview).toContainText(item);
   await page.getByRole('button', { name: /手动补充/ }).click();
-  const manual = page.getByRole('textbox', { name: '手动补充' });
-  await manual.click();
-  await page.keyboard.insertText(extra);
-  await expect(manual).toContainText(extra);
+  await page.getByRole('textbox', { name: '手动补充' }).fill(extra);
   await button('保存为新版本').click();
   await expect(page.locator('.reports')).toContainText(extra);
   await page.getByRole('button', { name: '版本对比', exact: true }).click();

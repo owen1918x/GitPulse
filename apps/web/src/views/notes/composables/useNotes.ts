@@ -84,19 +84,6 @@ export function useNotes() {
     },
     { immediate: true },
   );
-  watch(() => route.query.edit, async (id) => {
-    if (typeof id !== 'string')
-      return;
-    const note = state.notes.find(n => n.id === id);
-    if (note) {
-      date.value = note.date;
-      await edit(note);
-    }
-    else {
-      notify('工作记录已不存在', 'error');
-    }
-    await router.replace('/notes');
-  }, { immediate: true });
   async function save(n: Note, remove = false) {
     if (busy.value || (!remove && !n.text.trim()))
       return;

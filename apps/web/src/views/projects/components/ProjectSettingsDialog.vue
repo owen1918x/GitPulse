@@ -186,7 +186,6 @@ defineExpose({ edit });
         <label>标签<Input v-model="editing.tags" placeholder="逗号分隔" /></label>
         <ProjectColor v-model="editing.color" />
       </div>
-      <label v-if="!editing.link">共享工单空间（可选）<Input v-model="editing.issueSpace" maxlength="80" placeholder="仅共用同一编号体系的项目填写相同名称" /></label>
       <label>项目描述与业务背景<Textarea v-model="editing.description" rows="2" /></label>
       <fieldset>
         <legend>统计与同步</legend>

@@ -7,13 +7,11 @@ import { z } from 'zod';
 
 const request = z.object({ id: z.uuid(), action: z.enum(['精简内容', '调整语气']) });
 const snapshot = z.object({
-  noteProjects: z.array(z.object({ id: z.string(), pid: z.string() })).optional(),
   projects: z.array(z.object({ name: z.string(), id: z.string(), link: z.string().default('') })),
 });
 function authorize(store: Store, report: Report) {
-  const { projects: sources, noteProjects } = snapshot.parse(JSON.parse(report.rules));
-  const original = new Map(noteProjects?.map(n => [n.id, n.pid]));
-  const current = new Map(store.notes.map(n => [n.id, n.pid]));
+  const sources = snapshot.parse(JSON.parse(report.rules)).projects;
+  const notes = store.notes;
   const projects = store.projects;
   const used = new Set<string>();
   for (const ref of report.refs) {
@@ -25,11 +23,10 @@ function authorize(store: Store, report: Report) {
       for (const p of matched) used.add(p.id);
     }
     else if (ref.startsWith('工作记录 ')) {
-      const id = ref.split(' ').at(-1)!;
-      const pid = original.get(id);
-      if (!pid || current.get(id) !== pid || !sources.some(p => p.id === pid))
-        throw new Error('工作记录的原项目无法核对，请检查项目归属并重新生成报告');
-      used.add(pid);
+      const note = notes.find(n => n.id === ref.split(' ').at(-1));
+      if (!note?.pid || !sources.some(p => p.id === note.pid))
+        throw new Error('存在未关联项目或已移除的工作记录，无法润色');
+      used.add(note.pid);
     }
     else {
       throw new Error('存在仅供本地汇总的来源，无法发送整份报告');

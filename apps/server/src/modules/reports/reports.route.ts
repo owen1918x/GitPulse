@@ -1,10 +1,8 @@
 import type { Store } from '@gitpulse/database';
 import type { Filter, Report, SecretStore as Vault } from '@gitpulse/shared';
 import type { FastifyInstance } from 'fastify';
-import { stats } from '@gitpulse/git-engine';
 import { exportFile, scope } from '@gitpulse/report-engine';
-import { dailyUpdate } from '@gitpulse/report-engine/daily';
-import { chosenTemplate, dailyAppendSchema, filterSchema, personalDay, reportKinds } from '@gitpulse/shared';
+import { chosenTemplate, filterSchema, reportKinds } from '@gitpulse/shared';
 import { z } from 'zod';
 import { registerPolish } from './polish.route';
 import { reportVersions } from './reports.service';
@@ -15,7 +13,7 @@ const idSchema = z.object({ id: z.uuid() });
 const spec = z.object({
   filter: filterSchema,
   kind: z.enum(reportKinds),
-  mode: z.enum(['提交', '数据', 'AI', '事项']),
+  mode: z.enum(['提交', '数据', 'AI']),
   inherit: z.uuid().optional(),
   template: z.string().optional(),
 });
@@ -26,20 +24,10 @@ export function registerReports(
   generate: Generate,
 ) {
   const { lookup, edit, transition } = reportVersions(store);
-  app.post('/api/reports/daily-preview', (req) => {
-    const { id } = idSchema.parse(req.body);
-    return dailyUpdate(store, lookup(id), stats);
-  });
-  app.post('/api/reports/daily-append', (req) => {
-    const { id, ...input } = dailyAppendSchema.parse(req.body);
-    return store.transaction(() => dailyUpdate(store, lookup(id), stats, input));
-  });
   app.post('/api/reports/generate', async (req) => {
     const { filter, kind, mode, inherit, template } = spec.parse(req.body);
     if (kind === '日报' && filter.from !== filter.to)
       throw new Error('日报只能选择一天');
-    if (mode === '事项' && (kind !== '日报' || !personalDay(filter, store.config, !store.projects.some(p => p.enabled))))
-      throw new Error('按事项仅适用于个人日报');
     const chosen = chosenTemplate(store.config, kind, template);
     const base = inherit ? lookup(inherit) : null;
     if (

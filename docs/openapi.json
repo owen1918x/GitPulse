@@ -252,63 +252,6 @@
         }
       }
     },
-    "/api/ai/work/preview": {
-      "post": {
-        "operationId": "ai_work_preview",
-        "tags": [
-          "ai"
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
-    "/api/ai/work/run": {
-      "post": {
-        "operationId": "ai_work_run",
-        "tags": [
-          "ai"
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
-    "/api/ai/work/apply": {
-      "post": {
-        "operationId": "ai_work_apply",
-        "tags": [
-          "ai"
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
     "/api/ai/trial": {
       "post": {
         "operationId": "ai_trial",
@@ -442,45 +385,6 @@
         }
       }
     },
-    "/api/work/list": {
-      "post": {
-        "operationId": "work_list",
-        "tags": [
-          "work"
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
-    "/api/work/change": {
-      "post": {
-        "operationId": "work_change",
-        "description": "提交 filter、version 和 action。merge 的 id 为当前事项，other 为一个事项 ID 或 1–50 个不同的其他事项 ID，title 可选，去除两端空白后 1–120 字。整批保存或拒绝，可一次撤销。",
-        "tags": [
-          "work"
-        ],
-        "responses": {
-          "200": {
-            "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
     "/api/notes/save": {
       "post": {
         "operationId": "notes_save",
@@ -509,44 +413,6 @@
         "responses": {
           "200": {
             "description": "成功"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
-    "/api/reports/daily-preview": {
-      "post": {
-        "operationId": "reports_daily_preview",
-        "tags": [
-          "reports"
-        ],
-        "responses": {
-          "200": {
-            "description": "按报告 id 核对本地来源，返回状态、数量、建议文字及校验令牌"
-          },
-          "400": {
-            "description": "请求参数或操作失败"
-          },
-          "403": {
-            "description": "来源校验失败"
-          }
-        }
-      }
-    },
-    "/api/reports/daily-append": {
-      "post": {
-        "operationId": "reports_daily_append",
-        "tags": [
-          "reports"
-        ],
-        "responses": {
-          "200": {
-            "description": "校验 id、token 与编辑后的 text，另存个人日报草稿"
           },
           "400": {
             "description": "请求参数或操作失败"

@@ -20,8 +20,6 @@ export function reportVersions(store: Store) {
       version,
       time: Date.now(),
       body,
-      dailyBase: base.dailyBase && body !== base.body ? { ...base.dailyBase, mixedCommits: undefined } : base.dailyBase,
-      progressOmissions: body === base.body ? base.progressOmissions : undefined,
       manual,
       state: '草稿',
       delivery: store.config.slack ? '待审核' : '未发送',

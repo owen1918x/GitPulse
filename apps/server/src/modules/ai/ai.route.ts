@@ -5,11 +5,9 @@ import { agents, endpoint, headers, provider } from '@gitpulse/ai-provider';
 import { providerDraft } from '@gitpulse/shared';
 import { z } from 'zod';
 import { createAssistant } from './ai.service';
-import { registerWorkAI } from './work.route';
 
 const id = z.object({ id: z.uuid() });
 export function registerAI(app: FastifyInstance, store: Store, vault: Vault) {
-  registerWorkAI(app, store, vault);
   const { trial, preview, run, calls } = createAssistant(store, vault);
   app.post('/api/ai/trial', req => trial(req.body));
   app.post('/api/ai/detect', async () => ({ agents: await agents() }));

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { includeWorkNotes, personalDay, templateFor } from '@gitpulse/shared';
-import { computed, ref, watch } from 'vue';
+import { includeWorkNotes, templateFor } from '@gitpulse/shared';
+import { computed, ref } from 'vue';
 import { Button, Checkbox, SelectField } from '@/components/ui';
 import WorkspaceDate from '@/components/WorkspaceDate.vue';
 import ScopeFields from '@/views/dashboard/components/ScopeFields.vue';
@@ -32,11 +32,6 @@ const includeNotes = computed({
   },
   set: (v: boolean) => { range.value.includeNotes = v; },
 });
-const canOrganize = computed(() => kind.value === '日报' && personalDay(range.value, state.config, !state.projects.some(p => p.enabled)));
-watch([canOrganize, mode], () => {
-  if (!canOrganize.value && mode.value === '事项')
-    mode.value = '提交';
-}, { immediate: true });
 const generating = ref(false);
 async function submit() {
   if (busy.value || generating.value)
@@ -93,7 +88,6 @@ async function submit() {
           aria-label="生成方式"
           :options="[
             { label: '整理提交说明', value: '提交' },
-            ...(canOrganize ? [{ label: '按工作事项', value: '事项' }] : []),
             { label: '纯数据统计', value: '数据' },
             { label: 'AI 总结', value: 'AI' },
           ]"
@@ -105,7 +99,6 @@ async function submit() {
           </Button>
           <RouterLink to="/ai">AI 设置</RouterLink>
         </template>
-        <span v-else-if="mode === '事项'">仅整理当日个人进展，不带入历史背景或接续计划</span>
         <span v-else-if="mode === '数据'">仅列出统计数据，省略提交说明和工作记录</span>
         <span v-else-if="kind === '周报' || kind === '月报'">优先采用已确认的日报，其余日期用提交和工作记录补充</span>
         <span v-else>按{{ state.config.groupBy === '分组' ? '分组' : '项目' }}整理提交说明，附上同期工作记录</span>
